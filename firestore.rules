@@ -15,14 +15,14 @@ service cloud.firestore {
     function isSignedIn() { return request.auth != null; }
     function isOwner(uid) { return isSignedIn() && request.auth.uid == uid; }
     function isAdmin() {
-      return isSignedIn() && (
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        (request.auth.token.email_verified == true && request.auth.token.email in [
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() in [
           'muhammadgazali75@gmail.com',
           'angriyani1977@gmail.com',
           'm.gazali1975@gmail.com'
-        ])
-      );
+        ];
     }
 
     // === VALIDATION BLUEPRINTS ===
@@ -35,7 +35,7 @@ service cloud.firestore {
           'prediction_score', 'prediction_total', 'prediction_correct',
           'created_at', 'updated_at'
         ])
-        && data.id is string && data.id == request.auth.uid
+        && data.id is string && (data.id == request.auth.uid || isAdmin())
         && data.username is string && data.username.size() >= 1 && data.username.size() <= 64
         && data.diamonds is number && data.diamonds >= 0
         && data.gold is number && data.gold >= 0
@@ -192,7 +192,7 @@ service cloud.firestore {
 
     // === COLLECTION RULES ===
     match /admins/{adminId} {
-      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow get: if isValidId(adminId) && isAdmin();
       allow write: if false;
     }
 
@@ -203,18 +203,30 @@ service cloud.firestore {
         && incoming().diamonds == 0
         && incoming().gold == 0
         && incoming().currency == 0;
-      allow update: if isValidId(userId) && isOwner(userId) && isValidProfile(incoming())
+      allow update: if isValidId(userId) && isValidProfile(incoming())
         && incoming().id == existing().id
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'username', 'club_name', 'avatar_url', 'bio', 'country', 'city',
-          'prediction_score', 'prediction_total', 'prediction_correct', 'updated_at'
-        ]);
+        && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'username', 'club_name', 'avatar_url', 'bio', 'country', 'city',
+            'prediction_score', 'prediction_total', 'prediction_correct', 'updated_at'
+          ]))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
     }
 
     match /ledger/{ledgerId} {
       allow get: if isValidId(ledgerId) && isSignedIn() && (existing().user_id == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.user_id == request.auth.uid || isAdmin());
-      allow create, update, delete: if false;
+      allow create: if false;
+      allow update, delete: if isValidId(ledgerId) && isAdmin();
+    }
+
+    match /withdraw_queue/{withdrawId} {
+      allow get: if isValidId(withdrawId) && isSignedIn() && (existing().user_id == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.user_id == request.auth.uid || isAdmin());
+      allow create: if false;
+      allow update, delete: if isValidId(withdrawId) && isAdmin();
     }
 
     match /teams/{teamId} {

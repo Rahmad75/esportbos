@@ -193,6 +193,21 @@
         "id", "seq", "waktu", "user_id", "akun", "jenis_transaksi",
         "kategori", "mata_uang", "jumlah", "saldo_sebelum", "saldo_sesudah"
       ]
+    },
+    "WithdrawQueue": {
+      "title": "WithdrawQueue",
+      "description": "Server-managed withdraw queue records",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "user_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "akun": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["queued", "hold", "approved", "rejected", "completed"] },
+        "payload": { "type": "object" },
+        "created_at": { "type": "string", "maxLength": 64 },
+        "updated_at": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "user_id", "akun", "status"]
     }
   },
   "firestore": {
@@ -234,7 +249,11 @@
     },
     "/ledger/{ledgerId}": {
       "schema": { "$ref": "#/entities/Ledger" },
-      "description": "Immutable append-only financial ledger entries (read-only for owner/admin)"
+      "description": "Immutable append-only financial ledger entries (read-only for owner; update/delete admin-only)"
+    },
+    "/withdraw_queue/{withdrawId}": {
+      "schema": { "$ref": "#/entities/WithdrawQueue" },
+      "description": "Server-managed withdraw queue entries (update/delete restricted exclusively to allowlisted admin emails)"
     }
   }
 }

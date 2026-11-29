@@ -18,11 +18,11 @@ import {
 import { verifyFirebaseToken } from '../lib/firebase-admin.js';
 import defaultEconomyConfig from '../../economy.config.json' with { type: 'json' };
 
-export const ADMIN_EMAILS = [
-  'muhammadgazali75@gmail.com',
-  'angriyani1977@gmail.com',
-  'm.gazali1975@gmail.com'
-];
+export const ADMIN_EMAILS: string[] = Array.isArray((defaultEconomyConfig as { admin?: { allowedEmails?: string[] } })?.admin?.allowedEmails)
+  ? (defaultEconomyConfig as { admin?: { allowedEmails?: string[] } }).admin!.allowedEmails!.map((e) =>
+      String(e || '').trim().toLowerCase()
+    ).filter(Boolean)
+  : ['muhammadgazali75@gmail.com', 'angriyani1977@gmail.com', 'm.gazali1975@gmail.com'];
 
 const DEFAULT_MATCH_COOLDOWN_MS = 4 * 60 * 60 * 1000;
 const WEEKLY_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
@@ -94,6 +94,9 @@ interface SecurityState {
 
 interface EconomyConfig {
   version: string;
+  admin?: {
+    allowedEmails?: string[];
+  };
   starterBalance: {
     diamonds: number;
     gold: number;
@@ -996,9 +999,97 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     });
   }
 
+  function getAllowedAdminEmails(cfg?: EconomyConfig): string[] {
+    const envRaw = String(process.env.ADMIN_EMAILS || '').trim();
+    if (envRaw) {
+      return envRaw
+        .split(',')
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean);
+    }
+    const activeCfg = cfg || loadConfig();
+    const list = Array.isArray(activeCfg?.admin?.allowedEmails) ? activeCfg.admin.allowedEmails : [];
+    return list
+      .map((e) => String(e || '').trim().toLowerCase())
+      .filter(Boolean);
+  }
+
+  function isAllowedAdminEmail(email: string, cfg?: EconomyConfig): boolean {
+    const normalized = String(email || '').trim().toLowerCase();
+    if (!normalized) return false;
+    return getAllowedAdminEmails(cfg).includes(normalized);
+  }
+
+  async function recordUnauthorizedAdminAttempt(
+    authUser: AuthUser | null,
+    reqMeta: RequestMetaInput = {},
+    routeInfo: { method?: string; path?: string; reason?: string } = {}
+  ) {
+    const meta = normalizeRequestMeta(reqMeta);
+    const email = String(authUser?.email || '').trim().toLowerCase() || 'unknown';
+    const uid = String(authUser?.uid || '').trim() || 'anonymous';
+    const method = String(routeInfo.method || 'UNKNOWN').toUpperCase();
+    const reqPath = String(routeInfo.path || '/api/admin').slice(0, 200);
+    const reason = String(routeInfo.reason || 'EMAIL_NOT_IN_ADMIN_ALLOWLIST').slice(0, 120);
+
+    console.warn(
+      `[SECURITY][UNAUTHORIZED_ADMIN_ACCESS] email=${email} uid=${uid} method=${method} path=${reqPath} ip=${meta.ip || '-'} device=${meta.deviceId || '-'} reason=${reason}`
+    );
+
+    if (!isDatabaseConfigured()) return;
+
+    try {
+      await db.transaction(async (tx) => {
+        const detail = `Percobaan akses ilegal ke endpoint Admin (${method} ${reqPath}) oleh ${email} [${reason}]`;
+        await insertSecurityEventTx(tx, {
+          user_id: uid,
+          akun: email,
+          eventType: 'UNAUTHORIZED_ADMIN_ACCESS',
+          severity: 'critical',
+          ip: meta.ip || null,
+          deviceId: meta.deviceId || null,
+          detail,
+          meta: {
+            method,
+            path: reqPath,
+            reason,
+            userAgent: meta.userAgent || null
+          }
+        });
+
+        if (authUser?.uid) {
+          const [existing] = await tx
+            .select()
+            .from(profiles)
+            .where(eq(profiles.uid, authUser.uid))
+            .for('update');
+          if (existing) {
+            const sec = normalizeSecurity(existing.security);
+            const nowIso = new Date(nowFn()).toISOString();
+            sec.flagged = true;
+            sec.lastFlaggedAt = nowIso;
+            sec.riskScore = Math.min(100, Number(sec.riskScore || 0) + 40);
+            if (!sec.flags.includes('UNAUTHORIZED_ADMIN_ACCESS')) {
+              sec.flags.push('UNAUTHORIZED_ADMIN_ACCESS');
+            }
+            sec.flagReasons.push(`${nowIso.slice(0, 19)}Z: ${detail}`);
+            if (sec.flagReasons.length > 15) sec.flagReasons = sec.flagReasons.slice(-15);
+            recordContextIntoSecurity(sec, meta);
+            await tx
+              .update(profiles)
+              .set({ security: sec, updatedAt: new Date(nowFn()) })
+              .where(eq(profiles.uid, authUser.uid));
+          }
+        }
+      });
+    } catch (err) {
+      console.error('[SecurityAudit] Gagal menyimpan log percobaan akses admin ilegal ke DB:', err);
+    }
+  }
+
   function assertAdmin(authUser: AuthUser, message = 'Hanya Admin/Owner yang dapat mengakses fitur ini.') {
-    const email = String(authUser?.email || '').toLowerCase();
-    if (!ADMIN_EMAILS.includes(email)) {
+    const email = String(authUser?.email || '').trim().toLowerCase();
+    if (!isAllowedAdminEmail(email)) {
       throw createHttpError(403, message, 'FORBIDDEN');
     }
     return email;
@@ -1525,13 +1616,18 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
             }
           } else if (commissionAmount > 0 && latestDownline.referralStatus === 'FREE') {
             // Masa bakti habis (FREE): komisi 5% masuk ke kas platform / Admin
-            const adminProfiles = await tx
-              .select()
-              .from(profiles)
-              .where(inArray(sql`LOWER(${profiles.email})`, ADMIN_EMAILS))
-              .for('update');
+            const allowedAdminEmails = getAllowedAdminEmails(cfg);
+            const adminProfiles = allowedAdminEmails.length > 0
+              ? await tx
+                  .select()
+                  .from(profiles)
+                  .where(inArray(sql`LOWER(${profiles.email})`, allowedAdminEmails))
+                  .for('update')
+              : [];
             const primaryAdmin =
-              adminProfiles.find((p) => p.uid !== authUser.uid && p.email.toLowerCase() === ADMIN_EMAILS[0]) ||
+              (allowedAdminEmails[0]
+                ? adminProfiles.find((p) => p.uid !== authUser.uid && p.email.toLowerCase() === allowedAdminEmails[0])
+                : null) ||
               adminProfiles.find((p) => p.uid !== authUser.uid) ||
               null;
 
@@ -4518,7 +4614,10 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     getMyTopupRequests,
     getAdminTopupQueue,
     adminApproveTopup,
-    adminRejectTopup
+    adminRejectTopup,
+    getAllowedAdminEmails,
+    isAllowedAdminEmail,
+    recordUnauthorizedAdminAttempt
   };
 }
 
@@ -4558,6 +4657,32 @@ export function mountEconomyRoutes(app: Express, service: EconomyPgService) {
       });
     }
   }
+
+  async function requireAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const authUser = req.authUser;
+      const email = String(authUser?.email || '').trim().toLowerCase();
+      if (!authUser || !email || !service.isAllowedAdminEmail(email)) {
+        await service.recordUnauthorizedAdminAttempt(authUser || null, extractRequestMeta(req), {
+          method: req.method,
+          path: req.originalUrl || req.path,
+          reason: !email ? 'EMAIL_MISSING_ON_TOKEN' : 'EMAIL_NOT_IN_ADMIN_ALLOWLIST'
+        });
+        return res.status(403).json({
+          success: false,
+          code: 'ADMIN_FORBIDDEN',
+          error: 'Akses ditolak (403 Forbidden). Email Anda tidak terdaftar dalam daftar Admin resmi.'
+        });
+      }
+      return next();
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  }
+
+  // Middleware otorisasi berlapis untuk SEMUA endpoint /api/admin/* dan /api/economy/admin/*
+  app.use('/api/admin', requireAuth, requireAdmin);
+  app.use('/api/economy/admin', requireAuth, requireAdmin);
 
   function handleRouteError(res: Response, err: unknown) {
     const httpErr = err as Partial<HttpError>;
@@ -4611,59 +4736,71 @@ export function mountEconomyRoutes(app: Express, service: EconomyPgService) {
     }
   });
 
-  app.post('/api/economy/admin/kyc/approve', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const handlePostAdminKycApprove = async (req: AuthenticatedRequest, res: Response) => {
     try {
       const data = await service.adminVerifyKyc(req.authUser!, req.body || {});
       return res.json({ success: true, ...data });
     } catch (err) {
       return handleRouteError(res, err);
     }
-  });
+  };
+  app.post('/api/economy/admin/kyc/approve', requireAuth, requireAdmin, handlePostAdminKycApprove);
+  app.post('/api/admin/kyc/approve', requireAuth, requireAdmin, handlePostAdminKycApprove);
 
-  app.get('/api/economy/admin/dashboard', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const handleGetAdminDashboard = async (req: AuthenticatedRequest, res: Response) => {
     try {
       const data = await service.getAdminEconomyDashboard(req.authUser!);
       return res.json({ success: true, ...data });
     } catch (err) {
       return handleRouteError(res, err);
     }
-  });
+  };
+  app.get('/api/economy/admin/dashboard', requireAuth, requireAdmin, handleGetAdminDashboard);
+  app.get('/api/admin/dashboard', requireAuth, requireAdmin, handleGetAdminDashboard);
 
-  app.post('/api/economy/admin/security/unflag', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const handlePostAdminSecurityUnflag = async (req: AuthenticatedRequest, res: Response) => {
     try {
       const data = await service.adminClearSecurityFlag(req.authUser!, req.body || {});
       return res.json({ success: true, ...data });
     } catch (err) {
       return handleRouteError(res, err);
     }
-  });
+  };
+  app.post('/api/economy/admin/security/unflag', requireAuth, requireAdmin, handlePostAdminSecurityUnflag);
+  app.post('/api/admin/security/unflag', requireAuth, requireAdmin, handlePostAdminSecurityUnflag);
 
-  app.post('/api/economy/admin/withdraw/approve', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const handlePostAdminWithdrawApprove = async (req: AuthenticatedRequest, res: Response) => {
     try {
       const data = await service.adminApproveWithdraw(req.authUser!, req.body || {});
       return res.json({ success: true, ...data });
     } catch (err) {
       return handleRouteError(res, err);
     }
-  });
+  };
+  app.post('/api/economy/admin/withdraw/approve', requireAuth, requireAdmin, handlePostAdminWithdrawApprove);
+  app.post('/api/admin/withdraw/approve', requireAuth, requireAdmin, handlePostAdminWithdrawApprove);
 
-  app.post('/api/economy/admin/withdraw/reject', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const handlePostAdminWithdrawReject = async (req: AuthenticatedRequest, res: Response) => {
     try {
       const data = await service.adminRejectWithdraw(req.authUser!, req.body || {});
       return res.json({ success: true, ...data });
     } catch (err) {
       return handleRouteError(res, err);
     }
-  });
+  };
+  app.post('/api/economy/admin/withdraw/reject', requireAuth, requireAdmin, handlePostAdminWithdrawReject);
+  app.post('/api/admin/withdraw/reject', requireAuth, requireAdmin, handlePostAdminWithdrawReject);
 
-  app.post('/api/economy/admin/withdraw/complete', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const handlePostAdminWithdrawComplete = async (req: AuthenticatedRequest, res: Response) => {
     try {
       const data = await service.adminCompleteWithdraw(req.authUser!, req.body || {});
       return res.json({ success: true, ...data });
     } catch (err) {
       return handleRouteError(res, err);
     }
-  });
+  };
+  app.post('/api/economy/admin/withdraw/complete', requireAuth, requireAdmin, handlePostAdminWithdrawComplete);
+  app.post('/api/admin/withdraw/complete', requireAuth, requireAdmin, handlePostAdminWithdrawComplete);
 
   app.all('/api/economy/ledger*', (req: Request, res: Response, next: NextFunction) => {
     if (req.method === 'GET') return next();
@@ -4808,14 +4945,16 @@ export function mountEconomyRoutes(app: Express, service: EconomyPgService) {
     }
   });
 
-  app.post('/api/economy/admin/reset', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const handlePostAdminReset = async (req: AuthenticatedRequest, res: Response) => {
     try {
       const result = await service.adminResetWallet(req.authUser!);
       return res.json({ success: true, ...result });
     } catch (err) {
       return handleRouteError(res, err);
     }
-  });
+  };
+  app.post('/api/economy/admin/reset', requireAuth, requireAdmin, handlePostAdminReset);
+  app.post('/api/admin/reset', requireAuth, requireAdmin, handlePostAdminReset);
 
   app.get('/api/economy/topup/config', (_req: Request, res: Response) => {
     try {
@@ -4882,14 +5021,14 @@ export function mountEconomyRoutes(app: Express, service: EconomyPgService) {
     }
   };
 
-  app.get('/api/economy/admin/topup/queue', requireAuth, handleGetAdminTopupQueue);
-  app.get('/api/economy/admin/topup-queue', requireAuth, handleGetAdminTopupQueue);
-  app.get('/api/admin/topup/queue', requireAuth, handleGetAdminTopupQueue);
-  app.get('/api/admin/topup-queue', requireAuth, handleGetAdminTopupQueue);
+  app.get('/api/economy/admin/topup/queue', requireAuth, requireAdmin, handleGetAdminTopupQueue);
+  app.get('/api/economy/admin/topup-queue', requireAuth, requireAdmin, handleGetAdminTopupQueue);
+  app.get('/api/admin/topup/queue', requireAuth, requireAdmin, handleGetAdminTopupQueue);
+  app.get('/api/admin/topup-queue', requireAuth, requireAdmin, handleGetAdminTopupQueue);
 
-  app.post('/api/economy/admin/topup/approve', requireAuth, handlePostAdminTopupApprove);
-  app.post('/api/admin/topup/approve', requireAuth, handlePostAdminTopupApprove);
+  app.post('/api/economy/admin/topup/approve', requireAuth, requireAdmin, handlePostAdminTopupApprove);
+  app.post('/api/admin/topup/approve', requireAuth, requireAdmin, handlePostAdminTopupApprove);
 
-  app.post('/api/economy/admin/topup/reject', requireAuth, handlePostAdminTopupReject);
-  app.post('/api/admin/topup/reject', requireAuth, handlePostAdminTopupReject);
+  app.post('/api/economy/admin/topup/reject', requireAuth, requireAdmin, handlePostAdminTopupReject);
+  app.post('/api/admin/topup/reject', requireAuth, requireAdmin, handlePostAdminTopupReject);
 }

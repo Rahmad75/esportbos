@@ -13,8 +13,15 @@
 </head>
 <body class="dashboard-body admin-theme">
 
+    <div id="adminAuthGate" style="min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; text-align:center;">
+        <div class="panel raised" style="max-width:440px; width:100%; padding:28px;">
+            <h2 style="margin:0 0 10px 0;">🔒 Verifikasi Akses Admin</h2>
+            <p id="adminAuthGateStatus" style="color:#94a3b8; margin:0;">Memeriksa sesi login &amp; otorisasi Owner...</p>
+        </div>
+    </div>
+
     <!-- NAVBAR KHUSUS ADMIN -->
-    <nav class="top-navbar admin-navbar">
+    <nav class="top-navbar admin-navbar" id="adminNavbar" style="display:none;">
         <div class="navbar-left">
             <img src="logo-esportbos-banner.png" alt="EsportBos" class="top-logo">
             <div class="admin-badge">👑 MODE OWNER</div>
@@ -27,7 +34,7 @@
         </div>
     </nav>
 
-    <div class="dashboard-wrapper">
+    <div class="dashboard-wrapper" id="adminShell" style="display:none;">
         <!-- SIDEBAR ADMIN -->
         <aside class="sidebar admin-sidebar">
             <nav class="sidebar-menu">
@@ -389,6 +396,6 @@
         </main>
     </div>
 
-    <script type="module" src="admin.js?v=20261125c"></script>
+    <script type="module" src="admin.js?v=20261129a"></script>
 </body>
 </html>

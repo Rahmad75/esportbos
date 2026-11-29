@@ -35,6 +35,13 @@ export function setEconomyConfigForTest(cfg) {
   cachedConfigPromise = Promise.resolve(cfg);
 }
 
+export function getAllowedAdminEmails(cfg) {
+  const list = Array.isArray(cfg?.admin?.allowedEmails) ? cfg.admin.allowedEmails : [];
+  return list
+    .map((email) => String(email || '').trim().toLowerCase())
+    .filter(Boolean);
+}
+
 export function getMatchReward(cfg, result) {
   const mr = cfg?.matchReward || {};
   const base = Number(mr.perMatchCurrency);

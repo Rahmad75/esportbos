@@ -9,7 +9,9 @@
 6. **Predictions (`/predictions/{predictionId}`)**: Only the prediction creator (`user_id == request.auth.uid`) can create/update their prediction.
 7. **Transactions (`/transactions/{transactionId}`)**: Only `user_id == request.auth.uid` can read/create their transactions; completed transactions cannot be reverted.
 8. **Transfers (`/transfers/{transferId}`)**: Readable by signed-in users for dashboard transfer feed; writable only with `user_id == request.auth.uid`.
-9. **Ledger (`/ledger/{ledgerId}`)**: Append-only server financial ledger (`waktu`, `akun`, `jenis_transaksi`, `jumlah`, `saldo_sebelum`, `saldo_sesudah`). Strictly immutable: `create`, `update`, and `delete` are forbidden for all client SDK calls (`allow write: if false`).
+9. **Ledger (`/ledger/{ledgerId}`)**: Append-only server financial ledger (`waktu`, `akun`, `jenis_transaksi`, `jumlah`, `saldo_sebelum`, `saldo_sesudah`). Client `create` is forbidden; `update` and `delete` are restricted strictly to the 3 verified Admin emails (`isAdmin()`).
+10. **Withdraw Queue (`/withdraw_queue/{withdrawId}`)**: Server-managed queue; readable by owner or verified Admin; `create` is forbidden for clients; `update` and `delete` are restricted strictly to the 3 verified Admin emails (`isAdmin()`).
+11. **Admin Allowlist (`isAdmin()`)**: Strictly restricted to verified Firebase Auth tokens matching `muhammadgazali75@gmail.com`, `angriyani1977@gmail.com`, or `m.gazali1975@gmail.com` (`email_verified == true`).
 
 ## 2. Dirty Dozen Attack Payloads (Expected: PERMISSION_DENIED)
 1. Unauthenticated read on `/profiles/{uid}`

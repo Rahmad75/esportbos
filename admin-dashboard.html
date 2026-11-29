@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EsportBos - Verifikasi Admin Dashboard</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+    <link rel="manifest" href="site.webmanifest">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="dashboard-body admin-theme">
+    <div style="min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; text-align:center;">
+        <div class="panel raised" style="max-width:440px; width:100%; padding:28px;">
+            <h2 style="margin:0 0 10px 0;">🔒 Verifikasi Akses Admin</h2>
+            <p id="adminDashGateStatus" style="color:#94a3b8; margin:0;">Memeriksa sesi login &amp; otorisasi Owner...</p>
+        </div>
+    </div>
+    <script type="module">
+        import { getCurrentUserOnce } from './firebase-config.js';
+        import { getAllowedAdminEmails, loadEconomyConfig } from './economy-config.js?v=20261129a';
+
+        (async () => {
+            const statusEl = document.getElementById('adminDashGateStatus');
+            try {
+                const [user, cfg] = await Promise.all([
+                    getCurrentUserOnce(),
+                    loadEconomyConfig()
+                ]);
+                const allowed = getAllowedAdminEmails(cfg);
+                if (!user) {
+                    if (statusEl) statusEl.textContent = '🔒 Login diperlukan. Mengalihkan ke halaman login...';
+                    window.location.replace('index.html?reason=login_required');
+                    return;
+                }
+                const email = String(user.email || '').trim().toLowerCase();
+                if (!email || allowed.length === 0 || !allowed.includes(email)) {
+                    if (statusEl) statusEl.textContent = '🚫 Akses ditolak. Mengalihkan ke halaman login...';
+                    window.location.replace('index.html?reason=admin_forbidden');
+                    return;
+                }
+                window.location.replace('admin.html');
+            } catch (_) {
+                window.location.replace('index.html?reason=admin_forbidden');
+            }
+        })();
+    </script>
+</body>
+</html>

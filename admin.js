@@ -17,8 +17,9 @@ import {
   OperationType
 } from './firebase-config.js';
 import {
+  getAllowedAdminEmails,
   loadEconomyConfig
-} from './economy-config.js';
+} from './economy-config.js?v=20261129a';
 import {
   adminResetServerWallet,
   approveAdminTopup,
@@ -30,11 +31,7 @@ import {
   rejectAdminWithdraw
 } from './economy-client.js?v=20261125c';
 
-const ADMIN_EMAILS = [
-  'muhammadgazali75@gmail.com',
-  'angriyani1977@gmail.com',
-  'm.gazali1975@gmail.com'
-];
+let allowedAdminEmails = [];
 
 let currentUser = null;
 let economyDashboardData = null;
@@ -73,7 +70,7 @@ function renderUserTable(profiles, teams) {
 
   tbody.innerHTML = profiles.map(p => {
     const userTeam = teams.find(t => t.user_id === p.id);
-    const isAdmin = p.id === currentUser.uid && ADMIN_EMAILS.includes((currentUser.email || '').toLowerCase());
+    const isAdmin = p.id === currentUser.uid && allowedAdminEmails.includes((currentUser.email || '').trim().toLowerCase());
     const roleLabel = isAdmin ? 'ADMIN' : 'USER';
     return `
       <tr>
@@ -827,20 +824,41 @@ async function nukeServer() {
   }
 }
 
+function denyAdminAndRedirect(reason = 'admin_forbidden') {
+  const gateStatus = document.getElementById('adminAuthGateStatus');
+  if (gateStatus) {
+    gateStatus.textContent = '🚫 Akses ditolak. Mengalihkan ke halaman login...';
+  }
+  window.location.replace(`index.html?reason=${encodeURIComponent(reason)}`);
+}
+
 document.addEventListener('DOMContentLoaded', async function() {
   try {
-    const user = await getCurrentUserOnce();
+    const [user, cfg] = await Promise.all([
+      getCurrentUserOnce(),
+      loadEconomyConfig()
+    ]);
+
+    allowedAdminEmails = getAllowedAdminEmails(cfg);
     if (!user) {
-      window.location.href = 'index.html';
+      denyAdminAndRedirect('login_required');
       return;
     }
-    const email = (user.email || '').toLowerCase();
-    if (!ADMIN_EMAILS.includes(email)) {
-      alert('🚫 AKSES DITOLAK! Halaman ini khusus untuk Owner.');
-      window.location.href = 'dashboard.html';
+
+    const email = String(user.email || '').trim().toLowerCase();
+    if (!email || allowedAdminEmails.length === 0 || !allowedAdminEmails.includes(email)) {
+      denyAdminAndRedirect('admin_forbidden');
       return;
     }
+
     currentUser = user;
+    const gateEl = document.getElementById('adminAuthGate');
+    const navEl = document.getElementById('adminNavbar');
+    const shellEl = document.getElementById('adminShell');
+    if (gateEl) gateEl.style.display = 'none';
+    if (navEl) navEl.style.display = '';
+    if (shellEl) shellEl.style.display = '';
+
     document.getElementById('userName').textContent = `👑 ${user.displayName || email.split('@')[0]}`;
     await loadAdminData();
 
@@ -850,7 +868,8 @@ document.addEventListener('DOMContentLoaded', async function() {
       switchAdminTab('topup');
     }
   } catch (err) {
-    console.error('Admin error:', err);
+    console.error('Admin auth error:', err);
+    denyAdminAndRedirect('admin_forbidden');
   }
 });
 

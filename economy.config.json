@@ -1,6 +1,13 @@
 {
   "version": "2.0.0",
   "name": "Economy v2",
+  "admin": {
+    "allowedEmails": [
+      "muhammadgazali75@gmail.com",
+      "angriyani1977@gmail.com",
+      "m.gazali1975@gmail.com"
+    ]
+  },
   "starterBalance": {
     "diamonds": 0,
     "gold": 0,
