@@ -165,6 +165,7 @@
       "type": "object",
       "properties": {
         "role": { "type": "string", "maxLength": 32 },
+        "email": { "type": "string", "maxLength": 160 },
         "created_at": { "type": "string", "maxLength": 64 }
       },
       "required": ["role"]

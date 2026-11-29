@@ -1,4 +1,4 @@
-import { signOut } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import { sendEmailVerification, signOut } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {
   addDoc,
   collection,
@@ -700,11 +700,19 @@ async function loadAdminData() {
     console.warn('Firestore matches read warning:', err.message);
   }
 
+  let firestoreAdminRestricted = false;
   try {
     const teamSnap = await getDocs(collection(db, 'teams'));
     teams = teamSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const noticeEl = document.getElementById('adminFirestoreNotice');
+    if (noticeEl) noticeEl.style.display = 'none';
   } catch (err) {
+    firestoreAdminRestricted = true;
     console.warn('Admin teams read restricted by Firestore rules until admin doc/verified email is configured:', err.message);
+  }
+
+  if (firestoreAdminRestricted && currentUser) {
+    renderAdminFirestoreNotice(currentUser);
   }
 
   const econData = await econPromise;
@@ -872,6 +880,55 @@ document.addEventListener('DOMContentLoaded', async function() {
     denyAdminAndRedirect('admin_forbidden');
   }
 });
+
+function renderAdminFirestoreNotice(user) {
+  const noticeEl = document.getElementById('adminFirestoreNotice');
+  if (!noticeEl || !user) return;
+  const safeUid = escapeHtml(user.uid || '');
+  const safeEmail = escapeHtml(user.email || '');
+  const verifiedText = user.emailVerified ? 'Sudah Terverifikasi' : 'Belum Terverifikasi';
+  noticeEl.innerHTML = `
+    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+      <div>
+        <strong>⚠️ Akses Baca Firestore Teams Masih Terbatas</strong><br>
+        Akun Anda (<code>${safeEmail}</code> • UID: <code>${safeUid}</code> • Status Email: <strong>${verifiedText}</strong>) perlu salah satu dari:
+        (1) <strong>Verifikasi Email</strong> agar <code>email_verified = true</code>, atau
+        (2) dokumen KTP Admin di Firestore koleksi <code>admins/${safeUid}</code>.
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        ${!user.emailVerified ? '<button type="button" class="btn-approve" onclick="sendAdminEmailVerification()">📧 Kirim Link Verifikasi Email</button>' : ''}
+        <button type="button" class="btn-neutral" onclick="copyAdminUid()">📋 Salin UID Saya</button>
+      </div>
+    </div>
+    <div id="adminVerifyFeedback" style="margin-top:8px; font-size:12px; color:#bbf7d0;"></div>
+  `;
+  noticeEl.style.display = 'block';
+}
+
+async function sendAdminEmailVerification() {
+  const fbEl = document.getElementById('adminVerifyFeedback');
+  if (!currentUser) return;
+  try {
+    await sendEmailVerification(currentUser);
+    if (fbEl) fbEl.textContent = `✅ Link verifikasi dikirim ke ${currentUser.email}. Klik link di inbox/spam, lalu logout & login ulang.`;
+  } catch (err) {
+    if (fbEl) fbEl.textContent = `⚠️ Gagal mengirim email verifikasi: ${err.message}`;
+  }
+}
+
+async function copyAdminUid() {
+  const fbEl = document.getElementById('adminVerifyFeedback');
+  if (!currentUser?.uid) return;
+  try {
+    await navigator.clipboard.writeText(currentUser.uid);
+    if (fbEl) fbEl.textContent = `✅ UID disalin: ${currentUser.uid}`;
+  } catch (_) {
+    if (fbEl) fbEl.textContent = `UID Anda: ${currentUser.uid}`;
+  }
+}
+
+window.sendAdminEmailVerification = sendAdminEmailVerification;
+window.copyAdminUid = copyAdminUid;
 
 window.EsportBosAuth = { logout: handleLogout };
 window.switchAdminTab = switchAdminTab;

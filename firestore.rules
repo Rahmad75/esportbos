@@ -14,15 +14,29 @@ service cloud.firestore {
     function existing() { return resource.data; }
     function isSignedIn() { return request.auth != null; }
     function isOwner(uid) { return isSignedIn() && request.auth.uid == uid; }
-    function isAdmin() {
-      return isSignedIn()
-        && request.auth.token.email_verified == true
-        && request.auth.token.email is string
-        && request.auth.token.email.lower() in [
+    function isAllowlistedAdminDoc() {
+      return exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'admin'
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.email is string
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.email.lower() in [
           'muhammadgazali75@gmail.com',
           'angriyani1977@gmail.com',
           'm.gazali1975@gmail.com'
         ];
+    }
+    function isAdmin() {
+      return isSignedIn() && (
+        isAllowlistedAdminDoc() ||
+        (
+          request.auth.token.email_verified == true &&
+          request.auth.token.email is string &&
+          request.auth.token.email.lower() in [
+            'muhammadgazali75@gmail.com',
+            'angriyani1977@gmail.com',
+            'm.gazali1975@gmail.com'
+          ]
+        )
+      );
     }
 
     // === VALIDATION BLUEPRINTS ===
@@ -192,7 +206,7 @@ service cloud.firestore {
 
     // === COLLECTION RULES ===
     match /admins/{adminId} {
-      allow get: if isValidId(adminId) && isAdmin();
+      allow get: if isValidId(adminId) && isOwner(adminId);
       allow write: if false;
     }
 
