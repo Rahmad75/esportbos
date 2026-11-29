@@ -226,9 +226,20 @@ function sanitizeDbError(err: unknown, contextMsg: string): never {
   let userMessage = 'Terjadi gangguan sementara pada layanan database. Silakan coba lagi beberapa saat.';
   let publicCode = 'DATABASE_ERROR';
 
-  if (errCode === '42P01' || errMsg.includes('DOES NOT EXIST')) {
+  if (errCode === '42P01' || (errMsg.includes('RELATION') && errMsg.includes('DOES NOT EXIST'))) {
     publicCode = 'DB_TABLE_MISSING';
     userMessage = 'Tabel database belum dibuat di Supabase. Jalankan script SQL pembuatan tabel di Supabase SQL Editor.';
+  } else if (
+    errCode === '42703' ||
+    errCode === '42P10' ||
+    errCode === '23502' ||
+    errCode === '22P02' ||
+    errMsg.includes('DOES NOT EXIST') ||
+    errMsg.includes('ON CONFLICT')
+  ) {
+    publicCode = 'DB_SCHEMA_MISMATCH';
+    userMessage =
+      'Struktur kolom tabel di Supabase belum cocok dengan skema aplikasi. Jalankan script SQL sinkronisasi/ALTER TABLE di Supabase SQL Editor.';
   } else if (errCode === '28P01' || errCode === '28000' || errMsg.includes('PASSWORD AUTHENTICATION FAILED')) {
     publicCode = 'DB_AUTH_FAILED';
     userMessage = 'Autentikasi ke database Supabase ditolak. Periksa kembali password di DATABASE_URL.';
