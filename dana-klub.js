@@ -30,6 +30,15 @@ async function handleLogout() {
   window.location.href = 'index.html';
 }
 
+function escapeHtml(val) {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function getTransactionIcon(category) {
   const icons = {
     income: '💰',
@@ -38,6 +47,9 @@ function getTransactionIcon(category) {
     withdraw: '🏦',
     match: '🎮',
     sponsor: '🤝',
+    referral: '🤝',
+    lock: '🔒',
+    auction: '🔨',
     ticket: '🎟️',
     wage: '👥',
     maintenance: '🏟️',
@@ -75,6 +87,9 @@ function renderTransactions() {
       const amountSign = isMasuk ? '+' : '-';
       const unit = String(item.mata_uang || 'currency').toUpperCase();
       const iconCategory = item.kategori?.includes('match') ? 'match'
+        : item.kategori?.includes('referral_lock') ? 'lock'
+        : item.kategori?.includes('referral_auction') ? 'auction'
+        : item.kategori?.includes('referral') ? 'referral'
         : item.kategori?.includes('medis') ? 'medical'
         : item.kategori?.includes('konversi') ? 'exchange'
         : item.kategori?.includes('withdraw') ? 'withdraw'
@@ -86,11 +101,11 @@ function renderTransactions() {
         <div class="transaction-item">
           <div class="transaction-icon">${getTransactionIcon(iconCategory)}</div>
           <div class="transaction-details">
-            <div class="transaction-title">${item.keterangan || item.kategori}</div>
-            <div class="transaction-date">${date} • Akun: ${item.akun} • Saldo: ${Number(item.saldo_sebelum).toLocaleString('id-ID')} → ${Number(item.saldo_sesudah).toLocaleString('id-ID')} ${unit}</div>
+            <div class="transaction-title">${escapeHtml(item.keterangan || item.kategori)}</div>
+            <div class="transaction-date">${escapeHtml(date)} • Akun: ${escapeHtml(item.akun)} • Saldo: ${Number(item.saldo_sebelum).toLocaleString('id-ID')} → ${Number(item.saldo_sesudah).toLocaleString('id-ID')} ${escapeHtml(unit)}</div>
           </div>
           <div class="transaction-amount ${amountClass}">
-            ${amountSign}${Number(item.jumlah).toLocaleString('id-ID')} ${unit}
+            ${amountSign}${Number(item.jumlah).toLocaleString('id-ID')} ${escapeHtml(unit)}
           </div>
         </div>
       `;

@@ -2,13 +2,15 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Express, NextFunction, Request, Response } from 'express';
-import { and, desc, eq, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lte, ne, or, sql } from 'drizzle-orm';
 import QRCode from 'qrcode';
 import { db, isDatabaseConfigured } from '../db/index.js';
 import {
   ledger,
   matches,
   profiles,
+  referralAuctions,
+  referralEarnings,
   securityEvents,
   topupRequests,
   withdrawQueue
@@ -144,6 +146,18 @@ interface EconomyConfig {
         staminaRestore: number;
       }
     >;
+  };
+  referral?: {
+    enabled?: boolean;
+    commissionPercent?: number;
+    maxCommissionMatches?: number;
+    initialTenureDays?: number;
+    lockExtendDays?: number;
+    lockCostGold?: number;
+    auctionDurationDays?: number;
+    auctionWonTenureDays?: number;
+    minBidGold?: number;
+    bidIncrementGold?: number;
   };
   defaultPrices: {
     players: {
@@ -447,12 +461,34 @@ function profileToWallet(row: ProfileRow) {
     kycFullName: typeof kycData.fullName === 'string' ? kycData.fullName : null,
     kycIdType: typeof kycData.idType === 'string' ? kycData.idType : null,
     kycWalletAddress: typeof kycData.walletAddress === 'string' ? kycData.walletAddress : null,
+    referralCode: row.referralCode || null,
+    referredBy: row.referredBy || null,
+    referralStatus: row.referralStatus || 'NONE',
+    referralBoundAt: row.referralBoundAt ? row.referralBoundAt.toISOString() : null,
+    referralTenureExpiresAt: row.referralTenureExpiresAt ? row.referralTenureExpiresAt.toISOString() : null,
+    referralCommissionMatches: Number(row.referralCommissionMatches || 0),
+    referralTotalMatches: Number(row.referralTotalMatches || 0),
+    lastUplineUid: row.lastUplineUid || null,
     accountCreatedAt: row.accountCreatedAt ? row.accountCreatedAt.toISOString() : row.createdAt.toISOString(),
     totalMatches: Number(row.totalMatches || 0),
     security: sec,
     created_at: row.createdAt.toISOString(),
     updated_at: row.updatedAt.toISOString()
   };
+}
+
+function generateReferralCodeForUid(uid: string): string {
+  const hash = crypto.createHash('sha1').update(String(uid || '')).digest('hex').slice(0, 8).toUpperCase();
+  return `ESB-${hash}`;
+}
+
+function maskEmailOrName(raw: string | null | undefined): string {
+  const val = String(raw || '').trim();
+  if (!val) return 'Manager';
+  if (!val.includes('@')) return val.length > 12 ? `${val.slice(0, 8)}...` : val;
+  const [local, domain] = val.split('@');
+  const head = local.slice(0, Math.min(3, local.length));
+  return `${head}***@${domain}`;
 }
 
 function ledgerRowToClient(row: LedgerRow) {
@@ -581,6 +617,208 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     }
   }
 
+  let referralSchemaPromise: Promise<void> | null = null;
+
+  async function ensureReferralSchemaOnce() {
+    if (!isDatabaseConfigured()) return;
+    if (!referralSchemaPromise) {
+      referralSchemaPromise = (async () => {
+        try {
+          await db.execute(sql`
+            ALTER TABLE profiles
+            ADD COLUMN IF NOT EXISTS referral_code text UNIQUE,
+            ADD COLUMN IF NOT EXISTS referred_by text,
+            ADD COLUMN IF NOT EXISTS referral_status text NOT NULL DEFAULT 'NONE',
+            ADD COLUMN IF NOT EXISTS referral_bound_at timestamptz,
+            ADD COLUMN IF NOT EXISTS referral_tenure_expires_at timestamptz,
+            ADD COLUMN IF NOT EXISTS referral_commission_matches integer NOT NULL DEFAULT 0,
+            ADD COLUMN IF NOT EXISTS referral_total_matches integer NOT NULL DEFAULT 0,
+            ADD COLUMN IF NOT EXISTS last_upline_uid text;
+          `);
+          await db.execute(sql`
+            CREATE TABLE IF NOT EXISTS referral_earnings (
+              seq serial PRIMARY KEY,
+              id text NOT NULL UNIQUE,
+              waktu timestamptz NOT NULL DEFAULT now(),
+              upline_uid text NOT NULL,
+              upline_akun text NOT NULL,
+              downline_uid text NOT NULL REFERENCES profiles(uid),
+              downline_akun text NOT NULL,
+              match_id text NOT NULL,
+              match_reward_currency double precision NOT NULL DEFAULT 0,
+              commission_percent double precision NOT NULL DEFAULT 5,
+              commission_amount double precision NOT NULL DEFAULT 0,
+              recipient_type text NOT NULL DEFAULT 'UPLINE',
+              downline_match_number integer NOT NULL DEFAULT 1,
+              ledger_id text
+            );
+          `);
+          await db.execute(sql`
+            CREATE TABLE IF NOT EXISTS referral_auctions (
+              id text PRIMARY KEY,
+              downline_uid text NOT NULL REFERENCES profiles(uid),
+              downline_akun text NOT NULL,
+              previous_upline_uid text,
+              status text NOT NULL DEFAULT 'OPEN',
+              min_bid_gold double precision NOT NULL DEFAULT 20,
+              current_bid_gold double precision NOT NULL DEFAULT 0,
+              bid_count integer NOT NULL DEFAULT 0,
+              highest_bidder_uid text,
+              highest_bidder_akun text,
+              winner_uid text,
+              winner_akun text,
+              tenure_days_on_win integer NOT NULL DEFAULT 90,
+              bids_history jsonb NOT NULL DEFAULT '[]'::jsonb,
+              started_at timestamptz NOT NULL DEFAULT now(),
+              ends_at timestamptz NOT NULL,
+              settled_at timestamptz,
+              created_at timestamptz NOT NULL DEFAULT now(),
+              updated_at timestamptz NOT NULL DEFAULT now()
+            );
+          `);
+        } catch (err) {
+          referralSchemaPromise = null;
+          throw err;
+        }
+      })();
+    }
+    await referralSchemaPromise;
+  }
+
+  function getReferralSettings(cfg: EconomyConfig) {
+    const ref = cfg.referral || {};
+    return {
+      enabled: ref.enabled !== false,
+      commissionPercent: Math.max(0, Number(ref.commissionPercent ?? 5)),
+      maxCommissionMatches: Math.max(1, Math.floor(Number(ref.maxCommissionMatches ?? 100))),
+      initialTenureDays: Math.max(1, Math.floor(Number(ref.initialTenureDays ?? 90))),
+      lockExtendDays: Math.max(1, Math.floor(Number(ref.lockExtendDays ?? 30))),
+      lockCostGold: Math.max(1, round4(Number(ref.lockCostGold ?? 20))),
+      auctionDurationDays: Math.max(1, Math.floor(Number(ref.auctionDurationDays ?? 7))),
+      auctionWonTenureDays: Math.max(1, Math.floor(Number(ref.auctionWonTenureDays ?? 90))),
+      minBidGold: Math.max(1, round4(Number(ref.minBidGold ?? 20))),
+      bidIncrementGold: Math.max(1, round4(Number(ref.bidIncrementGold ?? 5)))
+    };
+  }
+
+  async function syncReferralLifecycleTx(tx: DbTx, cfg: EconomyConfig, nowMs: number) {
+    const refCfg = getReferralSettings(cfg);
+    const nowDt = new Date(nowMs);
+    const auctionEndsAt = new Date(nowMs + refCfg.auctionDurationDays * DAY_MS);
+
+    // 1. Lepaskan (Release) downline yang masa baktinya sudah habis -> FREE
+    const expiredDownlines = await tx
+      .select()
+      .from(profiles)
+      .where(
+        and(
+          eq(profiles.referralStatus, 'BOUND'),
+          lte(profiles.referralTenureExpiresAt, nowDt)
+        )
+      )
+      .for('update');
+
+    for (const d of expiredDownlines) {
+      await tx
+        .update(profiles)
+        .set({
+          referralStatus: 'FREE',
+          lastUplineUid: d.referredBy || d.lastUplineUid || null,
+          referredBy: null,
+          updatedAt: nowDt
+        })
+        .where(eq(profiles.uid, d.uid));
+    }
+
+    // 2. Selesaikan (Settle) lelang yang sudah lewat 7 hari
+    const endedAuctions = await tx
+      .select()
+      .from(referralAuctions)
+      .where(
+        and(
+          eq(referralAuctions.status, 'OPEN'),
+          lte(referralAuctions.endsAt, nowDt)
+        )
+      )
+      .for('update');
+
+    for (const auc of endedAuctions) {
+      if (auc.highestBidderUid && Number(auc.bidCount || 0) > 0 && Number(auc.currentBidGold || 0) > 0) {
+        const tenureDays = Number(auc.tenureDaysOnWin || refCfg.auctionWonTenureDays);
+        const newExpiresAt = new Date(nowMs + tenureDays * DAY_MS);
+
+        await tx
+          .update(referralAuctions)
+          .set({
+            status: 'SETTLED',
+            winnerUid: auc.highestBidderUid,
+            winnerAkun: auc.highestBidderAkun || auc.highestBidderUid,
+            settledAt: nowDt,
+            updatedAt: nowDt
+          })
+          .where(eq(referralAuctions.id, auc.id));
+
+        await tx
+          .update(profiles)
+          .set({
+            referredBy: auc.highestBidderUid,
+            referralStatus: 'BOUND',
+            referralBoundAt: nowDt,
+            referralTenureExpiresAt: newExpiresAt,
+            referralCommissionMatches: 0,
+            updatedAt: nowDt
+          })
+          .where(eq(profiles.uid, auc.downlineUid));
+      } else {
+        await tx
+          .update(referralAuctions)
+          .set({
+            status: 'UNSOLD',
+            settledAt: nowDt,
+            updatedAt: nowDt
+          })
+          .where(eq(referralAuctions.id, auc.id));
+      }
+    }
+
+    // 3. Pastikan semua player berstatus FREE masuk ke daftar Lelang Referral OPEN (7 hari)
+    const freeProfiles = await tx
+      .select()
+      .from(profiles)
+      .where(eq(profiles.referralStatus, 'FREE'));
+
+    if (freeProfiles.length > 0) {
+      const openAuctions = await tx
+        .select({ downlineUid: referralAuctions.downlineUid })
+        .from(referralAuctions)
+        .where(eq(referralAuctions.status, 'OPEN'));
+      const openDownlineSet = new Set(openAuctions.map((a) => a.downlineUid));
+
+      for (const fp of freeProfiles) {
+        if (!openDownlineSet.has(fp.uid)) {
+          const aucId = `AUC-${nowMs}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+          await tx.insert(referralAuctions).values({
+            id: aucId,
+            downlineUid: fp.uid,
+            downlineAkun: fp.email || fp.uid,
+            previousUplineUid: fp.lastUplineUid || null,
+            status: 'OPEN',
+            minBidGold: refCfg.minBidGold,
+            currentBidGold: 0,
+            bidCount: 0,
+            tenureDaysOnWin: refCfg.auctionWonTenureDays,
+            bidsHistory: [],
+            startedAt: nowDt,
+            endsAt: auctionEndsAt,
+            createdAt: nowDt,
+            updatedAt: nowDt
+          });
+          openDownlineSet.add(fp.uid);
+        }
+      }
+    }
+  }
+
   type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
   async function getOrCreateProfileTx(tx: DbTx, authUser: AuthUser, cfg: EconomyConfig): Promise<ProfileRow> {
@@ -590,6 +828,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     const accountCreatedAt = Number.isFinite(authUser.createdAtMs)
       ? new Date(Number(authUser.createdAtMs))
       : nowDt;
+    const generatedRefCode = generateReferralCodeForUid(authUser.uid);
 
     await tx
       .insert(profiles)
@@ -603,6 +842,10 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         totalMatches: 0,
         kycVerified: false,
         kycStatus: 'unverified',
+        referralCode: generatedRefCode,
+        referralStatus: 'NONE',
+        referralCommissionMatches: 0,
+        referralTotalMatches: 0,
         security: normalizeSecurity({}),
         accountCreatedAt,
         createdAt: nowDt,
@@ -620,10 +863,18 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
       throw createHttpError(500, 'Gagal memuat profil wallet pemain.', 'PROFILE_LOAD_FAILED');
     }
 
+    const patch: Partial<typeof profiles.$inferInsert> = {};
     if (authUser.email && (!row.email || row.email === row.uid)) {
+      patch.email = authUser.email;
+    }
+    if (!row.referralCode) {
+      patch.referralCode = generatedRefCode;
+    }
+    if (Object.keys(patch).length > 0) {
+      patch.updatedAt = nowDt;
       const [updated] = await tx
         .update(profiles)
-        .set({ email: authUser.email, updatedAt: nowDt })
+        .set(patch)
         .where(eq(profiles.uid, authUser.uid))
         .returning();
       return updated;
@@ -755,6 +1006,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
 
   async function getWallet(authUser: AuthUser, reqMeta: RequestMetaInput = {}) {
     try {
+      await ensureReferralSchemaOnce();
       const cfg = loadConfig();
       const meta = normalizeRequestMeta(reqMeta);
       const wallet = await db.transaction(async (tx) => {
@@ -911,6 +1163,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
 
   async function claimMatchReward(authUser: AuthUser, body: Record<string, unknown> = {}, reqMeta: RequestMetaInput = {}) {
     try {
+      await ensureReferralSchemaOnce();
       const cfg = loadConfig();
       const meta = normalizeRequestMeta(reqMeta);
       const anti = cfg.antiAbuse || {};
@@ -931,6 +1184,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         const row = await getOrCreateProfileTx(tx, authUser, cfg);
         const sec = normalizeSecurity(row.security);
         const nowMs = nowFn();
+        await syncReferralLifecycleTx(tx, cfg, nowMs);
         const londonInfo = getLondonTimeInfo(nowMs);
         const todayStr = londonInfo.londonDate;
 
@@ -1173,8 +1427,180 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           keterangan: `Hadiah Pertandingan (${result.toUpperCase()} vs ${opponent})`
         });
 
+        // Referral Bagi Hasil (5% ke Upline selama Masa Bakti & <= maxCommissionMatches, atau ke Admin jika FREE)
+        let referralCommissionInfo: Record<string, unknown> | null = null;
+        const refCfg = getReferralSettings(cfg);
+        let latestDownline = updatedRow;
+
+        if (refCfg.enabled && reward > 0 && refCfg.commissionPercent > 0) {
+          const [refetchedDownline] = await tx
+            .select()
+            .from(profiles)
+            .where(eq(profiles.uid, authUser.uid))
+            .for('update');
+          if (refetchedDownline) {
+            latestDownline = refetchedDownline;
+          }
+
+          const commissionAmount = round4((reward * refCfg.commissionPercent) / 100);
+          const nextMatchNum = Number(latestDownline.referralCommissionMatches || 0) + 1;
+          const nextTotalRefMatches = Number(latestDownline.referralTotalMatches || 0) + 1;
+
+          if (
+            commissionAmount > 0 &&
+            latestDownline.referralStatus === 'BOUND' &&
+            latestDownline.referredBy &&
+            latestDownline.referredBy !== authUser.uid &&
+            (!latestDownline.referralTenureExpiresAt || latestDownline.referralTenureExpiresAt.getTime() > nowMs) &&
+            Number(latestDownline.referralCommissionMatches || 0) < refCfg.maxCommissionMatches
+          ) {
+            const [uplineRow] = await tx
+              .select()
+              .from(profiles)
+              .where(eq(profiles.uid, latestDownline.referredBy))
+              .for('update');
+
+            if (uplineRow) {
+              const uplineBefore = round4(uplineRow.currency);
+              const [uplineUpdated] = await tx
+                .update(profiles)
+                .set({
+                  currency: sql`ROUND((COALESCE(${profiles.currency}, 0) + ${commissionAmount})::numeric, 4)::double precision`,
+                  updatedAt: serverDt
+                })
+                .where(eq(profiles.uid, uplineRow.uid))
+                .returning();
+              const uplineAfter = round4(uplineUpdated.currency);
+
+              const refLedger = await insertImmutableLedgerTx(tx, {
+                user_id: uplineRow.uid,
+                akun: uplineRow.email,
+                jenis_transaksi: 'masuk',
+                kategori: 'referral_commission',
+                mata_uang: 'currency',
+                jumlah: commissionAmount,
+                fee: 0,
+                saldo_sebelum: uplineBefore,
+                saldo_sesudah: uplineAfter,
+                ref_id: matchId,
+                keterangan: `Komisi Referral ${refCfg.commissionPercent}% dari ${maskEmailOrName(updatedRow.email)} (Match #${nextMatchNum}/${refCfg.maxCommissionMatches})`
+              });
+
+              const earningId = `RFE-${nowMs}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+              await tx.insert(referralEarnings).values({
+                id: earningId,
+                waktu: serverDt,
+                uplineUid: uplineRow.uid,
+                uplineAkun: uplineRow.email,
+                downlineUid: authUser.uid,
+                downlineAkun: updatedRow.email,
+                matchId,
+                matchRewardCurrency: reward,
+                commissionPercent: refCfg.commissionPercent,
+                commissionAmount,
+                recipientType: 'UPLINE',
+                downlineMatchNumber: nextMatchNum,
+                ledgerId: refLedger.id
+              });
+
+              const [patchedDownline] = await tx
+                .update(profiles)
+                .set({
+                  referralCommissionMatches: nextMatchNum,
+                  referralTotalMatches: nextTotalRefMatches,
+                  updatedAt: serverDt
+                })
+                .where(eq(profiles.uid, authUser.uid))
+                .returning();
+              if (patchedDownline) latestDownline = patchedDownline;
+
+              referralCommissionInfo = {
+                recipientType: 'UPLINE',
+                uplineUid: uplineRow.uid,
+                commissionAmount,
+                commissionPercent: refCfg.commissionPercent,
+                downlineMatchNumber: nextMatchNum,
+                maxCommissionMatches: refCfg.maxCommissionMatches
+              };
+            }
+          } else if (commissionAmount > 0 && latestDownline.referralStatus === 'FREE') {
+            // Masa bakti habis (FREE): komisi 5% masuk ke kas platform / Admin
+            const adminProfiles = await tx
+              .select()
+              .from(profiles)
+              .where(inArray(sql`LOWER(${profiles.email})`, ADMIN_EMAILS))
+              .for('update');
+            const primaryAdmin =
+              adminProfiles.find((p) => p.uid !== authUser.uid && p.email.toLowerCase() === ADMIN_EMAILS[0]) ||
+              adminProfiles.find((p) => p.uid !== authUser.uid) ||
+              null;
+
+            let adminLedgerId: string | null = null;
+            if (primaryAdmin) {
+              const adminBefore = round4(primaryAdmin.currency);
+              const [adminUpdated] = await tx
+                .update(profiles)
+                .set({
+                  currency: sql`ROUND((COALESCE(${profiles.currency}, 0) + ${commissionAmount})::numeric, 4)::double precision`,
+                  updatedAt: serverDt
+                })
+                .where(eq(profiles.uid, primaryAdmin.uid))
+                .returning();
+              const adminAfter = round4(adminUpdated.currency);
+              const adminLedger = await insertImmutableLedgerTx(tx, {
+                user_id: primaryAdmin.uid,
+                akun: primaryAdmin.email,
+                jenis_transaksi: 'masuk',
+                kategori: 'referral_commission',
+                mata_uang: 'currency',
+                jumlah: commissionAmount,
+                fee: 0,
+                saldo_sebelum: adminBefore,
+                saldo_sesudah: adminAfter,
+                ref_id: matchId,
+                keterangan: `Komisi Referral Platform ${refCfg.commissionPercent}% (Downline FREE: ${maskEmailOrName(updatedRow.email)})`
+              });
+              adminLedgerId = adminLedger.id;
+            }
+
+            const earningId = `RFE-${nowMs}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+            await tx.insert(referralEarnings).values({
+              id: earningId,
+              waktu: serverDt,
+              uplineUid: primaryAdmin ? primaryAdmin.uid : 'PLATFORM_ADMIN',
+              uplineAkun: primaryAdmin ? primaryAdmin.email : 'PLATFORM_ADMIN',
+              downlineUid: authUser.uid,
+              downlineAkun: updatedRow.email,
+              matchId,
+              matchRewardCurrency: reward,
+              commissionPercent: refCfg.commissionPercent,
+              commissionAmount,
+              recipientType: 'ADMIN',
+              downlineMatchNumber: nextTotalRefMatches,
+              ledgerId: adminLedgerId
+            });
+
+            const [patchedDownline] = await tx
+              .update(profiles)
+              .set({
+                referralTotalMatches: nextTotalRefMatches,
+                updatedAt: serverDt
+              })
+              .where(eq(profiles.uid, authUser.uid))
+              .returning();
+            if (patchedDownline) latestDownline = patchedDownline;
+
+            referralCommissionInfo = {
+              recipientType: 'ADMIN',
+              uplineUid: primaryAdmin ? primaryAdmin.uid : 'PLATFORM_ADMIN',
+              commissionAmount,
+              commissionPercent: refCfg.commissionPercent
+            };
+          }
+        }
+
         return {
-          wallet: profileToWallet(updatedRow),
+          wallet: profileToWallet(latestDownline),
           reward,
           matchesToday: nextDailyMatches,
           dailyMatches: nextDailyMatches,
@@ -1183,6 +1609,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           serverDateTime,
           todayStr,
           ledgerEntry,
+          referralCommission: referralCommissionInfo,
           serverValidation: {
             sourceOfTruth: 'economy.config.json',
             ignoredClientFields: tampered
@@ -2057,13 +2484,15 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
       diamond: { masuk: 0, keluar: 0, net: 0 }
     };
 
-    const FAUCET_CATEGORIES = new Set(['match_reward', 'event_bonus_mingguan', 'transfer_jual']);
+    const FAUCET_CATEGORIES = new Set(['match_reward', 'event_bonus_mingguan', 'transfer_jual', 'referral_commission']);
     const SINK_CATEGORIES = new Set([
       'weekly_sink_gaji_pemain',
       'weekly_sink_gaji_staf',
       'weekly_sink_stadion',
       'weekly_sink_akademi',
       'biaya_medis_pemain',
+      'referral_lock_extend',
+      'referral_auction_bid',
       'stadion_upgrade',
       'kantor_upgrade',
       'rekrut_staf',
@@ -2115,6 +2544,9 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         (SINK_CATEGORIES.has(entry.kategori) && entry.jenis_transaksi === 'keluar')
       ) {
         sinkCurrency += toEquivCurrency(curr, jumlah);
+      }
+      if (entry.kategori === 'referral_auction_refund' && entry.jenis_transaksi === 'masuk') {
+        sinkCurrency = Math.max(0, sinkCurrency - toEquivCurrency(curr, jumlah));
       }
       if (entry.kategori === 'konversi_masuk' && fee > 0) {
         const feeEq = toEquivCurrency(curr, fee);
@@ -2177,13 +2609,16 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     assertAdmin(authUser, 'Hanya Admin/Owner yang dapat melihat dashboard ekonomi.');
 
     try {
+      await ensureReferralSchemaOnce();
       const cfg = loadConfig();
-      const [profileRows, queueRows, ledgerRows, topupRows, secRows] = await Promise.all([
+      const [profileRows, queueRows, ledgerRows, topupRows, secRows, refEarningRows, refAuctionRows] = await Promise.all([
         db.select().from(profiles),
         db.select().from(withdrawQueue),
         db.select().from(ledger).orderBy(ledger.seq),
         db.select().from(topupRequests),
-        db.select().from(securityEvents).orderBy(desc(securityEvents.seq)).limit(30)
+        db.select().from(securityEvents).orderBy(desc(securityEvents.seq)).limit(30),
+        db.select().from(referralEarnings),
+        db.select().from(referralAuctions)
       ]);
 
       const allWallets = profileRows.map(profileToWallet);
@@ -2319,6 +2754,30 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           holdWithdrawCount: holdItems.length,
           flaggedAccounts,
           recentEvents
+        },
+        referralSummary: {
+          totalUplineCommissionCurrency: round2(
+            refEarningRows
+              .filter((r) => r.recipientType === 'UPLINE')
+              .reduce((s, r) => s + Number(r.commissionAmount || 0), 0)
+          ),
+          totalPlatformCommissionCurrency: round2(
+            refEarningRows
+              .filter((r) => r.recipientType === 'ADMIN')
+              .reduce((s, r) => s + Number(r.commissionAmount || 0), 0)
+          ),
+          totalReferralGoldSink: round4(
+            ledgerEntries
+              .filter((e) => e.kategori === 'referral_lock_extend' || e.kategori === 'referral_auction_bid')
+              .reduce((s, e) => s + Number(e.jumlah || 0), 0) -
+              ledgerEntries
+                .filter((e) => e.kategori === 'referral_auction_refund')
+                .reduce((s, e) => s + Number(e.jumlah || 0), 0)
+          ),
+          boundUsersCount: profileRows.filter((p) => p.referralStatus === 'BOUND').length,
+          freeUsersCount: profileRows.filter((p) => p.referralStatus === 'FREE').length,
+          openAuctionsCount: refAuctionRows.filter((a) => a.status === 'OPEN').length,
+          settledAuctionsCount: refAuctionRows.filter((a) => a.status === 'SETTLED').length
         }
       };
     } catch (err) {
@@ -2975,6 +3434,576 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     }
   }
 
+  function getReferralConfig() {
+    const cfg = loadConfig();
+    return getReferralSettings(cfg);
+  }
+
+  async function bindReferral(authUser: AuthUser, body: Record<string, unknown> = {}) {
+    try {
+      await ensureReferralSchemaOnce();
+      const cfg = loadConfig();
+      const refCfg = getReferralSettings(cfg);
+      const rawCode = String(body?.referralCode || body?.referredBy || '').trim().slice(0, 128);
+
+      return await db.transaction(async (tx) => {
+        const row = await getOrCreateProfileTx(tx, authUser, cfg);
+        if (!rawCode) {
+          return {
+            bound: false,
+            wallet: profileToWallet(row),
+            message: 'Tidak ada kode referral yang dimasukkan.'
+          };
+        }
+
+        if (row.referredBy || row.referralStatus !== 'NONE' || Number(row.totalMatches || 0) > 0) {
+          return {
+            bound: false,
+            alreadyBound: true,
+            wallet: profileToWallet(row),
+            message: 'Akun sudah terdaftar atau sudah pernah terikat referral sebelumnya.'
+          };
+        }
+
+        const upperCode = rawCode.toUpperCase();
+        const [uplineRow] = await tx
+          .select()
+          .from(profiles)
+          .where(or(eq(profiles.referralCode, upperCode), eq(profiles.uid, rawCode)))
+          .limit(1);
+
+        if (!uplineRow) {
+          throw createHttpError(404, 'Kode referral upline tidak ditemukan.', 'REFERRAL_CODE_NOT_FOUND');
+        }
+        if (uplineRow.uid === authUser.uid) {
+          throw createHttpError(400, 'Anda tidak dapat menggunakan kode referral milik sendiri.', 'SELF_REFERRAL_FORBIDDEN');
+        }
+
+        const nowMs = nowFn();
+        const nowDt = new Date(nowMs);
+        const expiresAt = new Date(nowMs + refCfg.initialTenureDays * DAY_MS);
+
+        const [updated] = await tx
+          .update(profiles)
+          .set({
+            referredBy: uplineRow.uid,
+            referralStatus: 'BOUND',
+            referralBoundAt: nowDt,
+            referralTenureExpiresAt: expiresAt,
+            referralCommissionMatches: 0,
+            updatedAt: nowDt
+          })
+          .where(eq(profiles.uid, authUser.uid))
+          .returning();
+
+        return {
+          bound: true,
+          wallet: profileToWallet(updated),
+          uplineUid: uplineRow.uid,
+          uplineLabel: maskEmailOrName(uplineRow.email),
+          tenureExpiresAt: expiresAt.toISOString(),
+          tenureDays: refCfg.initialTenureDays,
+          message: `Berhasil terikat ke upline selama ${refCfg.initialTenureDays} hari!`
+        };
+      });
+    } catch (err) {
+      sanitizeDbError(err, 'bindReferral');
+    }
+  }
+
+  async function getReferralSummary(authUser: AuthUser) {
+    try {
+      await ensureReferralSchemaOnce();
+      const cfg = loadConfig();
+      const refCfg = getReferralSettings(cfg);
+
+      return await db.transaction(async (tx) => {
+        const nowMs = nowFn();
+        const me = await getOrCreateProfileTx(tx, authUser, cfg);
+        await syncReferralLifecycleTx(tx, cfg, nowMs);
+
+        const [freshMe] = await tx.select().from(profiles).where(eq(profiles.uid, authUser.uid));
+        const myRow = freshMe || me;
+
+        const [downlineRows, earningRows, uplineRows] = await Promise.all([
+          tx
+            .select()
+            .from(profiles)
+            .where(or(eq(profiles.referredBy, authUser.uid), eq(profiles.lastUplineUid, authUser.uid)))
+            .orderBy(desc(profiles.updatedAt)),
+          tx
+            .select()
+            .from(referralEarnings)
+            .where(eq(referralEarnings.uplineUid, authUser.uid))
+            .orderBy(desc(referralEarnings.seq))
+            .limit(100),
+          myRow.referredBy
+            ? tx.select().from(profiles).where(eq(profiles.uid, myRow.referredBy)).limit(1)
+            : Promise.resolve([])
+        ]);
+
+        const earningsByDownline = new Map<string, number>();
+        let totalCommissionCurrency = 0;
+        for (const e of earningRows) {
+          const amt = Number(e.commissionAmount || 0);
+          totalCommissionCurrency = round4(totalCommissionCurrency + amt);
+          earningsByDownline.set(e.downlineUid, round4((earningsByDownline.get(e.downlineUid) || 0) + amt));
+        }
+
+        const downlines = downlineRows.map((d) => {
+          const isCurrentlyMine = d.referredBy === authUser.uid && d.referralStatus === 'BOUND';
+          const expiresMs = d.referralTenureExpiresAt ? d.referralTenureExpiresAt.getTime() : null;
+          const remainingMs = expiresMs !== null ? Math.max(0, expiresMs - nowMs) : 0;
+          const daysRemaining = isCurrentlyMine ? Math.ceil(remainingMs / DAY_MS) : 0;
+          return {
+            uid: d.uid,
+            akun: maskEmailOrName(d.email),
+            status: isCurrentlyMine ? 'BOUND' : d.referralStatus,
+            isCurrentlyBoundToMe: isCurrentlyMine,
+            boundAt: d.referralBoundAt ? d.referralBoundAt.toISOString() : null,
+            expiresAt: d.referralTenureExpiresAt ? d.referralTenureExpiresAt.toISOString() : null,
+            daysRemaining,
+            commissionMatches: Number(d.referralCommissionMatches || 0),
+            maxCommissionMatches: refCfg.maxCommissionMatches,
+            totalMatches: Number(d.totalMatches || 0),
+            totalEarnedCurrency: earningsByDownline.get(d.uid) || 0,
+            canExtend: isCurrentlyMine
+          };
+        });
+
+        const refCode = myRow.referralCode || generateReferralCodeForUid(myRow.uid);
+
+        return {
+          referralCode: refCode,
+          inviteUrl: `https://esportbos.com/?ref=${encodeURIComponent(refCode)}`,
+          myStatus: myRow.referralStatus || 'NONE',
+          myTenureExpiresAt: myRow.referralTenureExpiresAt ? myRow.referralTenureExpiresAt.toISOString() : null,
+          myUpline: uplineRows[0] ? { uid: uplineRows[0].uid, akun: maskEmailOrName(uplineRows[0].email) } : null,
+          config: refCfg,
+          stats: {
+            totalCommissionCurrency: round2(totalCommissionCurrency),
+            totalDownlines: downlines.length,
+            boundDownlines: downlines.filter((d) => d.isCurrentlyBoundToMe).length,
+            freeDownlines: downlines.filter((d) => !d.isCurrentlyBoundToMe && d.status === 'FREE').length,
+            totalCommissionCount: earningRows.length
+          },
+          downlines,
+          earnings: earningRows.map((e) => ({
+            id: e.id,
+            waktu: e.waktu.toISOString(),
+            downlineUid: e.downlineUid,
+            downlineAkun: maskEmailOrName(e.downlineAkun),
+            matchId: e.matchId,
+            matchRewardCurrency: round4(e.matchRewardCurrency),
+            commissionPercent: Number(e.commissionPercent || 5),
+            commissionAmount: round4(e.commissionAmount),
+            downlineMatchNumber: e.downlineMatchNumber,
+            recipientType: e.recipientType
+          })),
+          wallet: profileToWallet(myRow)
+        };
+      });
+    } catch (err) {
+      sanitizeDbError(err, 'getReferralSummary');
+    }
+  }
+
+  async function extendReferralLock(
+    authUser: AuthUser,
+    body: Record<string, unknown> = {},
+    reqMeta: RequestMetaInput = {}
+  ) {
+    try {
+      await ensureReferralSchemaOnce();
+      const tampered = detectTamperedFields(body, [
+        'cost',
+        'costGold',
+        'amount',
+        'gold',
+        'balance',
+        'jenis_transaksi',
+        'tipe',
+        'days',
+        'expiresAt'
+      ]);
+      if (tampered.length > 0) {
+        throw createHttpError(
+          400,
+          'Payload tidak valid: biaya Gold & durasi perpanjangan ditentukan penuh oleh server.',
+          'INVALID_CLIENT_INPUT'
+        );
+      }
+
+      const cfg = loadConfig();
+      const refCfg = getReferralSettings(cfg);
+      const downlineUid = String(body?.downlineUid || '').trim().slice(0, 128);
+      const months = Math.floor(Number(body?.months ?? 1));
+      if (!downlineUid) {
+        throw createHttpError(400, 'UID downline wajib diisi.', 'MISSING_DOWNLINE_UID');
+      }
+      if (!Number.isFinite(months) || months < 1 || months > 12) {
+        throw createHttpError(400, 'Durasi perpanjangan harus antara 1 sampai 12 bulan.', 'INVALID_MONTHS');
+      }
+
+      const costGold = round4(refCfg.lockCostGold * months);
+      const extendDays = refCfg.lockExtendDays * months;
+      const meta = normalizeRequestMeta(reqMeta);
+
+      return await db.transaction(async (tx) => {
+        const nowMs = nowFn();
+        const nowDt = new Date(nowMs);
+        await syncReferralLifecycleTx(tx, cfg, nowMs);
+
+        const uplineRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const sec = normalizeSecurity(uplineRow.security);
+        recordContextIntoSecurity(sec, meta);
+
+        const [downlineRow] = await tx
+          .select()
+          .from(profiles)
+          .where(eq(profiles.uid, downlineUid))
+          .for('update');
+
+        if (!downlineRow) {
+          throw createHttpError(404, 'Data downline tidak ditemukan.', 'DOWNLINE_NOT_FOUND');
+        }
+        if (downlineRow.referralStatus !== 'BOUND' || downlineRow.referredBy !== authUser.uid) {
+          throw createHttpError(
+            400,
+            'Downline ini sudah berstatus FREE atau bukan terikat pada akun Anda. Gunakan Lelang Referral untuk merekrut ulang.',
+            'DOWNLINE_NOT_BOUND_TO_USER'
+          );
+        }
+
+        const beforeGold = round4(uplineRow.gold);
+        if (beforeGold < costGold) {
+          throw createHttpError(
+            400,
+            `Saldo Gold tidak mencukupi untuk memperpanjang masa bakti (butuh ${costGold.toLocaleString('id-ID')} Gold, tersedia ${beforeGold.toLocaleString('id-ID')} Gold).`,
+            'INSUFFICIENT_BALANCE'
+          );
+        }
+
+        const [uplineUpdated] = await tx
+          .update(profiles)
+          .set({
+            gold: sql`ROUND((COALESCE(${profiles.gold}, 0) - ${costGold})::numeric, 4)::double precision`,
+            security: sec,
+            updatedAt: nowDt
+          })
+          .where(eq(profiles.uid, authUser.uid))
+          .returning();
+        const afterGold = round4(uplineUpdated.gold);
+
+        const baseExpiryMs = Math.max(
+          nowMs,
+          downlineRow.referralTenureExpiresAt ? downlineRow.referralTenureExpiresAt.getTime() : nowMs
+        );
+        const newExpiryDt = new Date(baseExpiryMs + extendDays * DAY_MS);
+
+        await tx
+          .update(profiles)
+          .set({
+            referralTenureExpiresAt: newExpiryDt,
+            referralCommissionMatches: 0,
+            updatedAt: nowDt
+          })
+          .where(eq(profiles.uid, downlineUid));
+
+        const ledgerEntry = await insertImmutableLedgerTx(tx, {
+          user_id: authUser.uid,
+          akun: uplineUpdated.email,
+          jenis_transaksi: 'sink',
+          kategori: 'referral_lock_extend',
+          mata_uang: 'gold',
+          jumlah: costGold,
+          fee: 0,
+          saldo_sebelum: beforeGold,
+          saldo_sesudah: afterGold,
+          ref_id: `LOCK-${downlineUid}-${nowMs}`,
+          keterangan: `Perpanjang Masa Bakti Referral +${extendDays} hari (${maskEmailOrName(downlineRow.email)})`
+        });
+
+        return {
+          wallet: profileToWallet(uplineUpdated),
+          downlineUid,
+          extendedDays: extendDays,
+          costGold,
+          newExpiresAt: newExpiryDt.toISOString(),
+          ledgerEntry,
+          message: `Berhasil mengunci masa bakti ${maskEmailOrName(downlineRow.email)} +${extendDays} hari (${costGold} Gold SINK).`
+        };
+      });
+    } catch (err) {
+      sanitizeDbError(err, 'extendReferralLock');
+    }
+  }
+
+  async function getReferralAuctions(authUser: AuthUser) {
+    try {
+      await ensureReferralSchemaOnce();
+      const cfg = loadConfig();
+      const refCfg = getReferralSettings(cfg);
+
+      return await db.transaction(async (tx) => {
+        const nowMs = nowFn();
+        const me = await getOrCreateProfileTx(tx, authUser, cfg);
+        await syncReferralLifecycleTx(tx, cfg, nowMs);
+
+        const [allAuctions, allProfiles] = await Promise.all([
+          tx.select().from(referralAuctions).orderBy(desc(referralAuctions.createdAt)).limit(100),
+          tx.select({
+            uid: profiles.uid,
+            totalMatches: profiles.totalMatches,
+            referralTotalMatches: profiles.referralTotalMatches,
+            referralStatus: profiles.referralStatus
+          }).from(profiles)
+        ]);
+
+        const profileStatsMap = new Map(allProfiles.map((p) => [p.uid, p]));
+
+        const openAuctions = allAuctions
+          .filter((a) => a.status === 'OPEN')
+          .map((a) => {
+            const pStat = profileStatsMap.get(a.downlineUid);
+            const currentBid = round4(a.currentBidGold || 0);
+            const minBid = round4(a.minBidGold || refCfg.minBidGold);
+            const nextMinBid = currentBid > 0 ? round4(currentBid + refCfg.bidIncrementGold) : minBid;
+            const remainingMs = Math.max(0, a.endsAt.getTime() - nowMs);
+            return {
+              id: a.id,
+              downlineUid: a.downlineUid,
+              downlineAkun: maskEmailOrName(a.downlineAkun),
+              isSelf: a.downlineUid === authUser.uid,
+              status: a.status,
+              minBidGold: minBid,
+              currentBidGold: currentBid,
+              nextMinBidGold: nextMinBid,
+              bidCount: Number(a.bidCount || 0),
+              highestBidderUid: a.highestBidderUid || null,
+              highestBidderAkun: a.highestBidderAkun ? maskEmailOrName(a.highestBidderAkun) : null,
+              isHighestBidder: a.highestBidderUid === authUser.uid,
+              tenureDaysOnWin: Number(a.tenureDaysOnWin || refCfg.auctionWonTenureDays),
+              downlineTotalMatches: Number(pStat?.totalMatches || 0),
+              startedAt: a.startedAt.toISOString(),
+              endsAt: a.endsAt.toISOString(),
+              remainingMs
+            };
+          });
+
+        const settledAuctions = allAuctions
+          .filter((a) => a.status === 'SETTLED')
+          .slice(0, 20)
+          .map((a) => ({
+            id: a.id,
+            downlineAkun: maskEmailOrName(a.downlineAkun),
+            winningBidGold: round4(a.currentBidGold || 0),
+            winnerAkun: a.winnerAkun ? maskEmailOrName(a.winnerAkun) : '-',
+            isWinner: a.winnerUid === authUser.uid,
+            tenureDaysOnWin: Number(a.tenureDaysOnWin || refCfg.auctionWonTenureDays),
+            settledAt: a.settledAt ? a.settledAt.toISOString() : a.updatedAt.toISOString()
+          }));
+
+        return {
+          serverNowMs: nowMs,
+          config: refCfg,
+          wallet: profileToWallet(me),
+          openAuctions,
+          settledAuctions
+        };
+      });
+    } catch (err) {
+      sanitizeDbError(err, 'getReferralAuctions');
+    }
+  }
+
+  async function placeReferralBid(
+    authUser: AuthUser,
+    body: Record<string, unknown> = {},
+    reqMeta: RequestMetaInput = {}
+  ) {
+    try {
+      await ensureReferralSchemaOnce();
+      const tampered = detectTamperedFields(body, [
+        'winnerUid',
+        'status',
+        'jenis_transaksi',
+        'tipe',
+        'user_id',
+        'saldo_sebelum',
+        'saldo_sesudah'
+      ]);
+      if (tampered.length > 0) {
+        throw createHttpError(400, 'Payload bid tidak valid.', 'INVALID_CLIENT_INPUT');
+      }
+
+      const cfg = loadConfig();
+      const refCfg = getReferralSettings(cfg);
+      const auctionId = String(body?.auctionId || '').trim().slice(0, 128);
+      const bidGold = round4(Number(body?.bidGold));
+      if (!auctionId) {
+        throw createHttpError(400, 'ID lelang wajib diisi.', 'MISSING_AUCTION_ID');
+      }
+      if (!Number.isFinite(bidGold) || bidGold <= 0) {
+        throw createHttpError(400, 'Nominal bid Gold harus lebih besar dari 0.', 'INVALID_BID_AMOUNT');
+      }
+
+      const meta = normalizeRequestMeta(reqMeta);
+
+      return await db.transaction(async (tx) => {
+        const nowMs = nowFn();
+        const nowDt = new Date(nowMs);
+        await syncReferralLifecycleTx(tx, cfg, nowMs);
+
+        const bidderRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const sec = normalizeSecurity(bidderRow.security);
+        recordContextIntoSecurity(sec, meta);
+
+        const [auction] = await tx
+          .select()
+          .from(referralAuctions)
+          .where(eq(referralAuctions.id, auctionId))
+          .for('update');
+
+        if (!auction) {
+          throw createHttpError(404, 'Listing lelang referral tidak ditemukan.', 'AUCTION_NOT_FOUND');
+        }
+        if (auction.status !== 'OPEN' || auction.endsAt.getTime() <= nowMs) {
+          throw createHttpError(400, 'Lelang ini sudah berakhir atau sudah diselesaikan.', 'AUCTION_CLOSED');
+        }
+        if (auction.downlineUid === authUser.uid) {
+          throw createHttpError(400, 'Anda tidak dapat menawar akun Anda sendiri di Lelang Referral.', 'SELF_BID_FORBIDDEN');
+        }
+        if (auction.highestBidderUid === authUser.uid) {
+          throw createHttpError(400, 'Anda sudah menjadi penawar tertinggi pada lelang ini.', 'ALREADY_HIGHEST_BIDDER');
+        }
+
+        const currentBid = round4(auction.currentBidGold || 0);
+        const minRequired = currentBid > 0
+          ? round4(currentBid + refCfg.bidIncrementGold)
+          : round4(auction.minBidGold || refCfg.minBidGold);
+
+        if (bidGold < minRequired) {
+          throw createHttpError(
+            400,
+            `Nominal bid terlalu rendah. Minimal bid saat ini adalah ${minRequired.toLocaleString('id-ID')} Gold.`,
+            'BID_TOO_LOW',
+            { minRequired }
+          );
+        }
+
+        const bidderBefore = round4(bidderRow.gold);
+        if (bidderBefore < bidGold) {
+          throw createHttpError(
+            400,
+            `Saldo Gold Anda tidak mencukupi (butuh ${bidGold.toLocaleString('id-ID')} Gold, tersedia ${bidderBefore.toLocaleString('id-ID')} Gold).`,
+            'INSUFFICIENT_BALANCE'
+          );
+        }
+
+        // Refund penawar tertinggi sebelumnya jika ada yang mengungguli bid-nya
+        if (auction.highestBidderUid && currentBid > 0) {
+          const [prevBidder] = await tx
+            .select()
+            .from(profiles)
+            .where(eq(profiles.uid, auction.highestBidderUid))
+            .for('update');
+
+          if (prevBidder) {
+            const prevBefore = round4(prevBidder.gold);
+            const [prevUpdated] = await tx
+              .update(profiles)
+              .set({
+                gold: sql`ROUND((COALESCE(${profiles.gold}, 0) + ${currentBid})::numeric, 4)::double precision`,
+                updatedAt: nowDt
+              })
+              .where(eq(profiles.uid, prevBidder.uid))
+              .returning();
+            const prevAfter = round4(prevUpdated.gold);
+
+            await insertImmutableLedgerTx(tx, {
+              user_id: prevBidder.uid,
+              akun: prevBidder.email,
+              jenis_transaksi: 'masuk',
+              kategori: 'referral_auction_refund',
+              mata_uang: 'gold',
+              jumlah: currentBid,
+              fee: 0,
+              saldo_sebelum: prevBefore,
+              saldo_sesudah: prevAfter,
+              ref_id: auction.id,
+              keterangan: `Refund Bid Lelang Referral karena tersalip (${maskEmailOrName(auction.downlineAkun)})`
+            });
+          }
+        }
+
+        const [bidderUpdated] = await tx
+          .update(profiles)
+          .set({
+            gold: sql`ROUND((COALESCE(${profiles.gold}, 0) - ${bidGold})::numeric, 4)::double precision`,
+            security: sec,
+            updatedAt: nowDt
+          })
+          .where(eq(profiles.uid, authUser.uid))
+          .returning();
+        const bidderAfter = round4(bidderUpdated.gold);
+
+        const ledgerEntry = await insertImmutableLedgerTx(tx, {
+          user_id: authUser.uid,
+          akun: bidderUpdated.email,
+          jenis_transaksi: 'sink',
+          kategori: 'referral_auction_bid',
+          mata_uang: 'gold',
+          jumlah: bidGold,
+          fee: 0,
+          saldo_sebelum: bidderBefore,
+          saldo_sesudah: bidderAfter,
+          ref_id: auction.id,
+          keterangan: `Bid Lelang Referral ${bidGold} Gold untuk ${maskEmailOrName(auction.downlineAkun)}`
+        });
+
+        const prevHistory = Array.isArray(auction.bidsHistory) ? auction.bidsHistory : [];
+        const nextHistory = [
+          ...prevHistory.slice(-24),
+          {
+            bidderUid: authUser.uid,
+            bidderAkun: maskEmailOrName(bidderUpdated.email),
+            bidGold,
+            waktu: nowDt.toISOString()
+          }
+        ];
+
+        const [updatedAuction] = await tx
+          .update(referralAuctions)
+          .set({
+            currentBidGold: bidGold,
+            bidCount: Number(auction.bidCount || 0) + 1,
+            highestBidderUid: authUser.uid,
+            highestBidderAkun: bidderUpdated.email,
+            bidsHistory: nextHistory,
+            updatedAt: nowDt
+          })
+          .where(eq(referralAuctions.id, auction.id))
+          .returning();
+
+        return {
+          wallet: profileToWallet(bidderUpdated),
+          auction: {
+            id: updatedAuction.id,
+            currentBidGold: round4(updatedAuction.currentBidGold),
+            bidCount: updatedAuction.bidCount,
+            highestBidderAkun: maskEmailOrName(updatedAuction.highestBidderAkun),
+            endsAt: updatedAuction.endsAt.toISOString()
+          },
+          ledgerEntry,
+          message: `Bid ${bidGold.toLocaleString('id-ID')} Gold berhasil dipasang untuk ${maskEmailOrName(auction.downlineAkun)}!`
+        };
+      });
+    } catch (err) {
+      sanitizeDbError(err, 'placeReferralBid');
+    }
+  }
+
   async function adminResetWallet(authUser: AuthUser) {
     assertAdmin(authUser, 'Hanya Admin/Owner yang dapat mereset saldo.');
     try {
@@ -3474,6 +4503,12 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     settleWeeklySink,
     getMedicalConfig,
     payMedicalSink,
+    getReferralConfig,
+    bindReferral,
+    getReferralSummary,
+    extendReferralLock,
+    getReferralAuctions,
+    placeReferralBid,
     requestWithdraw,
     spendOrTrade,
     adminResetWallet,
@@ -3700,6 +4735,60 @@ export function mountEconomyRoutes(app: Express, service: EconomyPgService) {
   };
   app.post('/api/economy/medical-sink', requireAuth, handlePostMedicalSink);
   app.post('/api/economy/medical/treat', requireAuth, handlePostMedicalSink);
+
+  app.get('/api/economy/referral/config', (_req: Request, res: Response) => {
+    try {
+      const data = service.getReferralConfig();
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.post('/api/economy/referral/bind', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const data = await service.bindReferral(req.authUser!, req.body || {});
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.get('/api/economy/referral/summary', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const data = await service.getReferralSummary(req.authUser!);
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.post('/api/economy/referral/extend', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const data = await service.extendReferralLock(req.authUser!, req.body || {}, extractRequestMeta(req));
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.get('/api/economy/referral/auctions', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const data = await service.getReferralAuctions(req.authUser!);
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.post('/api/economy/referral/auctions/bid', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const data = await service.placeReferralBid(req.authUser!, req.body || {}, extractRequestMeta(req));
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
 
   app.post('/api/economy/withdraw-request', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     try {

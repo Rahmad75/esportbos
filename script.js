@@ -4,11 +4,14 @@
 document.addEventListener('DOMContentLoaded', () => {
     const urlParams = new URLSearchParams(window.location.search);
     const refCode = urlParams.get('ref');
-    
+
     if (refCode) {
         const refInput = document.getElementById('registerReferral');
         if (refInput) {
-            refInput.value = refCode;
+            refInput.value = refCode.trim();
+        }
+        if (typeof window.showRegister === 'function') {
+            window.showRegister();
         }
     }
 });

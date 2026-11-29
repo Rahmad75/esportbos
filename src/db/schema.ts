@@ -30,6 +30,14 @@ export const profiles = pgTable('profiles', {
   kycVerifiedAt: timestamp('kyc_verified_at', { withTimezone: true }),
   kycIdentityHash: text('kyc_identity_hash'),
   kycData: jsonb('kyc_data'),
+  referralCode: text('referral_code').unique(),
+  referredBy: text('referred_by'),
+  referralStatus: text('referral_status').notNull().default('NONE'),
+  referralBoundAt: timestamp('referral_bound_at', { withTimezone: true }),
+  referralTenureExpiresAt: timestamp('referral_tenure_expires_at', { withTimezone: true }),
+  referralCommissionMatches: integer('referral_commission_matches').notNull().default(0),
+  referralTotalMatches: integer('referral_total_matches').notNull().default(0),
+  lastUplineUid: text('last_upline_uid'),
   security: jsonb('security').notNull().default({}),
   accountCreatedAt: timestamp('account_created_at', { withTimezone: true }).defaultNow().notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -109,4 +117,47 @@ export const securityEvents = pgTable('security_events', {
   deviceId: text('device_id'),
   detail: text('detail').notNull().default(''),
   meta: jsonb('meta')
+});
+
+export const referralEarnings = pgTable('referral_earnings', {
+  seq: serial('seq').primaryKey(),
+  id: text('id').notNull().unique(),
+  waktu: timestamp('waktu', { withTimezone: true }).defaultNow().notNull(),
+  uplineUid: text('upline_uid').notNull(),
+  uplineAkun: text('upline_akun').notNull(),
+  downlineUid: text('downline_uid')
+    .notNull()
+    .references(() => profiles.uid),
+  downlineAkun: text('downline_akun').notNull(),
+  matchId: text('match_id').notNull(),
+  matchRewardCurrency: doublePrecision('match_reward_currency').notNull().default(0),
+  commissionPercent: doublePrecision('commission_percent').notNull().default(5),
+  commissionAmount: doublePrecision('commission_amount').notNull().default(0),
+  recipientType: text('recipient_type').notNull().default('UPLINE'),
+  downlineMatchNumber: integer('downline_match_number').notNull().default(1),
+  ledgerId: text('ledger_id')
+});
+
+export const referralAuctions = pgTable('referral_auctions', {
+  id: text('id').primaryKey(),
+  downlineUid: text('downline_uid')
+    .notNull()
+    .references(() => profiles.uid),
+  downlineAkun: text('downline_akun').notNull(),
+  previousUplineUid: text('previous_upline_uid'),
+  status: text('status').notNull().default('OPEN'),
+  minBidGold: doublePrecision('min_bid_gold').notNull().default(20),
+  currentBidGold: doublePrecision('current_bid_gold').notNull().default(0),
+  bidCount: integer('bid_count').notNull().default(0),
+  highestBidderUid: text('highest_bidder_uid'),
+  highestBidderAkun: text('highest_bidder_akun'),
+  winnerUid: text('winner_uid'),
+  winnerAkun: text('winner_akun'),
+  tenureDaysOnWin: integer('tenure_days_on_win').notNull().default(90),
+  bidsHistory: jsonb('bids_history').notNull().default([]),
+  startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
+  endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+  settledAt: timestamp('settled_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
 });

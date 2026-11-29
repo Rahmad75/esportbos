@@ -24,8 +24,26 @@ import {
   OperationType
 } from './firebase-config.js';
 
+import {
+  applyServerWalletToDOM,
+  bindServerReferral,
+  extendServerReferralLock,
+  fetchReferralSummary
+} from './economy-client.js';
+
 let currentUserId = null;
 let currentTeamId = null;
+let referralSummaryData = null;
+let pendingExtendDownlineUid = null;
+
+function escapeHtml(val) {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 function handleLogout() {
   signOut(auth).then(() => { window.location.href = 'index.html'; });
@@ -37,6 +55,227 @@ function switchAkunTab(tabName, btnElement) {
   const target = document.getElementById('tab-' + tabName);
   if (target) target.style.display = 'block';
   if (btnElement) btnElement.classList.add('active');
+}
+
+function showReferralFeedback(msg, isError = false) {
+  const el1 = document.getElementById('referralCopyFeedback');
+  const el2 = document.getElementById('referralTabFeedback');
+  [el1, el2].forEach((el) => {
+    if (!el) return;
+    el.textContent = msg;
+    el.style.color = isError ? '#f87171' : '#4ade80';
+  });
+}
+
+function renderReferralSection(data) {
+  referralSummaryData = data;
+  if (!data) return;
+
+  const cfg = data.config || {};
+  const stats = data.stats || {};
+  const totalComm = Number(stats.totalCommissionCurrency || 0);
+  const inviteUrl = data.inviteUrl || `${window.location.origin}/?ref=${encodeURIComponent(data.referralCode || '')}`;
+
+  const inlineCommEl = document.getElementById('profileTotalReferralCommission');
+  const inlineBoundEl = document.getElementById('profileBoundDownlinesCount');
+  const inlineCodeEl = document.getElementById('profileReferralCodeInline');
+  if (inlineCommEl) inlineCommEl.textContent = `${totalComm.toLocaleString('id-ID')} Currency`;
+  if (inlineBoundEl) inlineBoundEl.textContent = String(stats.boundDownlines || 0);
+  if (inlineCodeEl) inlineCodeEl.textContent = data.referralCode || '-';
+
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+  setTxt('refInitialDaysLabel', `${cfg.initialTenureDays || 90} hari`);
+  setTxt('refPercentLabel', `${cfg.commissionPercent || 5}%`);
+  setTxt('refMaxMatchLabel', `${cfg.maxCommissionMatches || 100} match`);
+  setTxt('refLockCostLabel', `${cfg.lockCostGold || 20} Gold`);
+  setTxt('refLockDaysLabel', `${cfg.lockExtendDays || 30} hari`);
+
+  setTxt('refStatTotalCommission', `${totalComm.toLocaleString('id-ID')} C`);
+  setTxt('refStatBoundCount', String(stats.boundDownlines || 0));
+  setTxt('refStatFreeCount', String(stats.freeDownlines || 0));
+  setTxt('refStatTxCount', `${stats.totalCommissionCount || 0}x`);
+
+  const codeInput = document.getElementById('referralCodeDisplay');
+  const linkInput = document.getElementById('referralInviteLinkInput');
+  if (codeInput) codeInput.value = data.referralCode || '-';
+  if (linkInput) linkInput.value = inviteUrl;
+
+  const manualBox = document.getElementById('manualBindReferralBox');
+  if (manualBox) {
+    const walletMatches = Number(data.wallet?.totalMatches || 0);
+    manualBox.style.display = data.myStatus === 'NONE' && walletMatches === 0 ? 'block' : 'none';
+  }
+
+  if (data.wallet) {
+    applyServerWalletToDOM(data.wallet);
+  }
+
+  const downlineListEl = document.getElementById('referralDownlineList');
+  if (downlineListEl) {
+    const downlines = Array.isArray(data.downlines) ? data.downlines : [];
+    if (downlines.length === 0) {
+      downlineListEl.innerHTML = '<div style="padding:18px;background:#0f172a;border-radius:8px;text-align:center;color:#94a3b8;">Belum ada downline. Bagikan link referral Anda untuk mulai mendapatkan komisi 5%!</div>';
+    } else {
+      const lockCost = Number(cfg.lockCostGold || 20);
+      const lockDays = Number(cfg.lockExtendDays || 30);
+      downlineListEl.innerHTML = `
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;font-size:13px;">
+            <thead>
+              <tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left;">
+                <th style="padding:10px;">Downline</th>
+                <th style="padding:10px;">Status</th>
+                <th style="padding:10px;">Masa Bakti</th>
+                <th style="padding:10px;">Match Komisi</th>
+                <th style="padding:10px;">Total Komisi</th>
+                <th style="padding:10px;">Kunci / Perpanjang</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${downlines.map((d) => {
+                const isBound = d.isCurrentlyBoundToMe && d.status === 'BOUND';
+                const statusBadge = isBound
+                  ? '<span style="background:rgba(34,197,94,0.18);color:#4ade80;padding:3px 8px;border-radius:6px;font-weight:700;font-size:11px;">TERIKAT</span>'
+                  : '<span style="background:rgba(245,158,11,0.18);color:#fbbf24;padding:3px 8px;border-radius:6px;font-weight:700;font-size:11px;">FREE (LELANG)</span>';
+                const expText = isBound && d.expiresAt
+                  ? `${d.daysRemaining} hari lagi (${new Date(d.expiresAt).toLocaleDateString('id-ID')})`
+                  : 'Masa bakti berakhir';
+                const safeUid = escapeHtml(d.uid);
+                const isConfirming = pendingExtendDownlineUid === d.uid;
+                const actionHtml = isBound
+                  ? (isConfirming
+                      ? `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                           <span style="font-size:11px;color:#fde047;">Bayar ${lockCost} Gold (+${lockDays} hari)?</span>
+                           <button type="button" onclick="confirmExtendReferralLock('${safeUid}')" style="padding:6px 10px;background:#16a34a;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;font-size:12px;">Ya, Bayar</button>
+                           <button type="button" onclick="cancelExtendReferralLock()" style="padding:6px 10px;background:#475569;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:12px;">Batal</button>
+                         </div>`
+                      : `<button type="button" onclick="requestExtendReferralLock('${safeUid}')" style="padding:7px 12px;background:#f59e0b;color:#0f172a;border:none;border-radius:6px;font-weight:800;cursor:pointer;font-size:12px;">🔒 +${lockDays} Hari (${lockCost} Gold)</button>`)
+                  : `<a href="lelang-referral.html" style="color:#c084fc;font-weight:700;text-decoration:none;font-size:12px;">🔨 Lihat di Lelang</a>`;
+
+                return `
+                  <tr style="border-bottom:1px solid rgba(51,65,85,0.5);">
+                    <td style="padding:10px;color:#fff;font-weight:600;">${escapeHtml(d.akun)}</td>
+                    <td style="padding:10px;">${statusBadge}</td>
+                    <td style="padding:10px;color:#cbd5e1;">${escapeHtml(expText)}</td>
+                    <td style="padding:10px;color:#38bdf8;">${Number(d.commissionMatches || 0)} / ${Number(d.maxCommissionMatches || 100)}</td>
+                    <td style="padding:10px;color:#4ade80;font-weight:700;">+${Number(d.totalEarnedCurrency || 0).toLocaleString('id-ID')} C</td>
+                    <td style="padding:10px;">${actionHtml}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+  }
+
+  const earningsEl = document.getElementById('referralEarningsList');
+  if (earningsEl) {
+    const earnings = Array.isArray(data.earnings) ? data.earnings : [];
+    if (earnings.length === 0) {
+      earningsEl.innerHTML = '<div style="padding:16px;background:#0f172a;border-radius:8px;text-align:center;color:#94a3b8;">Belum ada riwayat komisi match dari downline.</div>';
+    } else {
+      earningsEl.innerHTML = `
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;font-size:13px;">
+            <thead>
+              <tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left;">
+                <th style="padding:8px;">Waktu</th>
+                <th style="padding:8px;">Downline</th>
+                <th style="padding:8px;">Match ID</th>
+                <th style="padding:8px;">Reward Match</th>
+                <th style="padding:8px;">Komisi (${Number(cfg.commissionPercent || 5)}%)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${earnings.slice(0, 30).map((e) => `
+                <tr style="border-bottom:1px solid rgba(51,65,85,0.45);">
+                  <td style="padding:8px;color:#cbd5e1;">${escapeHtml(new Date(e.waktu).toLocaleString('id-ID'))}</td>
+                  <td style="padding:8px;color:#fff;">${escapeHtml(e.downlineAkun)} (#${Number(e.downlineMatchNumber || 1)})</td>
+                  <td style="padding:8px;font-family:monospace;color:#93c5fd;">${escapeHtml(e.matchId)}</td>
+                  <td style="padding:8px;color:#cbd5e1;">${Number(e.matchRewardCurrency || 0).toLocaleString('id-ID')} C</td>
+                  <td style="padding:8px;color:#4ade80;font-weight:700;">+${Number(e.commissionAmount || 0).toLocaleString('id-ID')} C</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+  }
+}
+
+async function refreshReferralSummary(firestoreProfile = null) {
+  try {
+    let summary = await fetchReferralSummary();
+    if (
+      firestoreProfile?.referred_by &&
+      summary.myStatus === 'NONE' &&
+      Number(summary.wallet?.totalMatches || 0) === 0
+    ) {
+      try {
+        await bindServerReferral(firestoreProfile.referred_by);
+        summary = await fetchReferralSummary();
+      } catch (_) {
+        // Ignore if referral code invalid or already bound
+      }
+    }
+    renderReferralSection(summary);
+  } catch (err) {
+    console.warn('Gagal memuat ringkasan referral:', err?.message || err);
+  }
+}
+
+async function copyReferralInviteLink() {
+  const link = document.getElementById('referralInviteLinkInput')?.value || referralSummaryData?.inviteUrl;
+  if (!link || link === '-') return;
+  try {
+    await navigator.clipboard.writeText(link);
+    showReferralFeedback('✅ Link referral berhasil disalin: ' + link);
+  } catch (_) {
+    showReferralFeedback('🔗 Link referral Anda: ' + link);
+  }
+}
+
+function requestExtendReferralLock(downlineUid) {
+  pendingExtendDownlineUid = downlineUid;
+  renderReferralSection(referralSummaryData);
+}
+
+function cancelExtendReferralLock() {
+  pendingExtendDownlineUid = null;
+  renderReferralSection(referralSummaryData);
+}
+
+async function confirmExtendReferralLock(downlineUid) {
+  try {
+    pendingExtendDownlineUid = null;
+    showReferralFeedback('⏳ Memproses perpanjangan masa bakti (Gold SINK)...');
+    const res = await extendServerReferralLock(downlineUid, 1);
+    showReferralFeedback('✅ ' + (res.message || 'Masa bakti berhasil diperpanjang!'));
+    await refreshReferralSummary();
+  } catch (err) {
+    showReferralFeedback('❌ ' + (err?.message || 'Gagal memperpanjang masa bakti.'), true);
+  }
+}
+
+async function submitManualReferralBind() {
+  const code = document.getElementById('manualReferralCodeInput')?.value?.trim();
+  if (!code) {
+    showReferralFeedback('❌ Masukkan kode referral upline terlebih dahulu.', true);
+    return;
+  }
+  try {
+    const res = await bindServerReferral(code);
+    showReferralFeedback('✅ ' + (res.message || 'Berhasil terikat ke upline!'));
+    await refreshReferralSummary();
+  } catch (err) {
+    showReferralFeedback('❌ ' + (err?.message || 'Kode referral tidak valid.'), true);
+  }
 }
 
 // Upload Foto ke Firebase Storage (terjadi hanya saat user memilih file / klik upload)
@@ -236,6 +475,8 @@ document.addEventListener('DOMContentLoaded', async function() {
       document.getElementById('moralText').textContent = 'Moral Tim: ' + (team.moral || 0) + '%';
       document.getElementById('moralBar').style.width = (team.moral || 0) + '%';
     }
+
+    await refreshReferralSummary(profile);
   } catch (error) {
     console.error('Akun error:', error);
   }
@@ -249,3 +490,8 @@ window.updateProfile = updateProfile;
 window.changePassword = changePassword;
 window.enable2FA = enable2FA;
 window.logoutAllDevices = logoutAllDevices;
+window.copyReferralInviteLink = copyReferralInviteLink;
+window.requestExtendReferralLock = requestExtendReferralLock;
+window.cancelExtendReferralLock = cancelExtendReferralLock;
+window.confirmExtendReferralLock = confirmExtendReferralLock;
+window.submitManualReferralBind = submitManualReferralBind;

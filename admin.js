@@ -168,6 +168,14 @@ function renderEconomyMetricsAndLiability(data) {
     liabSubEl.textContent = `≈ ${fmtNum(liability.totalUsdtLiability || 0, 2)} USDT (${fmtNum(liability.circulatingDiamonds || 0, 4)} D dompet + ${fmtNum(liability.queuedWithdrawDiamonds || 0, 4)} D antrean)`;
   }
 
+  const refSummary = data.referralSummary || {};
+  const refSinkEl = document.getElementById('econReferralGoldSink');
+  const refSubEl = document.getElementById('econReferralSummarySub');
+  if (refSinkEl) refSinkEl.textContent = `${fmtNum(refSummary.totalReferralGoldSink || 0, 2)} Gold`;
+  if (refSubEl) {
+    refSubEl.textContent = `Kas Platform: ${fmtNum(refSummary.totalPlatformCommissionCurrency || 0, 0)} C • Terikat: ${refSummary.boundUsersCount || 0} • FREE: ${refSummary.freeUsersCount || 0} • Lelang: ${refSummary.openAuctionsCount || 0}`;
+  }
+
   const breakdownBody = document.getElementById('econCurrencyBreakdownBody');
   if (breakdownBody) {
     const bc = metrics.byCurrency || {};

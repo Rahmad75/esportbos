@@ -79,21 +79,39 @@
                 <a href="tim-teknis.html" class="menu-item">👨‍💻 Tim Teknis</a>
                 <a href="stadion.html" class="menu-item">🏟️ Stadion</a>
                 <a href="prediksi.html" class="menu-item">🎯 Liga Prediksi</a>
+                <a href="lelang-referral.html" class="menu-item">🔨 Lelang Referral</a>
                 <a href="akun.html" class="menu-item active">👤 Akun Saya</a>
             </nav>
             <div class="social-icons"><a href="#">📘</a><a href="#">💬</a><a href="#">📷</a></div>
         </aside>
 
         <main class="main-content">
-            <div class="info-bar"><span>Akun Saya</span><span>Kelola profil dan pengaturan akun Anda</span></div>
+            <div class="info-bar"><span>Akun Saya</span><span>Kelola profil, referral &amp; pengaturan akun Anda</span></div>
             
             <div class="tabs">
                 <button class="tab-btn active" onclick="switchAkunTab('profil',this)">👤 Profil</button>
+                <button class="tab-btn" onclick="switchAkunTab('referral',this)">🤝 Referral &amp; Masa Bakti</button>
                 <button class="tab-btn" onclick="switchAkunTab('password',this)">🔒 Ganti Password</button>
                 <button class="tab-btn" onclick="switchAkunTab('security',this)">🛡️ Keamanan</button>
             </div>
 
             <div id="tab-profil" class="tab-content" style="display:block;">
+                <div class="panel raised" style="margin-bottom:20px;background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 100%);border:1px solid rgba(56,189,248,0.28);">
+                    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;">
+                        <div>
+                            <div style="font-size:12px;color:#93c5fd;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;">🤝 Program Referral Bagi Hasil (5%)</div>
+                            <div style="font-size:24px;font-weight:800;color:#4ade80;margin-top:4px;">Total Komisi Referral: <span id="profileTotalReferralCommission">0 Currency</span></div>
+                            <div style="font-size:12px;color:#cbd5e1;margin-top:4px;">Downline aktif: <strong id="profileBoundDownlinesCount">0</strong> • Kode Anda: <strong id="profileReferralCodeInline">-</strong></div>
+                        </div>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                            <button type="button" onclick="copyReferralInviteLink()" style="padding:10px 16px;background:#0284c7;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">📋 Salin Link Referral</button>
+                            <button type="button" onclick="switchAkunTab('referral', document.querySelectorAll('.tab-btn')[1])" style="padding:10px 16px;background:#f59e0b;color:#0f172a;border:none;border-radius:8px;font-weight:800;cursor:pointer;">👥 Kelola Downline</button>
+                            <a href="lelang-referral.html" style="padding:10px 16px;background:#7c3aed;color:#fff;border-radius:8px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;">🔨 Lelang Referral</a>
+                        </div>
+                    </div>
+                    <div id="referralCopyFeedback" style="font-size:12px;color:#38bdf8;margin-top:8px;min-height:16px;"></div>
+                </div>
+
                 <div class="panel raised">
                     <h3>👤 Informasi Profil</h3>
                     
@@ -153,6 +171,63 @@
                             <button type="submit" style="padding:15px;background:#28a745;color:white;border:none;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;margin-top:10px;">💾 Simpan Perubahan</button>
                         </div>
                     </form>
+                </div>
+            </div>
+
+            <div id="tab-referral" class="tab-content" style="display:none;">
+                <div class="panel raised" style="margin-bottom:20px;">
+                    <h3>🤝 Referral Bagi Hasil &amp; Masa Bakti</h3>
+                    <p style="color:#cbd5e1;font-size:13px;line-height:1.6;margin-bottom:16px;">
+                        Setiap downline baru otomatis terikat selama <strong id="refInitialDaysLabel">90 hari</strong>. Anda memperoleh komisi <strong id="refPercentLabel">5%</strong> dari setiap hadiah match downline (hingga <strong id="refMaxMatchLabel">100 match</strong> per masa bakti). Perpanjang masa bakti dengan Gold (<strong id="refLockCostLabel">20 Gold</strong> / <strong id="refLockDaysLabel">30 hari</strong>) sebelum habis, atau downline berstatus <strong>FREE</strong> akan masuk ke <strong>Lelang Referral</strong>.
+                    </p>
+
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:20px;">
+                        <div style="background:#0f172a;padding:16px;border-radius:10px;border:1px solid rgba(74,222,128,0.3);">
+                            <div style="font-size:12px;color:#94a3b8;">Total Komisi Referral</div>
+                            <div id="refStatTotalCommission" style="font-size:22px;font-weight:800;color:#4ade80;margin-top:4px;">0 C</div>
+                        </div>
+                        <div style="background:#0f172a;padding:16px;border-radius:10px;border:1px solid rgba(56,189,248,0.3);">
+                            <div style="font-size:12px;color:#94a3b8;">Downline Aktif (Terikat)</div>
+                            <div id="refStatBoundCount" style="font-size:22px;font-weight:800;color:#38bdf8;margin-top:4px;">0</div>
+                        </div>
+                        <div style="background:#0f172a;padding:16px;border-radius:10px;border:1px solid rgba(251,191,36,0.3);">
+                            <div style="font-size:12px;color:#94a3b8;">Downline Lepas (FREE)</div>
+                            <div id="refStatFreeCount" style="font-size:22px;font-weight:800;color:#fbbf24;margin-top:4px;">0</div>
+                        </div>
+                        <div style="background:#0f172a;padding:16px;border-radius:10px;border:1px solid rgba(168,85,247,0.3);">
+                            <div style="font-size:12px;color:#94a3b8;">Total Transaksi Komisi</div>
+                            <div id="refStatTxCount" style="font-size:22px;font-weight:800;color:#c084fc;margin-top:4px;">0x</div>
+                        </div>
+                    </div>
+
+                    <div style="background:#16213e;padding:16px;border-radius:10px;border:1px solid rgba(56,189,248,0.25);margin-bottom:18px;">
+                        <div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:8px;">🔗 Link &amp; Kode Undangan Referral Anda</div>
+                        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                            <input type="text" id="referralCodeDisplay" readonly value="-" style="width:160px;padding:10px 12px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fde047;font-weight:800;font-family:monospace;">
+                            <input type="text" id="referralInviteLinkInput" readonly value="-" style="flex:1;min-width:240px;padding:10px 12px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#38bdf8;font-size:13px;">
+                            <button type="button" onclick="copyReferralInviteLink()" style="padding:10px 16px;background:#0284c7;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">📋 Salin Link</button>
+                            <a href="lelang-referral.html" style="padding:10px 16px;background:#7c3aed;color:#fff;border-radius:8px;font-weight:700;text-decoration:none;">🔨 Lelang Referral</a>
+                        </div>
+                        <div id="referralTabFeedback" style="font-size:12px;margin-top:8px;min-height:16px;color:#38bdf8;"></div>
+                    </div>
+
+                    <div id="manualBindReferralBox" style="display:none;background:#16213e;padding:16px;border-radius:10px;border:1px dashed rgba(250,204,21,0.4);margin-bottom:18px;">
+                        <div style="font-size:13px;font-weight:700;color:#fde047;margin-bottom:6px;">🎁 Punya Kode Referral Upline? (Khusus Akun Baru)</div>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                            <input type="text" id="manualReferralCodeInput" placeholder="Contoh: ESB-1A2B3C4D" style="flex:1;min-width:200px;padding:10px 12px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;">
+                            <button type="button" onclick="submitManualReferralBind()" style="padding:10px 16px;background:#16a34a;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">Tautkan Upline</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel raised" style="margin-bottom:20px;">
+                    <h3>👥 Daftar Downline &amp; Kunci Masa Bakti (Lock)</h3>
+                    <div id="referralDownlineList" style="color:#94a3b8;font-size:13px;">Memuat daftar downline...</div>
+                </div>
+
+                <div class="panel raised">
+                    <h3>📜 Riwayat Komisi Referral (5%)</h3>
+                    <div id="referralEarningsList" style="color:#94a3b8;font-size:13px;">Memuat riwayat komisi...</div>
                 </div>
             </div>
 

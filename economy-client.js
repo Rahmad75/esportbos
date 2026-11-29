@@ -154,6 +154,26 @@ export async function payServerMedicalSink(payload = { tier: 'basic' }) {
   return economyRequest('/api/economy/medical-sink', 'POST', payload);
 }
 
+export async function bindServerReferral(referralCode) {
+  return economyRequest('/api/economy/referral/bind', 'POST', { referralCode });
+}
+
+export async function fetchReferralSummary() {
+  return economyRequest('/api/economy/referral/summary', 'GET');
+}
+
+export async function extendServerReferralLock(downlineUid, months = 1) {
+  return economyRequest('/api/economy/referral/extend', 'POST', { downlineUid, months });
+}
+
+export async function fetchReferralAuctions() {
+  return economyRequest('/api/economy/referral/auctions', 'GET');
+}
+
+export async function bidServerReferralAuction(auctionId, bidGold) {
+  return economyRequest('/api/economy/referral/auctions/bid', 'POST', { auctionId, bidGold });
+}
+
 export async function requestServerWithdraw(amount) {
   return economyRequest('/api/economy/withdraw-request', 'POST', amount !== undefined ? { amount } : {});
 }

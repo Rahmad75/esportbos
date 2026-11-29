@@ -75,6 +75,18 @@
       }
     }
   },
+  "referral": {
+    "enabled": true,
+    "commissionPercent": 5,
+    "maxCommissionMatches": 100,
+    "initialTenureDays": 90,
+    "lockExtendDays": 30,
+    "lockCostGold": 20,
+    "auctionDurationDays": 7,
+    "auctionWonTenureDays": 90,
+    "minBidGold": 20,
+    "bidIncrementGold": 5
+  },
   "targets": {
     "netWeeklyF2pCurrency": 127000,
     "netWeeklyF2pDiamondEquivalent": 0.127,

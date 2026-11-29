@@ -175,7 +175,7 @@ async function handleRegister() {
 
     const credential = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(credential.user, { displayName: username });
-    await credential.user.getIdToken();
+    const idToken = await credential.user.getIdToken();
     await ensureFirestoreReady(3, 1000);
     await withFirestoreRetry(() => getOrCreateProfile(credential.user, {
       username,
@@ -183,6 +183,23 @@ async function handleRegister() {
       referred_by: referral || null
     }), 3, 1000);
     await withFirestoreRetry(() => getOrCreateTeam(credential.user, clubName), 3, 1000);
+
+    try {
+      const bindRes = await apiFetch('/api/economy/referral/bind', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`
+        },
+        body: JSON.stringify({ referralCode: referral || '' })
+      });
+      if (!bindRes.ok && referral) {
+        console.warn('Referral bind skipped/rejected:', await bindRes.text());
+      }
+    } catch (bindErr) {
+      console.warn('Referral bind error:', bindErr?.message || bindErr);
+    }
+
     await signOut(auth);
 
     alert('✅ Registrasi berhasil! Silakan login.');

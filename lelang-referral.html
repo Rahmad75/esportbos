@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+    <link rel="manifest" href="site.webmanifest">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1200">
+    <title>EsportBos - Lelang Referral</title>
+    <meta name="description" content="Ikuti Lelang Referral di EsportBos! Rekrut downline berstatus FREE menggunakan Gold dan raih komisi 5% dari setiap match mereka.">
+    <link rel="canonical" href="https://esportbos.com/lelang-referral.html">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="EsportBos">
+    <meta property="og:locale" content="id_ID">
+    <meta property="og:url" content="https://esportbos.com/lelang-referral.html">
+    <meta property="og:title" content="EsportBos - Lelang Referral Downline">
+    <meta property="og:description" content="Ikuti Lelang Referral di EsportBos! Rekrut downline berstatus FREE menggunakan Gold dan raih komisi 5% dari setiap match mereka.">
+    <meta property="og:image" content="https://esportbos.com/logo-esportbos-banner.jpeg">
+    <meta property="og:image:secure_url" content="https://esportbos.com/logo-esportbos-banner.jpeg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1600">
+    <meta property="og:image:height" content="892">
+    <meta property="og:image:alt" content="EsportBos - Lelang Referral">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="EsportBos - Lelang Referral Downline">
+    <meta name="twitter:description" content="Ikuti Lelang Referral di EsportBos! Rekrut downline berstatus FREE menggunakan Gold dan raih komisi 5% dari setiap match mereka.">
+    <meta name="twitter:image" content="https://esportbos.com/logo-esportbos-banner.jpeg">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="dashboard-body">
+    <nav class="top-navbar">
+        <div class="navbar-left">
+            <img src="logo-esportbos-banner.jpeg" alt="EsportBos" class="top-logo">
+            <div class="search-box"><input type="text" placeholder="🔍 Cari Pemain/Manager/Tim..."></div>
+        </div>
+        <div class="navbar-right">
+            <a href="dashboard.html" class="stat-badge notif">Lobby</a>
+            <a href="dana-klub.html" class="stat-badge notif">💰 Dana Klub</a>
+            <div class="stat-badge notif">🔔 Pembaruan (0)</div>
+            <a href="financial-market.html" class="stat-badge market-badge">📈 Market</a>
+            <div class="stat-badge message">✉️ Pesan (0)</div>
+            <div class="user-profile">
+                <img src="https://randomuser.me/api/portraits/men/32.jpg" alt="User" id="navAvatar" onerror="this.onerror=null;this.src='https://randomuser.me/api/portraits/men/32.jpg';">
+                <span id="userName">Loading...</span>
+                <button onclick="handleLogout()" style="margin-left:10px;padding:5px 10px;background:#ff6b6b;color:white;border:none;border-radius:5px;cursor:pointer;">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard-wrapper">
+        <aside class="sidebar">
+            <div class="jam-sidebar-box" style="text-align:center;"><div style="font-size:11px;color:#9db2d9;font-weight:700;letter-spacing:0.4px;margin-bottom:2px;">🕒 Server Time (London)</div><div id="jamServerFinal" style="font-family:monospace;font-size:20px;color:#00d9ff;font-weight:bold;">--:--:--</div><div id="jamResetInfo" style="font-size:10px;color:#7f98c7;margin-top:2px;">Reset harian: 00:00 London</div></div>
+            <script>let serverEpochMs=null,syncPerfMs=null;function tampilJam(){const el=document.getElementById('jamServerFinal');if(!el)return;if(serverEpochMs===null||syncPerfMs===null){el.innerText=window.__SERVER_TIME_SYNCED__===false?'SYNC ERROR':'--:--:--';return;}const waktu=new Date(serverEpochMs+(performance.now()-syncPerfMs));el.innerText=waktu.toLocaleTimeString('en-GB',{timeZone:'Europe/London',hour12:false,timeZoneName:'short'});}setInterval(tampilJam,1000);async function sync(){try{const h=location.hostname.toLowerCase();const isLocal=h==='localhost'||h==='127.0.0.1'||h.endsWith('.run.app')||h.endsWith('.aistudio.google.com');const base=typeof window.__ESPORTBOS_API_BASE__==='string'?window.__ESPORTBOS_API_BASE__.replace(/\/+$/,''):(isLocal?'':'https://esportbos-i2du.vercel.app');const url=base?(base.endsWith('/api')?base+'/server-time':base+'/api/server-time'):'/api/server-time';const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const data=await r.json();const server=Number(data.nowMs)||new Date(data.dateTime).getTime();if(!data?.success||!Number.isFinite(server)||server<=0)throw new Error('Invalid server time');serverEpochMs=server;syncPerfMs=performance.now();window.__SERVER_TIME_SYNCED__=true;const infoEl=document.getElementById('jamResetInfo');if(infoEl&&data.wibResetTime)infoEl.innerText='Reset: 00:00 London ('+data.wibResetTime+')';tampilJam();}catch(e){serverEpochMs=null;syncPerfMs=null;window.__SERVER_TIME_SYNCED__=false;const el=document.getElementById('jamServerFinal');if(el)el.innerText='SYNC ERROR';}}sync();</script>
+
+            <div class="team-info-panel">
+                <div class="team-logo">🏆</div>
+                <h3 class="team-name" id="clubName">My Club</h3>
+                <div class="team-rank" id="clubRank">-</div>
+                <div class="team-popularity"><span id="popularityText">Popularitas Klub: 0%</span><div class="pop-bar"><div class="pop-fill" id="popularityBar" style="width:0%;"></div></div></div>
+                <div class="team-moral"><span id="moralText">Moral Tim: 0%</span><div class="moral-bar"><div class="moral-fill" id="moralBar" style="width:0%;"></div></div></div>
+                <div class="team-stats">
+                    <div class="stat-row">💎 Diamond: <strong id="diamondBalance">0</strong></div>
+                    <div class="stat-row">🟡 Gold: <strong id="goldBalance">0</strong></div>
+                    <div class="stat-row">🎟️ Currency: <strong id="currencyBalance">0</strong></div>
+                </div>
+                <button class="btn-pendanaan" onclick="window.location.href='pendanaan-klub.html'">💼 Pendanaan Klub</button>
+            </div>
+
+            <nav class="sidebar-menu">
+                <a href="pemain.html" class="menu-item">👥 Pemain</a>
+                <a href="taktik.html" class="menu-item">🧠 Taktik</a>
+                <a href="pertandingan.html" class="menu-item">⚔️ Pertandingan</a>
+                <a href="latihan.html" class="menu-item">💪 Latihan</a>
+                <a href="transfer.html" class="menu-item">💰 Transfer</a>
+                <a href="akademi.html" class="menu-item">🎓 Akademi Muda</a>
+                <a href="kantor.html" class="menu-item">🏢 Kantor</a>
+                <a href="tim-teknis.html" class="menu-item">👨‍💻 Tim Teknis</a>
+                <a href="stadion.html" class="menu-item">🏟️ Stadion</a>
+                <a href="prediksi.html" class="menu-item">🎯 Liga Prediksi</a>
+                <a href="lelang-referral.html" class="menu-item active">🔨 Lelang Referral</a>
+                <a href="akun.html" class="menu-item">👤 Akun Saya</a>
+            </nav>
+            <div class="social-icons"><a href="#">📘</a><a href="#">💬</a><a href="#">📷</a></div>
+        </aside>
+
+        <main class="main-content">
+            <div class="info-bar">
+                <span>🔨 Lelang Referral</span>
+                <span>Rekrut downline berstatus FREE menggunakan Gold (SINK)</span>
+            </div>
+
+            <div class="panel raised" style="margin-bottom:20px;background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 100%);border:1px solid rgba(56,189,248,0.28);">
+                <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;">
+                    <div>
+                        <h3 style="margin:0 0 6px;color:#00d4ff;">🏛️ Bursa Lelang Hak Referral (7 Hari)</h3>
+                        <p style="margin:0;color:#cbd5e1;font-size:13px;line-height:1.6;">
+                            Downline yang masa baktinya habis (<strong id="aucInitialDays">90 hari</strong>) dan tidak diperpanjang oleh upline otomatis menjadi <strong>FREE</strong> dan masuk ke lelang ini selama <strong id="aucDurationDays">7 hari</strong>. Pemenang lelang otomatis meraih hak komisi <strong id="aucCommissionPct">5%</strong> untuk <strong id="aucWinTenureDays">90 hari</strong> ke depan! Semua bid Gold dicatat di Ledger sebagai <strong>SINK</strong>.
+                        </p>
+                    </div>
+                    <div style="display:flex;gap:10px;align-items:center;">
+                        <a href="akun.html" style="padding:10px 16px;background:#0284c7;color:#fff;border-radius:8px;font-weight:700;text-decoration:none;">👤 Referral Saya</a>
+                        <button type="button" onclick="reloadAuctions()" style="padding:10px 16px;background:#334155;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">🔄 Refresh</button>
+                    </div>
+                </div>
+                <div id="auctionFeedback" style="font-size:13px;margin-top:10px;min-height:18px;font-weight:600;"></div>
+            </div>
+
+            <div class="panel raised" style="margin-bottom:20px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                    <h3 style="margin:0;">🔥 Daftar Downline FREE yang Sedang Dilelang</h3>
+                    <span id="openAuctionsCountBadge" style="background:rgba(56,189,248,0.18);color:#38bdf8;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:700;">0 LELANG AKTIF</span>
+                </div>
+                <div id="openAuctionsContainer" style="color:#94a3b8;font-size:13px;">Memuat daftar lelang aktif...</div>
+            </div>
+
+            <div class="panel raised">
+                <h3 style="margin:0 0 12px;">🏆 Riwayat Lelang Referral Selesai</h3>
+                <div id="settledAuctionsContainer" style="color:#94a3b8;font-size:13px;">Memuat riwayat lelang...</div>
+            </div>
+        </main>
+    </div>
+
+    <script type="module" src="lelang-referral.js"></script>
+</body>
+</html>
