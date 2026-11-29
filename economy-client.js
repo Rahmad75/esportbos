@@ -141,6 +141,19 @@ export async function settleServerWeeklySink() {
   return economyRequest('/api/economy/weekly-sink', 'POST', {});
 }
 
+export async function fetchMedicalSinkConfig() {
+  const res = await apiFetch('/api/economy/medical/config', { method: 'GET', cache: 'no-store' });
+  const data = await res.json();
+  if (!res.ok || !data?.success) {
+    throw new Error(data?.error || 'Gagal memuat konfigurasi biaya medis.');
+  }
+  return data;
+}
+
+export async function payServerMedicalSink(payload = { tier: 'basic' }) {
+  return economyRequest('/api/economy/medical-sink', 'POST', payload);
+}
+
 export async function requestServerWithdraw(amount) {
   return economyRequest('/api/economy/withdraw-request', 'POST', amount !== undefined ? { amount } : {});
 }

@@ -41,6 +41,7 @@ function getTransactionIcon(category) {
     ticket: '🎟️',
     wage: '👥',
     maintenance: '🏟️',
+    medical: '🏥',
     topup: '💎'
   };
   return icons[category] || '💵';
@@ -55,7 +56,7 @@ function renderTransactions() {
   if (currentFilter === 'income') {
     filtered = sourceList.filter(t => t.jenis_transaksi === 'masuk');
   } else if (currentFilter === 'expense') {
-    filtered = sourceList.filter(t => t.jenis_transaksi === 'keluar');
+    filtered = sourceList.filter(t => t.jenis_transaksi === 'keluar' || t.jenis_transaksi === 'sink');
   } else if (currentFilter === 'exchange') {
     filtered = sourceList.filter(t => t.kategori === 'konversi_keluar' || t.kategori === 'konversi_masuk');
   }
@@ -74,6 +75,7 @@ function renderTransactions() {
       const amountSign = isMasuk ? '+' : '-';
       const unit = String(item.mata_uang || 'currency').toUpperCase();
       const iconCategory = item.kategori?.includes('match') ? 'match'
+        : item.kategori?.includes('medis') ? 'medical'
         : item.kategori?.includes('konversi') ? 'exchange'
         : item.kategori?.includes('withdraw') ? 'withdraw'
         : item.kategori?.includes('gaji') ? 'wage'

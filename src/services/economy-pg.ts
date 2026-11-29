@@ -132,6 +132,19 @@ interface EconomyConfig {
     stadiumMaintenanceCurrency: number;
     youthAcademyCurrency: number;
   };
+  medicalSink?: {
+    enabled?: boolean;
+    currency?: 'currency';
+    tiers?: Record<
+      string,
+      {
+        id: string;
+        label: string;
+        costCurrency: number;
+        staminaRestore: number;
+      }
+    >;
+  };
   defaultPrices: {
     players: {
       rookieGold: { min: number; max: number };
@@ -450,6 +463,7 @@ function ledgerRowToClient(row: LedgerRow) {
     user_id: row.userId,
     akun: row.akun,
     jenis_transaksi: row.jenisTransaksi,
+    tipe: row.jenisTransaksi,
     kategori: row.kategori,
     mata_uang: row.mataUang,
     jumlah: round4(row.jumlah),
@@ -623,7 +637,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     entry: {
       user_id: string;
       akun: string;
-      jenis_transaksi: 'masuk' | 'keluar';
+      jenis_transaksi: 'masuk' | 'keluar' | 'sink';
       kategori: string;
       mata_uang: 'currency' | 'gold' | 'diamond';
       jumlah: number;
@@ -2049,6 +2063,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
       'weekly_sink_gaji_staf',
       'weekly_sink_stadion',
       'weekly_sink_akademi',
+      'biaya_medis_pemain',
       'stadion_upgrade',
       'kantor_upgrade',
       'rekrut_staf',
@@ -2087,7 +2102,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
       if (byCurrency[curr]) {
         if (entry.jenis_transaksi === 'masuk') {
           byCurrency[curr].masuk = round4(byCurrency[curr].masuk + jumlah);
-        } else if (entry.jenis_transaksi === 'keluar') {
+        } else if (entry.jenis_transaksi === 'keluar' || entry.jenis_transaksi === 'sink') {
           byCurrency[curr].keluar = round4(byCurrency[curr].keluar + jumlah);
         }
       }
@@ -2095,7 +2110,10 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
       if (FAUCET_CATEGORIES.has(entry.kategori) && entry.jenis_transaksi === 'masuk') {
         faucetCurrency += toEquivCurrency(curr, jumlah);
       }
-      if (SINK_CATEGORIES.has(entry.kategori) && entry.jenis_transaksi === 'keluar') {
+      if (
+        entry.jenis_transaksi === 'sink' ||
+        (SINK_CATEGORIES.has(entry.kategori) && entry.jenis_transaksi === 'keluar')
+      ) {
         sinkCurrency += toEquivCurrency(curr, jumlah);
       }
       if (entry.kategori === 'konversi_masuk' && fee > 0) {
@@ -2841,6 +2859,122 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     }
   }
 
+  function getMedicalConfig() {
+    const cfg = loadConfig();
+    const med = cfg.medicalSink || {};
+    return {
+      enabled: med.enabled !== false,
+      currency: 'currency',
+      tiers: med.tiers || {}
+    };
+  }
+
+  async function payMedicalSink(authUser: AuthUser, body: Record<string, unknown> = {}, reqMeta: RequestMetaInput = {}) {
+    try {
+      const tampered = detectTamperedFields(body, [
+        'amount',
+        'cost',
+        'costCurrency',
+        'reward',
+        'balance',
+        'currency',
+        'gold',
+        'diamond',
+        'user_id',
+        'jenis_transaksi',
+        'tipe'
+      ]);
+      if (tampered.length > 0) {
+        throw createHttpError(
+          400,
+          'Payload tidak valid: biaya medis ditentukan penuh oleh server.',
+          'INVALID_CLIENT_INPUT'
+        );
+      }
+
+      const cfg = loadConfig();
+      const med = cfg.medicalSink || {};
+      if (med.enabled === false) {
+        throw createHttpError(400, 'Fitur Biaya Medis Pemain sedang dinonaktifkan.', 'MEDICAL_SINK_DISABLED');
+      }
+
+      const tierId = String(body?.tier || 'basic').trim().toLowerCase();
+      const tierCfg = med.tiers?.[tierId];
+      if (!tierCfg || !Number.isFinite(Number(tierCfg.costCurrency)) || Number(tierCfg.costCurrency) <= 0) {
+        throw createHttpError(400, 'Paket perawatan medis tidak ditemukan di konfigurasi server.', 'INVALID_MEDICAL_TIER');
+      }
+
+      const costCurrency = round4(Number(tierCfg.costCurrency));
+      const playerName = String(body?.playerName || '')
+        .replace(/[<>]/g, '')
+        .trim()
+        .slice(0, 80);
+      const playerId = String(body?.playerId || '')
+        .replace(/[^a-zA-Z0-9_-]/g, '')
+        .slice(0, 64);
+      const meta = normalizeRequestMeta(reqMeta);
+
+      return await db.transaction(async (tx) => {
+        const row = await getOrCreateProfileTx(tx, authUser, cfg);
+        const sec = normalizeSecurity(row.security);
+        recordContextIntoSecurity(sec, meta);
+
+        const before = round4(row.currency);
+        if (before < costCurrency) {
+          throw createHttpError(
+            400,
+            `Saldo Currency tidak mencukupi untuk Biaya Medis (${tierCfg.label}: butuh ${costCurrency.toLocaleString('id-ID')} C, tersedia ${before.toLocaleString('id-ID')} C).`,
+            'INSUFFICIENT_BALANCE'
+          );
+        }
+
+        const nowMs = nowFn();
+        const nowDt = new Date(nowMs);
+
+        const [updatedRow] = await tx
+          .update(profiles)
+          .set({
+            currency: sql`ROUND((COALESCE(${profiles.currency}, 0) - ${costCurrency})::numeric, 4)::double precision`,
+            security: sec,
+            updatedAt: nowDt
+          })
+          .where(eq(profiles.uid, authUser.uid))
+          .returning();
+
+        const after = round4(updatedRow.currency);
+        const targetLabel = playerName ? ` untuk ${playerName}` : '';
+        const ledgerEntry = await insertImmutableLedgerTx(tx, {
+          user_id: authUser.uid,
+          akun: updatedRow.email,
+          jenis_transaksi: 'sink',
+          kategori: 'biaya_medis_pemain',
+          mata_uang: 'currency',
+          jumlah: costCurrency,
+          fee: 0,
+          saldo_sebelum: before,
+          saldo_sesudah: after,
+          ref_id: playerId ? `MED-${playerId}-${nowMs}` : `MED-${nowMs}`,
+          keterangan: `Biaya Medis Pemain (${tierCfg.label})${targetLabel}`
+        });
+
+        return {
+          wallet: profileToWallet(updatedRow),
+          tier: {
+            id: tierCfg.id,
+            label: tierCfg.label,
+            costCurrency,
+            staminaRestore: Number(tierCfg.staminaRestore || 0)
+          },
+          deductedCurrency: costCurrency,
+          ledgerEntry,
+          message: `Perawatan medis ${tierCfg.label}${targetLabel} berhasil! Saldo terpotong ${costCurrency.toLocaleString('id-ID')} Currency (SINK).`
+        };
+      });
+    } catch (err) {
+      sanitizeDbError(err, 'payMedicalSink');
+    }
+  }
+
   async function adminResetWallet(authUser: AuthUser) {
     assertAdmin(authUser, 'Hanya Admin/Owner yang dapat mereset saldo.');
     try {
@@ -3338,6 +3472,8 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     claimMatchReward,
     executeConversion,
     settleWeeklySink,
+    getMedicalConfig,
+    payMedicalSink,
     requestWithdraw,
     spendOrTrade,
     adminResetWallet,
@@ -3544,6 +3680,26 @@ export function mountEconomyRoutes(app: Express, service: EconomyPgService) {
       return handleRouteError(res, err);
     }
   });
+
+  app.get('/api/economy/medical/config', (_req: Request, res: Response) => {
+    try {
+      const data = service.getMedicalConfig();
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  const handlePostMedicalSink = async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const result = await service.payMedicalSink(req.authUser!, req.body || {}, extractRequestMeta(req));
+      return res.json({ success: true, ...result });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  };
+  app.post('/api/economy/medical-sink', requireAuth, handlePostMedicalSink);
+  app.post('/api/economy/medical/treat', requireAuth, handlePostMedicalSink);
 
   app.post('/api/economy/withdraw-request', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     try {

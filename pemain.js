@@ -15,6 +15,18 @@ import {
   getPlayerAvatarUrl,
   getSafeUserAvatarUrl
 } from './firebase-config.js';
+import { loadEconomyConfig } from './economy-config.js';
+import { payServerMedicalSink } from './economy-client.js';
+
+let cachedMedicalConfig = null;
+function escapeHtmlText(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 async function handleLogout() {
   await signOut(auth);
@@ -113,26 +125,58 @@ function showPlayerDetail(id, name, position, rating, value, gender = '') {
   const modal = document.getElementById('playerModal');
   const body = document.getElementById('modalBody');
   const avatarUrl = getPlayerAvatarUrl({ id, name, gender });
+  const safeNameHtml = escapeHtmlText(name);
+  const safePosHtml = escapeHtmlText(position);
+  const safeIdAttr = escapeHtmlText(id);
+  const basicCost = Number(cachedMedicalConfig?.tiers?.basic?.costCurrency || 2500);
+  const intensiveCost = Number(cachedMedicalConfig?.tiers?.intensive?.costCurrency || 6000);
 
   body.innerHTML = `
     <div style="text-align: center; padding: 20px;">
-      <img src="${avatarUrl}" alt="${name}" onerror="this.onerror=null;this.src='${FALLBACK_AVATAR_URL}';" style="width: 96px; height: 96px; border-radius: 50%; object-fit: cover; border: 3px solid #FFD700; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55); margin-bottom: 15px;">
-      <h2 style="color: #00d4ff; margin: 0;">${name}</h2>
-      <p style="color: #aaa; margin-top: 5px;">${position} • Rating: <strong style="color: #ffd700;">${rating}</strong></p>
+      <img src="${avatarUrl}" alt="${safeNameHtml}" onerror="this.onerror=null;this.src='${FALLBACK_AVATAR_URL}';" style="width: 96px; height: 96px; border-radius: 50%; object-fit: cover; border: 3px solid #FFD700; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55); margin-bottom: 15px;">
+      <h2 style="color: #00d4ff; margin: 0;">${safeNameHtml}</h2>
+      <p style="color: #aaa; margin-top: 5px;">${safePosHtml} • Rating: <strong style="color: #ffd700;">${Number(rating || 0)}</strong></p>
       <hr style="border-color: #333; margin: 20px 0;">
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; text-align: left;">
         <div style="background: #1a1a2e; padding: 10px; border-radius: 8px;">
           <div style="font-size: 12px; color: #aaa;">Nilai Pasar</div>
-          <div style="font-size: 18px; color: #28a745; font-weight: bold;">💰 ${value.toLocaleString('id-ID')}</div>
+          <div style="font-size: 18px; color: #28a745; font-weight: bold;">💰 ${Number(value || 0).toLocaleString('id-ID')}</div>
         </div>
         <div style="background: #1a1a2e; padding: 10px; border-radius: 8px;">
           <div style="font-size: 12px; color: #aaa;">Status</div>
           <div style="font-size: 18px; color: #fff; font-weight: bold;">Aktif</div>
         </div>
       </div>
+      <div style="margin-top: 16px; background: #16213e; border: 1px solid #2b3f6b; border-radius: 8px; padding: 12px; text-align: left;">
+        <div style="font-size: 13px; color: #38bdf8; font-weight: bold; margin-bottom: 8px;">🏥 Klinik Medis Klub (Currency SINK)</div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" data-med-tier="basic" style="flex:1; min-width: 150px; padding: 8px 10px; background: #0ea5e9; color: #000; border: none; border-radius: 5px; font-weight: bold; cursor: pointer;">
+            Fisioterapi (${basicCost.toLocaleString('id-ID')} C)
+          </button>
+          <button type="button" data-med-tier="intensive" style="flex:1; min-width: 150px; padding: 8px 10px; background: #f59e0b; color: #000; border: none; border-radius: 5px; font-weight: bold; cursor: pointer;">
+            Terapi Intensif (${intensiveCost.toLocaleString('id-ID')} C)
+          </button>
+        </div>
+        <div id="medicalFeedback" style="margin-top: 8px; font-size: 12px; color: #cbd5e1;"></div>
+      </div>
       <button onclick="closeModal()" style="margin-top: 20px; padding: 10px 30px; background: #ff6b6b; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">Tutup</button>
     </div>
   `;
+
+  body.querySelectorAll('button[data-med-tier]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const tier = btn.getAttribute('data-med-tier');
+      await treatPlayerMedical(safeIdAttr, String(name || ''), tier, btn);
+    });
+  });
+
+  if (!cachedMedicalConfig) {
+    loadEconomyConfig()
+      .then((cfg) => {
+        if (cfg?.medicalSink) cachedMedicalConfig = cfg.medicalSink;
+      })
+      .catch(() => {});
+  }
 
   modal.style.display = 'flex';
   modal.style.position = 'fixed';
@@ -146,10 +190,38 @@ function showPlayerDetail(id, name, position, rating, value, gender = '') {
   modal.style.alignItems = 'center';
 }
 
+async function treatPlayerMedical(playerId, playerName, tier, btnEl) {
+  const fb = document.getElementById('medicalFeedback');
+  if (btnEl) btnEl.disabled = true;
+  if (fb) {
+    fb.style.color = '#93c5fd';
+    fb.textContent = 'Memproses perawatan medis di server...';
+  }
+  try {
+    const res = await payServerMedicalSink({ tier, playerId, playerName });
+    if (res?.wallet) {
+      const curEl = document.getElementById('currencyBalance');
+      if (curEl) curEl.textContent = Number(res.wallet.currency || 0).toLocaleString('id-ID');
+    }
+    if (fb) {
+      fb.style.color = '#4ade80';
+      fb.textContent = `✅ ${res?.message || 'Perawatan medis berhasil dicatat ke Ledger (sink).'}`;
+    }
+  } catch (err) {
+    if (fb) {
+      fb.style.color = '#f87171';
+      fb.textContent = `❌ ${err?.message || 'Gagal memproses biaya medis.'}`;
+    }
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+  }
+}
+
 function closeModal() {
   document.getElementById('playerModal').style.display = 'none';
 }
 
 window.handleLogout = handleLogout;
 window.showPlayerDetail = showPlayerDetail;
+window.treatPlayerMedical = treatPlayerMedical;
 window.closeModal = closeModal;

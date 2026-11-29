@@ -51,6 +51,30 @@
     "youthAcademyCurrency": 3000,
     "totalCurrency": 20000
   },
+  "medicalSink": {
+    "enabled": true,
+    "currency": "currency",
+    "tiers": {
+      "basic": {
+        "id": "basic",
+        "label": "Fisioterapi & Pemulihan Ringan",
+        "costCurrency": 2500,
+        "staminaRestore": 35
+      },
+      "intensive": {
+        "id": "intensive",
+        "label": "Terapi Cedera Intensif",
+        "costCurrency": 6000,
+        "staminaRestore": 75
+      },
+      "squad_recovery": {
+        "id": "squad_recovery",
+        "label": "Pemulihan Medis Satu Skuad",
+        "costCurrency": 10000,
+        "staminaRestore": 100
+      }
+    }
+  },
   "targets": {
     "netWeeklyF2pCurrency": 127000,
     "netWeeklyF2pDiamondEquivalent": 0.127,
