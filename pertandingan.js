@@ -30,6 +30,7 @@ import {
   startServerMatch
 } from './economy-client.js';
 import { getLatestDailyState, refreshDailyHud } from './daily-hud.js';
+import { requireAdGate } from './ad-gate.js';
 
 let currentUserId = null;
 let currentTeamId = null;
@@ -51,6 +52,15 @@ function switchMatchTab(tabName, btnElement) {
 async function simulateMatch() {
   if (!currentUserId || !currentTeamId) {
     alert('Data tim belum dimuat. Silakan refresh halaman.');
+    return;
+  }
+
+  const adApproved = await requireAdGate({
+    actionLabel: 'Mulai Pertandingan',
+    actionIcon: '⚔️',
+    durationSeconds: 10
+  });
+  if (!adApproved) {
     return;
   }
 

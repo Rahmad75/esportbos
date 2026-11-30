@@ -5831,4 +5831,151 @@ body {
   pointer-events: none;
 }
 
+/* ===== ADSTERRA SOCIAL BAR GATE MODAL ===== */
+.ad-gate-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 2000;
+}
+
+.ad-gate-modal {
+  width: 100%;
+  max-width: 440px;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.85);
+  overflow: hidden;
+}
+
+.ad-gate-head {
+  padding: 16px 20px;
+  background: #1e293b;
+  border-bottom: 1px solid #334155;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.ad-gate-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.ad-gate-body {
+  padding: 20px;
+  text-align: center;
+}
+
+.ad-gate-message {
+  font-size: 16px;
+  font-weight: 700;
+  color: #fbbf24;
+  margin: 0 0 8px 0;
+}
+
+.ad-gate-sub {
+  font-size: 13px;
+  color: #94a3b8;
+  line-height: 1.5;
+  margin: 0 0 18px 0;
+}
+
+.ad-gate-timer-box {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 18px;
+}
+
+.ad-gate-countdown {
+  font-family: monospace;
+  font-size: 36px;
+  font-weight: 900;
+  color: #38bdf8;
+  line-height: 1.1;
+  margin-bottom: 6px;
+}
+
+.ad-gate-countdown.ready {
+  color: #4ade80;
+}
+
+.ad-gate-progress-track {
+  width: 100%;
+  height: 8px;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-top: 10px;
+}
+
+.ad-gate-progress-fill {
+  height: 100%;
+  background: #38bdf8;
+  transition: width 0.25s linear, background-color 0.25s ease;
+}
+
+.ad-gate-progress-fill.ready {
+  background: #16a34a;
+}
+
+.ad-gate-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.ad-gate-btn-cancel {
+  padding: 11px 16px;
+  border-radius: 8px;
+  border: 1px solid #475569;
+  background: #1e293b;
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ad-gate-btn-cancel:hover {
+  border-color: #94a3b8;
+  color: #ffffff;
+}
+
+.ad-gate-btn-proceed {
+  flex: 1;
+  padding: 11px 16px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #334155;
+  color: #94a3b8;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: not-allowed;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.ad-gate-btn-proceed.ready {
+  border-color: #16a34a;
+  background: #16a34a;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.ad-gate-btn-proceed.ready:hover {
+  background: #15803d;
+}
+
+
 

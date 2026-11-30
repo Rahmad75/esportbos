@@ -19,6 +19,7 @@ import {
 } from './firebase-config.js';
 import { executeServerTraining } from './economy-client.js';
 import { getLatestDailyState, refreshDailyHud } from './daily-hud.js';
+import { requireAdGate } from './ad-gate.js';
 
 let currentUserId = null;
 let currentTeamId = null;
@@ -106,7 +107,12 @@ async function trainPlayer(playerId, playerName, currentRating) {
     return;
   }
 
-  if (!confirm(`Latih ${playerName}? Sesi latihan harian memberikan +1 Skill (kuota 1x/hari).`)) {
+  const adApproved = await requireAdGate({
+    actionLabel: `Latih ${playerName} (+1 Skill)`,
+    actionIcon: '💪',
+    durationSeconds: 10
+  });
+  if (!adApproved) {
     return;
   }
 
