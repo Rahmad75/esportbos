@@ -34,11 +34,17 @@ export const firebaseConfig = {
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 
+const firestoreSettings = {
+  experimentalForceLongPolling: true,
+  experimentalLongPollingOptions: { timeoutSeconds: 8 },
+  useFetchStreams: false
+};
+
 let firestoreInstance;
 try {
   firestoreInstance = firebaseConfig.firestoreDatabaseId
-    ? initializeFirestore(app, { experimentalForceLongPolling: true }, firebaseConfig.firestoreDatabaseId)
-    : initializeFirestore(app, { experimentalForceLongPolling: true });
+    ? initializeFirestore(app, firestoreSettings, firebaseConfig.firestoreDatabaseId)
+    : initializeFirestore(app, firestoreSettings);
 } catch (_) {
   firestoreInstance = firebaseConfig.firestoreDatabaseId
     ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
@@ -98,6 +104,9 @@ export async function testConnection() {
   if (!connectionCheckPromise) {
     connectionCheckPromise = (async () => {
       try {
+        if (typeof auth?.authStateReady === 'function') {
+          await auth.authStateReady().catch(() => {});
+        }
         await getDocFromServer(doc(db, 'test', 'connection'));
         return true;
       } catch (error) {
