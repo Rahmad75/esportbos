@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1200">
+    <title>EsportBos - Shop Konsumsi &amp; Energi</title>
+    <meta name="description" content="Beli makanan jadwal (Snack, Breakfast, Lunch, Dinner) dan item penambah energi Softdrink 6 jam &amp; Item Berat 12 jam menggunakan Currency di EsportBos.">
+    <link rel="canonical" href="https://esportbos.com/shop-konsumsi.html">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="EsportBos">
+    <meta property="og:locale" content="id_ID">
+    <meta property="og:url" content="https://esportbos.com/shop-konsumsi.html">
+    <meta property="og:title" content="EsportBos - Shop Konsumsi &amp; Energi">
+    <meta property="og:description" content="Beli makanan jadwal dan item buff energi Softdrink 6 jam &amp; Item Berat 12 jam di EsportBos.">
+    <meta property="og:image" content="https://esportbos.com/logo-esportbos-banner.jpeg">
+    <meta property="og:image:secure_url" content="https://esportbos.com/logo-esportbos-banner.jpeg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1600">
+    <meta property="og:image:height" content="892">
+    <meta property="og:image:alt" content="EsportBos - Shop Konsumsi">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="EsportBos - Shop Konsumsi &amp; Energi">
+    <meta name="twitter:description" content="Beli makanan jadwal dan item buff energi Softdrink 6 jam &amp; Item Berat 12 jam di EsportBos.">
+    <meta name="twitter:image" content="https://esportbos.com/logo-esportbos-banner.jpeg">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+    <link rel="manifest" href="site.webmanifest">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="dashboard-body">
+    <nav class="top-navbar">
+        <div class="navbar-left">
+            <img src="logo-esportbos-banner.jpeg" alt="EsportBos" class="top-logo">
+            <div class="search-box"><input type="text" placeholder="🔍 Cari Pemain/Manager/Tim..."></div>
+        </div>
+        <div class="navbar-right">
+            <a href="dashboard.html" class="stat-badge notif">Lobby</a>
+            <a href="dana-klub.html" class="stat-badge notif">💰 Dana Klub</a>
+            <div class="stat-badge notif">🔔 Pembaruan (0)</div>
+            <a href="financial-market.html" class="stat-badge market-badge">📈 Market</a>
+            <div class="stat-badge message">✉️ Pesan (0)</div>
+            <div class="user-profile">
+                <img src="https://randomuser.me/api/portraits/men/32.jpg" alt="User" id="navAvatar" onerror="this.onerror=null;this.src='https://randomuser.me/api/portraits/men/32.jpg';">
+                <span id="userName">Loading...</span>
+                <button onclick="handleLogout()" style="margin-left:10px;padding:5px 10px;background:#ff6b6b;color:white;border:none;border-radius:5px;cursor:pointer;">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard-wrapper">
+        <aside class="sidebar">
+            <div class="jam-sidebar-box" style="text-align:center;">
+                <div style="font-size:11px;color:#9db2d9;font-weight:700;letter-spacing:0.4px;margin-bottom:2px;">🕒 Server Time (London)</div>
+                <div id="jamServerFinal" style="font-family:monospace;font-size:20px;color:#00d9ff;font-weight:bold;">--:--:--</div>
+                <div id="jamResetInfo" style="font-size:10px;color:#7f98c7;margin-top:2px;">Reset harian: 00:00 London</div>
+            </div>
+            <script>let serverEpochMs=null,syncPerfMs=null;function tampilJam(){const el=document.getElementById('jamServerFinal');if(!el)return;if(serverEpochMs===null||syncPerfMs===null){el.innerText=window.__SERVER_TIME_SYNCED__===false?'SYNC ERROR':'--:--:--';return;}const waktu=new Date(serverEpochMs+(performance.now()-syncPerfMs));el.innerText=waktu.toLocaleTimeString('en-GB',{timeZone:'Europe/London',hour12:false,timeZoneName:'short'});}setInterval(tampilJam,1000);async function sync(){try{const h=location.hostname.toLowerCase();const isLocal=h==='localhost'||h==='127.0.0.1'||h.endsWith('.run.app')||h.endsWith('.aistudio.google.com');const base=typeof window.__ESPORTBOS_API_BASE__==='string'?window.__ESPORTBOS_API_BASE__.replace(/\/+$/,''):(isLocal?'':'https://esportbos-i2du.vercel.app');const url=base?(base.endsWith('/api')?base+'/server-time':base+'/api/server-time'):'/api/server-time';const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const data=await r.json();const server=Number(data.nowMs)||new Date(data.dateTime).getTime();if(!data?.success||!Number.isFinite(server)||server<=0)throw new Error('Invalid server time');serverEpochMs=server;syncPerfMs=performance.now();window.__SERVER_TIME_SYNCED__=true;const infoEl=document.getElementById('jamResetInfo');if(infoEl&&data.wibResetTime)infoEl.innerText='Reset: 00:00 London ('+data.wibResetTime+')';tampilJam();}catch(e){serverEpochMs=null;syncPerfMs=null;window.__SERVER_TIME_SYNCED__=false;const el=document.getElementById('jamServerFinal');if(el)el.innerText='SYNC ERROR';}}sync();</script>
+
+            <div class="team-info-panel">
+                <div class="team-logo">🏆</div>
+                <h3 class="team-name" id="clubName">My Club</h3>
+                <div class="team-rank" id="clubRank">-</div>
+                <div class="team-popularity"><span id="popularityText">Popularitas Klub: 0%</span><div class="pop-bar"><div class="pop-fill" id="popularityBar" style="width:0%;"></div></div></div>
+                <div class="team-moral"><span id="moralText">Moral Tim: 0%</span><div class="moral-bar"><div class="moral-fill" id="moralBar" style="width:0%;"></div></div></div>
+                <div class="team-stats">
+                    <div class="stat-row">💎 Diamond: <strong id="diamondBalance">0</strong></div>
+                    <div class="stat-row">🟡 Gold: <strong id="goldBalance">0</strong></div>
+                    <div class="stat-row">🎟️ Currency: <strong id="currencyBalance">0</strong></div>
+                </div>
+                <button class="btn-pendanaan" onclick="window.location.href='pendanaan-klub.html'">💼 Pendanaan Klub</button>
+            </div>
+
+            <nav class="sidebar-menu">
+                <a href="pemain.html" class="menu-item">👥 Pemain</a>
+                <a href="taktik.html" class="menu-item">🧠 Taktik</a>
+                <a href="pertandingan.html" class="menu-item">⚔️ Pertandingan</a>
+                <a href="latihan.html" class="menu-item">💪 Latihan</a>
+                <a href="shop-konsumsi.html" class="menu-item active">🛒 Shop Konsumsi</a>
+                <a href="transfer.html" class="menu-item">💰 Transfer</a>
+                <a href="akademi.html" class="menu-item">🎓 Akademi Muda</a>
+                <a href="kantor.html" class="menu-item">🏢 Kantor</a>
+                <a href="tim-teknis.html" class="menu-item">👨‍💻 Tim Teknis</a>
+                <a href="stadion.html" class="menu-item">🏟️ Stadion</a>
+                <a href="prediksi.html" class="menu-item">🎯 Liga Prediksi</a>
+                <a href="lelang-referral.html" class="menu-item">🔨 Lelang Referral</a>
+                <a href="akun.html" class="menu-item">👤 Akun Saya</a>
+            </nav>
+            <div class="social-icons"><a href="#">📘</a><a href="#">💬</a><a href="#">📷</a></div>
+        </aside>
+
+        <main class="main-content">
+            <div class="info-bar">
+                <span>🛒 Shop Konsumsi &amp; Manajemen Energi</span>
+                <span>Semua item dibeli pakai <strong>Currency</strong> (Daily Sink) • Server Time London</span>
+            </div>
+
+            <div id="shopFeedback" class="econ-feedback"></div>
+
+            <!-- Energy & Buff Summary -->
+            <div class="shop-grid-2" style="margin-bottom:18px;">
+                <div class="shop-dark-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                        <h3 style="margin:0;color:#f8fafc;font-size:16px;">⚡ Status Energi Klub</h3>
+                        <span id="shopEnergyChip" class="status-chip neutral tabular-nums">--/100%</span>
+                    </div>
+                    <div class="daily-energy-track" style="height:12px;margin-bottom:10px;">
+                        <div class="daily-energy-fill" id="shopEnergyBar" style="width:100%;"></div>
+                    </div>
+                    <div style="font-size:12px;color:#94a3b8;line-height:1.5;">
+                        <div>• Drain otomatis server: <strong style="color:#f8fafc;" id="shopDrainRate">-2% / jam</strong></div>
+                        <div>• Konsumsi 1 Match harian: <strong style="color:#f8fafc;">10–20% Energi</strong> (Reward 1.000 Currency)</div>
+                        <div>• Status Saldo Currency: <strong style="color:#38bdf8;" class="tabular-nums" id="shopCurrencyDisplay">0</strong></div>
+                    </div>
+                </div>
+
+                <div class="shop-dark-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                        <h3 style="margin:0;color:#f8fafc;font-size:16px;">🛡️ Buff Energi &amp; Loop Harian</h3>
+                        <span id="shopBuffChip" class="status-chip neutral">TIDAK ADA BUFF</span>
+                    </div>
+                    <div id="shopActiveBuffsList" style="font-size:12px;color:#cbd5e1;margin-bottom:10px;">
+                        Memuat buff aktif...
+                    </div>
+                    <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;border-top:1px solid #334155;padding-top:10px;">
+                        <span>💪 Latihan Hari Ini: <strong id="shopTrainingStatus">-</strong></span>
+                        <span>⚔️ Match Hari Ini: <strong id="shopMatchStatus">-</strong></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4-Slot Meal Tracker -->
+            <div class="shop-dark-card" style="margin-bottom:18px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                    <div>
+                        <h3 style="margin:0 0 4px 0;color:#f8fafc;font-size:16px;">🍽️ Jadwal Makan Harian (Server London)</h3>
+                        <p style="margin:0;font-size:12px;color:#94a3b8;">Notifikasi drop-down muncul 1 jam sebelum jadwal. Melewatkan jadwal menurunkan <strong>-15% Energi</strong> &amp; <strong>-1 Skill</strong>.</p>
+                    </div>
+                    <button type="button" id="btnRefreshShop" class="btn-neutral">↻ Sinkron Server</button>
+                </div>
+                <div class="shop-meal-grid" id="shopMealGrid">
+                    <div class="meal-slot-card"><span style="color:#94a3b8;font-size:12px;">Memuat jadwal makan...</span></div>
+                </div>
+            </div>
+
+            <!-- Catalog & Inventory -->
+            <div class="shop-dark-card" style="margin-bottom:18px;">
+                <div class="econ-header-row" style="margin-bottom:8px;">
+                    <div>
+                        <h3 style="margin:0 0 4px 0;color:#f8fafc;font-size:16px;">🛍️ Katalog Konsumsi &amp; Inventory</h3>
+                        <p class="econ-subtext">Beli stok untuk persiapan jadwal makan atau aktifkan Softdrink (6 jam) / Item Berat (12 jam).</p>
+                    </div>
+                    <div class="econ-period-bar" id="shopFilterBar">
+                        <button type="button" class="econ-period-btn active" data-filter="all">Semua (6)</button>
+                        <button type="button" class="econ-period-btn" data-filter="meal">Makanan Jadwal (4)</button>
+                        <button type="button" class="econ-period-btn" data-filter="energy_buff">Buff Energi (2)</button>
+                    </div>
+                </div>
+                <div class="catalog-grid" id="shopCatalogGrid">
+                    <div style="color:#94a3b8;font-size:13px;">Memuat katalog Shop Konsumsi...</div>
+                </div>
+            </div>
+
+            <!-- Recent Daily Logs -->
+            <div class="shop-dark-card">
+                <h3 style="margin:0 0 10px 0;color:#f8fafc;font-size:16px;">📜 Log Energi, Makan &amp; Sink Harian</h3>
+                <div class="econ-table-wrap">
+                    <table class="standings-table" style="color:#e2e8f0;margin-top:0;">
+                        <thead>
+                            <tr style="background:#1e293b;color:#94a3b8;">
+                                <th style="text-align:left;background:#1e293b;">Waktu (London)</th>
+                                <th style="text-align:left;background:#1e293b;">Event</th>
+                                <th style="background:#1e293b;">Energi</th>
+                                <th style="background:#1e293b;">Skill</th>
+                                <th style="text-align:left;background:#1e293b;">Keterangan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="shopLogsBody">
+                            <tr><td colspan="5" style="color:#94a3b8;padding:14px;">Memuat log aktivitas harian...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script type="module" src="daily-hud.js"></script>
+    <script type="module" src="shop-konsumsi.js"></script>
+</body>
+</html>

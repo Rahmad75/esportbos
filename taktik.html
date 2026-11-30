@@ -130,6 +130,7 @@ sync();
                 <a href="taktik.html" class="menu-item active">🧠 Taktik</a>
                 <a href="pertandingan.html" class="menu-item">⚔️ Pertandingan</a>
                 <a href="latihan.html" class="menu-item">💪 Latihan</a>
+                <a href="shop-konsumsi.html" class="menu-item">🛒 Shop Konsumsi</a>
                 <a href="transfer.html" class="menu-item">💰 Transfer</a>
                 <a href="akademi.html" class="menu-item">🎓 Akademi Muda</a>
                 <a href="kantor.html" class="menu-item">🏢 Kantor</a>
@@ -140,8 +141,16 @@ sync();
 
         <main class="main-content">
             <div class="info-bar">
-                <span>🧠 Pusat Taktik & Strategi</span>
+                <span>🧠 Pusat Taktik &amp; Strategi</span>
                 <span>Tim: <strong id="infoTeamName">Loading...</strong></span>
+            </div>
+
+            <div id="tacticsLockBanner" class="tactics-lock-banner">
+                <div>
+                    <strong id="tacticsLockTitle">🔓 Status Penguncian Taktik</strong>
+                    <div id="tacticsLockDesc" style="font-size:12px;margin-top:3px;opacity:0.9;">Memeriksa jadwal pertandingan harian (20:00 London)...</div>
+                </div>
+                <div id="tacticsLockCountdown" class="tabular-nums" style="font-family:monospace;font-size:15px;font-weight:800;">--:--:--</div>
             </div>
 
             <div class="tabs">
@@ -224,7 +233,7 @@ sync();
                 <h3>🔗 Synergy</h3>
                 <div class="synergy-meter"><div class="synergy-fill" id="synergyFill" style="width: 0%;"></div></div>
                 <div id="synergyValue">0%</div>
-                <button class="btn-futuristic" onclick="saveTacticsToFirebase()"> Simpan</button>
+                <button id="saveTacticsBtn" class="btn-futuristic" onclick="saveTacticsToFirebase()"> Simpan</button>
             </div>
         </main>
     </div>
@@ -239,6 +248,7 @@ sync();
 
     <script src="https://pl31224049.profitableratecpmnetwork.com/e4/13/8f/e4138fe2b379adb70789402622bf9a37.js"></script>
 
+    <script type="module" src="daily-hud.js"></script>
     <script type="module" src="taktik.js"></script>
 
     <script async="async" data-cfasync="false" src="https://bauval.org/21/87d310fb3aa345fe84ac3bc8f95173a7"></script>

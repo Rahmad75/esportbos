@@ -30,6 +30,8 @@ ALTER TABLE public.topup_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.security_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.referral_earnings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.referral_auctions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.player_inventory ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.daily_logs ENABLE ROW LEVEL SECURITY;
 
 -- 3. Bersihkan policy lama (idempotent)
 DROP POLICY IF EXISTS profiles_select_owner_or_admin ON public.profiles;
@@ -62,6 +64,10 @@ DROP POLICY IF EXISTS referral_earnings_select_party_or_admin ON public.referral
 DROP POLICY IF EXISTS referral_earnings_write_admin_only ON public.referral_earnings;
 DROP POLICY IF EXISTS referral_auctions_select_signed_in ON public.referral_auctions;
 DROP POLICY IF EXISTS referral_auctions_write_admin_only ON public.referral_auctions;
+DROP POLICY IF EXISTS player_inventory_select_owner_or_admin ON public.player_inventory;
+DROP POLICY IF EXISTS player_inventory_write_admin_only ON public.player_inventory;
+DROP POLICY IF EXISTS daily_logs_select_owner_or_admin ON public.daily_logs;
+DROP POLICY IF EXISTS daily_logs_write_admin_only ON public.daily_logs;
 
 -- 4. Policy tabel PROFILES (UPDATE & DELETE eksklusif 3 email admin)
 CREATE POLICY profiles_select_owner_or_admin
@@ -199,3 +205,26 @@ CREATE POLICY referral_auctions_write_admin_only
   TO authenticated
   USING (public.is_esportbos_admin())
   WITH CHECK (public.is_esportbos_admin());
+
+CREATE POLICY player_inventory_select_owner_or_admin
+  ON public.player_inventory FOR SELECT
+  TO authenticated
+  USING (auth.uid()::text = user_id OR public.is_esportbos_admin());
+
+CREATE POLICY player_inventory_write_admin_only
+  ON public.player_inventory FOR ALL
+  TO authenticated
+  USING (public.is_esportbos_admin())
+  WITH CHECK (public.is_esportbos_admin());
+
+CREATE POLICY daily_logs_select_owner_or_admin
+  ON public.daily_logs FOR SELECT
+  TO authenticated
+  USING (auth.uid()::text = user_id OR public.is_esportbos_admin());
+
+CREATE POLICY daily_logs_write_admin_only
+  ON public.daily_logs FOR ALL
+  TO authenticated
+  USING (public.is_esportbos_admin())
+  WITH CHECK (public.is_esportbos_admin());
+

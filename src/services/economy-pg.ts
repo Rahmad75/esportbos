@@ -6,8 +6,10 @@ import { and, desc, eq, inArray, lte, ne, or, sql } from 'drizzle-orm';
 import QRCode from 'qrcode';
 import { db, isDatabaseConfigured } from '../db/index.js';
 import {
+  dailyLogs,
   ledger,
   matches,
+  playerInventory,
   profiles,
   referralAuctions,
   referralEarnings,
@@ -87,9 +89,57 @@ interface SecurityState {
     homeScore: number;
     awayScore: number;
     result: 'win' | 'draw' | 'lose';
+    energyCost?: number;
     createdAtMs: number;
     startedAt: string;
   } | null;
+}
+
+export interface ActiveBuffItem {
+  id: string;
+  itemId: string;
+  name: string;
+  type: 'energy_buff';
+  startedAt: string;
+  expiresAt: string;
+  drainMultiplier: number;
+}
+
+export interface ConsumableItemSpec {
+  id: string;
+  name: string;
+  category: 'meal' | 'energy_buff';
+  slotHour: number | null;
+  priceCurrency: number;
+  energyRestore: number;
+  buffDurationHours: number;
+  description: string;
+}
+
+export interface MealSlotSpec {
+  slotHour: number;
+  id: string;
+  label: string;
+  itemId: string;
+}
+
+export interface DailyLoopConfig {
+  energyMax?: number;
+  energyDrainPerHour?: number;
+  matchEnergyMin?: number;
+  matchEnergyMax?: number;
+  mealSlots?: MealSlotSpec[];
+  mealWarningMinutesBefore?: number;
+  mealWindowDurationHours?: number;
+  missedMealEnergyPenalty?: number;
+  missedMealSkillPenalty?: number;
+  trainingMaxPerDay?: number;
+  trainingSkillGain?: number;
+  missedTrainingSkillPenalty?: number;
+  maxCatchUpPenaltyDays?: number;
+  dailyMatchScheduleHour?: number;
+  tacticsLockMinutesBefore?: number;
+  consumableShop?: Record<string, ConsumableItemSpec>;
 }
 
 interface EconomyConfig {
@@ -131,6 +181,7 @@ interface EconomyConfig {
     lossBonusCurrency: number;
     eventBonusCurrency: number;
   };
+  dailyLoop?: DailyLoopConfig;
   weeklySink: {
     playerSalariesCurrency: number;
     staffSalariesCurrency: number;
@@ -474,6 +525,13 @@ function profileToWallet(row: ProfileRow) {
     lastUplineUid: row.lastUplineUid || null,
     accountCreatedAt: row.accountCreatedAt ? row.accountCreatedAt.toISOString() : row.createdAt.toISOString(),
     totalMatches: Number(row.totalMatches || 0),
+    energy: round2(row.energy ?? 100),
+    maxEnergy: Number(row.maxEnergy ?? 100),
+    lastEnergyTickAt: row.lastEnergyTickAt ? row.lastEnergyTickAt.toISOString() : null,
+    lastTrainingDate: row.lastTrainingDate || null,
+    activeBuffs: Array.isArray(row.activeBuffs) ? row.activeBuffs : [],
+    tacticsLockedUntil: row.tacticsLockedUntil ? row.tacticsLockedUntil.toISOString() : null,
+    pendingSkillDelta: Number(row.pendingSkillDelta || 0),
     security: sec,
     created_at: row.createdAt.toISOString(),
     updated_at: row.updatedAt.toISOString()
@@ -576,9 +634,14 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
   const rootDir = options.rootDir || process.cwd();
   const configPath = options.configPath || path.join(rootDir, 'economy.config.json');
   const nowFn = typeof options.nowFn === 'function' ? options.nowFn : () => Date.now();
-  const matchCooldownMs = Number.isFinite(options.matchCooldownMs)
+  const hasExplicitMatchCooldown = Number.isFinite(options.matchCooldownMs);
+  const matchCooldownMs = hasExplicitMatchCooldown
     ? Number(options.matchCooldownMs)
     : DEFAULT_MATCH_COOLDOWN_MS;
+  const getEffectiveMatchCooldownMs = (cfg: EconomyConfig) => {
+    if (hasExplicitMatchCooldown) return matchCooldownMs;
+    return Number(cfg.matchReward?.maxMatchesPerDay ?? 1) <= 1 ? 0 : matchCooldownMs;
+  };
   const weeklyCooldownMs = Number.isFinite(options.weeklyCooldownMs)
     ? Number(options.weeklyCooldownMs)
     : WEEKLY_COOLDOWN_MS;
@@ -701,6 +764,417 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
       auctionWonTenureDays: Math.max(1, Math.floor(Number(ref.auctionWonTenureDays ?? 90))),
       minBidGold: Math.max(1, round4(Number(ref.minBidGold ?? 20))),
       bidIncrementGold: Math.max(1, round4(Number(ref.bidIncrementGold ?? 5)))
+    };
+  }
+
+  let dailyLoopSchemaPromise: Promise<void> | null = null;
+
+  async function ensureDailyLoopSchemaOnce() {
+    if (!isDatabaseConfigured()) return;
+    if (!dailyLoopSchemaPromise) {
+      dailyLoopSchemaPromise = (async () => {
+        try {
+          await db.execute(sql`
+            ALTER TABLE profiles
+            ADD COLUMN IF NOT EXISTS energy double precision NOT NULL DEFAULT 100,
+            ADD COLUMN IF NOT EXISTS max_energy integer NOT NULL DEFAULT 100,
+            ADD COLUMN IF NOT EXISTS last_energy_tick_at timestamptz NOT NULL DEFAULT now(),
+            ADD COLUMN IF NOT EXISTS last_meal_checked_at timestamptz NOT NULL DEFAULT now(),
+            ADD COLUMN IF NOT EXISTS last_training_date text,
+            ADD COLUMN IF NOT EXISTS last_training_penalty_date text,
+            ADD COLUMN IF NOT EXISTS active_buffs jsonb NOT NULL DEFAULT '[]'::jsonb,
+            ADD COLUMN IF NOT EXISTS tactics_locked_until timestamptz,
+            ADD COLUMN IF NOT EXISTS pending_skill_delta integer NOT NULL DEFAULT 0;
+          `);
+          await db.execute(sql`
+            CREATE TABLE IF NOT EXISTS player_inventory (
+              id text PRIMARY KEY,
+              user_id text NOT NULL REFERENCES profiles(uid),
+              item_id text NOT NULL,
+              category text NOT NULL,
+              quantity integer NOT NULL DEFAULT 0,
+              updated_at timestamptz NOT NULL DEFAULT now()
+            );
+          `);
+          await db.execute(sql`
+            CREATE INDEX IF NOT EXISTS idx_player_inventory_user_id ON player_inventory(user_id);
+          `);
+          await db.execute(sql`
+            CREATE TABLE IF NOT EXISTS daily_logs (
+              seq serial PRIMARY KEY,
+              id text NOT NULL UNIQUE,
+              user_id text NOT NULL REFERENCES profiles(uid),
+              london_date text NOT NULL,
+              slot_hour integer,
+              event_type text NOT NULL,
+              energy_delta double precision NOT NULL DEFAULT 0,
+              skill_delta integer NOT NULL DEFAULT 0,
+              meta jsonb NOT NULL DEFAULT '{}'::jsonb,
+              created_at timestamptz NOT NULL DEFAULT now()
+            );
+          `);
+          await db.execute(sql`
+            CREATE INDEX IF NOT EXISTS idx_daily_logs_user_date ON daily_logs(user_id, london_date);
+          `);
+        } catch (err) {
+          dailyLoopSchemaPromise = null;
+          throw err;
+        }
+      })();
+    }
+    await dailyLoopSchemaPromise;
+  }
+
+  function getDailyLoopSettings(cfg: EconomyConfig) {
+    const dl = cfg.dailyLoop || {};
+    const defaultMealSlots: MealSlotSpec[] = [
+      { slotHour: 0, id: 'snack', label: 'Snack (00:00)', itemId: 'meal_snack' },
+      { slotHour: 6, id: 'breakfast', label: 'Breakfast (06:00)', itemId: 'meal_breakfast' },
+      { slotHour: 12, id: 'lunch', label: 'Lunch (12:00)', itemId: 'meal_lunch' },
+      { slotHour: 18, id: 'dinner', label: 'Dinner (18:00)', itemId: 'meal_dinner' }
+    ];
+    return {
+      energyMax: Math.max(10, Math.round(Number(dl.energyMax ?? 100))),
+      energyDrainPerHour: Math.max(0, Number(dl.energyDrainPerHour ?? 2)),
+      matchEnergyMin: Math.max(1, Math.round(Number(dl.matchEnergyMin ?? 10))),
+      matchEnergyMax: Math.max(1, Math.round(Number(dl.matchEnergyMax ?? 20))),
+      mealSlots: Array.isArray(dl.mealSlots) && dl.mealSlots.length > 0 ? dl.mealSlots : defaultMealSlots,
+      mealWarningMinutesBefore: Math.max(5, Math.round(Number(dl.mealWarningMinutesBefore ?? 60))),
+      mealWindowDurationHours: Math.max(1, Number(dl.mealWindowDurationHours ?? 2)),
+      missedMealEnergyPenalty: Math.max(0, Number(dl.missedMealEnergyPenalty ?? 15)),
+      missedMealSkillPenalty: Math.max(0, Math.round(Number(dl.missedMealSkillPenalty ?? 1))),
+      trainingMaxPerDay: Math.max(1, Math.round(Number(dl.trainingMaxPerDay ?? 1))),
+      trainingSkillGain: Math.max(1, Math.round(Number(dl.trainingSkillGain ?? 1))),
+      missedTrainingSkillPenalty: Math.max(0, Math.round(Number(dl.missedTrainingSkillPenalty ?? 1))),
+      maxCatchUpPenaltyDays: Math.max(1, Math.round(Number(dl.maxCatchUpPenaltyDays ?? 14))),
+      dailyMatchScheduleHour: Math.min(23, Math.max(1, Math.round(Number(dl.dailyMatchScheduleHour ?? 20)))),
+      tacticsLockMinutesBefore: Math.max(5, Math.round(Number(dl.tacticsLockMinutesBefore ?? 60))),
+      consumableShop: dl.consumableShop || {}
+    };
+  }
+
+  function getLondonDateTimeParts(nowMs: number) {
+    const dt = new Date(nowMs);
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/London',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    }).formatToParts(dt);
+    const get = (type: string) => Number(parts.find((p) => p.type === type)?.value || '0');
+    const year = get('year');
+    const month = get('month');
+    const day = get('day');
+    const hour = get('hour') % 24;
+    const minute = get('minute');
+    const second = get('second');
+    const londonDate = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    return { year, month, day, hour, minute, second, londonDate };
+  }
+
+  function shiftLondonDate(londonDate: string, deltaDays: number): string {
+    const [y, m, d] = londonDate.split('-').map(Number);
+    const utc = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + deltaDays));
+    const yy = utc.getUTCFullYear();
+    const mm = String(utc.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(utc.getUTCDate()).padStart(2, '0');
+    return `${yy}-${mm}-${dd}`;
+  }
+
+  function londonDateTimeToUtcMs(londonDate: string, hour: number, minute = 0, second = 0): number {
+    const [y, m, d] = londonDate.split('-').map(Number);
+    const targetUtcAsIfLondon = Date.UTC(y, (m || 1) - 1, d || 1, hour, minute, second);
+    let candidate = targetUtcAsIfLondon;
+    for (let i = 0; i < 2; i += 1) {
+      const p = getLondonDateTimeParts(candidate);
+      const renderedAsUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+      const diff = targetUtcAsIfLondon - renderedAsUtc;
+      if (diff === 0) break;
+      candidate += diff;
+    }
+    return candidate;
+  }
+
+  function normalizeBuffsList(raw: unknown): ActiveBuffItem[] {
+    if (!Array.isArray(raw)) return [];
+    const out: ActiveBuffItem[] = [];
+    for (const item of raw) {
+      if (!item || typeof item !== 'object') continue;
+      const obj = item as Record<string, unknown>;
+      const startedAt = typeof obj.startedAt === 'string' ? obj.startedAt : '';
+      const expiresAt = typeof obj.expiresAt === 'string' ? obj.expiresAt : '';
+      if (!startedAt || !expiresAt) continue;
+      const sMs = new Date(startedAt).getTime();
+      const eMs = new Date(expiresAt).getTime();
+      if (!Number.isFinite(sMs) || !Number.isFinite(eMs) || eMs <= sMs) continue;
+      out.push({
+        id: String(obj.id || `BUF-${sMs}`),
+        itemId: String(obj.itemId || 'buff_softdrink'),
+        name: String(obj.name || 'Energy Buff'),
+        type: 'energy_buff',
+        startedAt,
+        expiresAt,
+        drainMultiplier: Number.isFinite(Number(obj.drainMultiplier)) ? Number(obj.drainMultiplier) : 0
+      });
+    }
+    return out;
+  }
+
+  function computeTacticsLockStatus(cfg: EconomyConfig, nowMs: number) {
+    const dl = getDailyLoopSettings(cfg);
+    const londonInfo = getLondonTimeInfo(nowMs);
+    const todayMatchStartMs = londonDateTimeToUtcMs(londonInfo.londonDate, dl.dailyMatchScheduleHour, 0, 0);
+    const lockOffsetMs = dl.tacticsLockMinutesBefore * 60 * 1000;
+    const todayLockStartMs = todayMatchStartMs - lockOffsetMs;
+    const locked = nowMs >= todayLockStartMs && nowMs < todayMatchStartMs;
+
+    const nextMatchStartMs = nowMs < todayMatchStartMs
+      ? todayMatchStartMs
+      : londonDateTimeToUtcMs(shiftLondonDate(londonInfo.londonDate, 1), dl.dailyMatchScheduleHour, 0, 0);
+    const nextLockStartMs = nextMatchStartMs - lockOffsetMs;
+
+    return {
+      locked,
+      dailyMatchScheduleHour: dl.dailyMatchScheduleHour,
+      tacticsLockMinutesBefore: dl.tacticsLockMinutesBefore,
+      lockStartAt: new Date(locked ? todayLockStartMs : nextLockStartMs).toISOString(),
+      matchStartAt: new Date(locked ? todayMatchStartMs : nextMatchStartMs).toISOString(),
+      unlocksAt: locked ? new Date(todayMatchStartMs).toISOString() : null,
+      secondsUntilUnlock: locked ? Math.max(0, Math.ceil((todayMatchStartMs - nowMs) / 1000)) : 0,
+      secondsUntilLock: locked ? 0 : Math.max(0, Math.ceil((nextLockStartMs - nowMs) / 1000)),
+      secondsUntilMatch: Math.max(0, Math.ceil((nextMatchStartMs - nowMs) / 1000)),
+      serverNowMs: nowMs,
+      londonDate: londonInfo.londonDate,
+      londonTime: londonInfo.londonTime,
+      londonZoneAbbr: londonInfo.londonZoneAbbr
+    };
+  }
+
+  async function syncPlayerDailyStateTx(
+    tx: DbTx,
+    row: ProfileRow,
+    cfg: EconomyConfig,
+    nowMs: number
+  ) {
+    const dl = getDailyLoopSettings(cfg);
+    const nowDt = new Date(nowMs);
+    const londonInfo = getLondonTimeInfo(nowMs);
+    const todayLondon = londonInfo.londonDate;
+    const yesterdayLondon = shiftLondonDate(todayLondon, -1);
+    const HOUR_MS = 3600 * 1000;
+
+    let energy = Number.isFinite(Number(row.energy)) ? Number(row.energy) : dl.energyMax;
+    const maxEnergy = Math.max(10, Number(row.maxEnergy || dl.energyMax));
+    energy = Math.max(0, Math.min(maxEnergy, round2(energy)));
+
+    const allBuffs = normalizeBuffsList(row.activeBuffs);
+    const activeBuffs = allBuffs.filter((b) => new Date(b.expiresAt).getTime() > nowMs);
+
+    let pendingSkillDelta = Number(row.pendingSkillDelta || 0);
+    let energyTicksApplied = 0;
+    let mealPenaltiesApplied = 0;
+    let trainingPenaltiesApplied = 0;
+
+    // 1. Hourly Energy Drain (-2%/jam London server clock, protected by active 6h/12h buff)
+    const rawLastTickMs = row.lastEnergyTickAt ? row.lastEnergyTickAt.getTime() : nowMs;
+    const currentHourFloorMs = Math.floor(nowMs / HOUR_MS) * HOUR_MS;
+    const lastTickHourFloorMs = Math.floor(rawLastTickMs / HOUR_MS) * HOUR_MS;
+    let nextLastEnergyTickAt = row.lastEnergyTickAt || nowDt;
+
+    if (currentHourFloorMs > lastTickHourFloorMs) {
+      const startHourMs = Math.max(
+        lastTickHourFloorMs + HOUR_MS,
+        currentHourFloorMs - dl.maxCatchUpPenaltyDays * 24 * HOUR_MS
+      );
+      for (let hMs = startHourMs; hMs <= currentHourFloorMs; hMs += HOUR_MS) {
+        const hParts = getLondonDateTimeParts(hMs);
+        const tickId = `energy:${row.uid}:${hParts.londonDate}T${String(hParts.hour).padStart(2, '0')}`;
+        const protectingBuff = allBuffs.find((b) => {
+          const sMs = new Date(b.startedAt).getTime();
+          const eMs = new Date(b.expiresAt).getTime();
+          return sMs <= hMs && eMs >= hMs;
+        });
+        const drain = protectingBuff ? round2(dl.energyDrainPerHour * protectingBuff.drainMultiplier) : dl.energyDrainPerHour;
+        const nextE = Math.max(0, round2(energy - drain));
+        const actualDelta = round2(nextE - energy);
+
+        const inserted = await tx
+          .insert(dailyLogs)
+          .values({
+            id: tickId,
+            userId: row.uid,
+            londonDate: hParts.londonDate,
+            slotHour: hParts.hour,
+            eventType: 'ENERGY_TICK',
+            energyDelta: actualDelta,
+            skillDelta: 0,
+            meta: {
+              protectedByBuff: protectingBuff ? protectingBuff.itemId : null,
+              energyBefore: energy,
+              energyAfter: nextE
+            },
+            createdAt: new Date(hMs)
+          })
+          .onConflictDoNothing({ target: dailyLogs.id })
+          .returning({ id: dailyLogs.id });
+
+        if (inserted.length > 0) {
+          energy = nextE;
+          energyTicksApplied += 1;
+        }
+      }
+      nextLastEnergyTickAt = new Date(currentHourFloorMs);
+    }
+
+    // 2. Meal Schedule Penalties (00:00, 06:00, 12:00, 18:00 London)
+    const rawLastMealCheckMs = row.lastMealCheckedAt
+      ? row.lastMealCheckedAt.getTime()
+      : (row.accountCreatedAt ? row.accountCreatedAt.getTime() : nowMs);
+    const earliestMealDate = shiftLondonDate(todayLondon, -Math.min(7, dl.maxCatchUpPenaltyDays));
+    const checkStartDate = getLondonDateTimeParts(rawLastMealCheckMs).londonDate;
+    let cursorDate = checkStartDate < earliestMealDate ? earliestMealDate : checkStartDate;
+
+    while (cursorDate <= todayLondon) {
+      for (const slot of dl.mealSlots) {
+        const slotStartMs = londonDateTimeToUtcMs(cursorDate, slot.slotHour, 0, 0);
+        const deadlineMs = slotStartMs + dl.mealWindowDurationHours * HOUR_MS;
+        if (deadlineMs > rawLastMealCheckMs && deadlineMs <= nowMs) {
+          const fedId = `meal:${row.uid}:${cursorDate}:${slot.slotHour}`;
+          const [fedLog] = await tx
+            .select({ id: dailyLogs.id })
+            .from(dailyLogs)
+            .where(eq(dailyLogs.id, fedId))
+            .limit(1);
+
+          if (!fedLog) {
+            const missId = `mealmiss:${row.uid}:${cursorDate}:${slot.slotHour}`;
+            const nextE = Math.max(0, round2(energy - dl.missedMealEnergyPenalty));
+            const actualEDelta = round2(nextE - energy);
+            const insertedMiss = await tx
+              .insert(dailyLogs)
+              .values({
+                id: missId,
+                userId: row.uid,
+                londonDate: cursorDate,
+                slotHour: slot.slotHour,
+                eventType: 'MEAL_MISSED_PENALTY',
+                energyDelta: actualEDelta,
+                skillDelta: -dl.missedMealSkillPenalty,
+                meta: {
+                  slotId: slot.id,
+                  slotLabel: slot.label,
+                  deadlineAt: new Date(deadlineMs).toISOString()
+                },
+                createdAt: new Date(deadlineMs)
+              })
+              .onConflictDoNothing({ target: dailyLogs.id })
+              .returning({ id: dailyLogs.id });
+
+            if (insertedMiss.length > 0) {
+              energy = nextE;
+              pendingSkillDelta -= dl.missedMealSkillPenalty;
+              mealPenaltiesApplied += 1;
+            }
+          }
+        }
+      }
+      cursorDate = shiftLondonDate(cursorDate, 1);
+    }
+
+    // 3. Daily Training Inactivity Decay (-1 skill per missed London day)
+    let nextLastTrainingPenaltyDate = row.lastTrainingPenaltyDate || yesterdayLondon;
+    if (nextLastTrainingPenaltyDate < yesterdayLondon) {
+      const minPenaltyCheckStart = shiftLondonDate(todayLondon, -dl.maxCatchUpPenaltyDays);
+      let dCursor = shiftLondonDate(nextLastTrainingPenaltyDate, 1);
+      if (dCursor < minPenaltyCheckStart) dCursor = minPenaltyCheckStart;
+
+      while (dCursor <= yesterdayLondon) {
+        const trainId = `train:${row.uid}:${dCursor}`;
+        let trainedOnDay = row.lastTrainingDate === dCursor;
+        if (!trainedOnDay) {
+          const [trainLog] = await tx
+            .select({ id: dailyLogs.id })
+            .from(dailyLogs)
+            .where(eq(dailyLogs.id, trainId))
+            .limit(1);
+          trainedOnDay = Boolean(trainLog);
+        }
+
+        if (!trainedOnDay) {
+          const missTrainId = `trainmiss:${row.uid}:${dCursor}`;
+          const insertedDecay = await tx
+            .insert(dailyLogs)
+            .values({
+              id: missTrainId,
+              userId: row.uid,
+              londonDate: dCursor,
+              slotHour: null,
+              eventType: 'TRAINING_MISSED_PENALTY',
+              energyDelta: 0,
+              skillDelta: -dl.missedTrainingSkillPenalty,
+              meta: { reason: 'Tidak melaksanakan sesi latihan harian' },
+              createdAt: new Date(londonDateTimeToUtcMs(shiftLondonDate(dCursor, 1), 0, 0, 0))
+            })
+            .onConflictDoNothing({ target: dailyLogs.id })
+            .returning({ id: dailyLogs.id });
+
+          if (insertedDecay.length > 0) {
+            pendingSkillDelta -= dl.missedTrainingSkillPenalty;
+            trainingPenaltiesApplied += 1;
+          }
+        }
+        dCursor = shiftLondonDate(dCursor, 1);
+      }
+      nextLastTrainingPenaltyDate = yesterdayLondon;
+    }
+
+    // 4. Tactics lock window (19:00 - 20:00 London)
+    const tacticsLock = computeTacticsLockStatus(cfg, nowMs);
+    const nextTacticsLockedUntil = tacticsLock.locked && tacticsLock.unlocksAt ? new Date(tacticsLock.unlocksAt) : null;
+
+    const prevBuffsJson = JSON.stringify(row.activeBuffs || []);
+    const nextBuffsJson = JSON.stringify(activeBuffs);
+    const needsProfileUpdate =
+      energy !== round2(row.energy ?? 100) ||
+      nextLastEnergyTickAt.getTime() !== (row.lastEnergyTickAt ? row.lastEnergyTickAt.getTime() : 0) ||
+      (row.lastMealCheckedAt ? row.lastMealCheckedAt.getTime() : 0) < nowMs ||
+      nextLastTrainingPenaltyDate !== (row.lastTrainingPenaltyDate || '') ||
+      prevBuffsJson !== nextBuffsJson ||
+      pendingSkillDelta !== Number(row.pendingSkillDelta || 0) ||
+      (nextTacticsLockedUntil?.getTime() || null) !== (row.tacticsLockedUntil ? row.tacticsLockedUntil.getTime() : null);
+
+    let updatedRow = row;
+    if (needsProfileUpdate) {
+      const [saved] = await tx
+        .update(profiles)
+        .set({
+          energy,
+          maxEnergy,
+          lastEnergyTickAt: nextLastEnergyTickAt,
+          lastMealCheckedAt: nowDt,
+          lastTrainingPenaltyDate: nextLastTrainingPenaltyDate,
+          activeBuffs,
+          tacticsLockedUntil: nextTacticsLockedUntil,
+          pendingSkillDelta,
+          updatedAt: nowDt
+        })
+        .where(eq(profiles.uid, row.uid))
+        .returning();
+      if (saved) updatedRow = saved;
+    }
+
+    return {
+      row: updatedRow,
+      tacticsLock,
+      syncStats: {
+        energyTicksApplied,
+        mealPenaltiesApplied,
+        trainingPenaltiesApplied
+      }
     };
   }
 
@@ -832,6 +1306,9 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
       ? new Date(Number(authUser.createdAtMs))
       : nowDt;
     const generatedRefCode = generateReferralCodeForUid(authUser.uid);
+    const dl = getDailyLoopSettings(cfg);
+    const todayLondon = getLondonTimeInfo(nowMs).londonDate;
+    const yesterdayLondon = shiftLondonDate(todayLondon, -1);
 
     await tx
       .insert(profiles)
@@ -849,6 +1326,13 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         referralStatus: 'NONE',
         referralCommissionMatches: 0,
         referralTotalMatches: 0,
+        energy: dl.energyMax,
+        maxEnergy: dl.energyMax,
+        lastEnergyTickAt: nowDt,
+        lastMealCheckedAt: nowDt,
+        lastTrainingPenaltyDate: yesterdayLondon,
+        activeBuffs: [],
+        pendingSkillDelta: 0,
         security: normalizeSecurity({}),
         accountCreatedAt,
         createdAt: nowDt,
@@ -1098,16 +1582,19 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
   async function getWallet(authUser: AuthUser, reqMeta: RequestMetaInput = {}) {
     try {
       await ensureReferralSchemaOnce();
+      await ensureDailyLoopSchemaOnce();
       const cfg = loadConfig();
       const meta = normalizeRequestMeta(reqMeta);
       const wallet = await db.transaction(async (tx) => {
-        const row = await getOrCreateProfileTx(tx, authUser, cfg);
+        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const nowMs = nowFn();
+        const { row } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
         const sec = normalizeSecurity(row.security);
         const changed = recordContextIntoSecurity(sec, meta);
         if (changed) {
           const [updated] = await tx
             .update(profiles)
-            .set({ security: sec, updatedAt: new Date(nowFn()) })
+            .set({ security: sec, updatedAt: new Date(nowMs) })
             .where(eq(profiles.uid, authUser.uid))
             .returning();
           return profileToWallet(updated);
@@ -1140,26 +1627,29 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
 
   async function startMatch(authUser: AuthUser, _body: Record<string, unknown> = {}, reqMeta: RequestMetaInput = {}) {
     try {
+      await ensureDailyLoopSchemaOnce();
       const cfg = loadConfig();
+      const dl = getDailyLoopSettings(cfg);
       const meta = normalizeRequestMeta(reqMeta);
       const anti = cfg.antiAbuse || {};
+      const effectiveCooldownMs = getEffectiveMatchCooldownMs(cfg);
 
       return await db.transaction(async (tx) => {
-        const row = await getOrCreateProfileTx(tx, authUser, cfg);
-        const sec = normalizeSecurity(row.security);
+        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
         const nowMs = nowFn();
+        const { row } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
+        const sec = normalizeSecurity(row.security);
         const londonInfo = getLondonTimeInfo(nowMs);
         const serverDateTime = londonInfo.utcIso;
         const todayStr = londonInfo.londonDate;
 
-        // Reset hitungan harian HANYA jika tanggal London berubah; JANGAN pernah sentuh lastMatchTimestamp (cooldown 4 jam)!
         const effectiveDailyMatches = row.lastMatchDate === todayStr ? Number(row.dailyMatches || 0) : 0;
 
         const maxMatchesPerDay = Number(cfg.matchReward.maxMatchesPerDay);
         if (effectiveDailyMatches >= maxMatchesPerDay) {
           throw createHttpError(
             429,
-            `Batas harian tercapai! Anda sudah memainkan ${maxMatchesPerDay} pertandingan hari ini.`,
+            `Batas harian tercapai! Anda sudah memainkan ${maxMatchesPerDay} pertandingan hari ini (Reset 00:00 London).`,
             'DAILY_MATCH_LIMIT',
             { matchesToday: effectiveDailyMatches, maxMatchesPerDay, serverNowMs: nowMs, serverDateTime }
           );
@@ -1178,8 +1668,8 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
               { elapsedSec, minIntervalSec, serverNowMs: nowMs, serverDateTime }
             );
           }
-          if (matchCooldownMs > 0 && Number.isFinite(lastMs) && elapsedMs < matchCooldownMs) {
-            const remainMinutes = Math.ceil((matchCooldownMs - elapsedMs) / 60000);
+          if (effectiveCooldownMs > 0 && Number.isFinite(lastMs) && elapsedMs < effectiveCooldownMs) {
+            const remainMinutes = Math.ceil((effectiveCooldownMs - elapsedMs) / 60000);
             throw createHttpError(
               429,
               `Cooldown match aktif. Tunggu ${remainMinutes} menit lagi.`,
@@ -1189,16 +1679,30 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           }
         }
 
+        const energyCost =
+          dl.matchEnergyMax > dl.matchEnergyMin
+            ? crypto.randomInt(dl.matchEnergyMin, dl.matchEnergyMax + 1)
+            : dl.matchEnergyMin;
+        const currentEnergy = round2(row.energy ?? dl.energyMax);
+        if (currentEnergy < energyCost) {
+          throw createHttpError(
+            400,
+            `Energi klub tidak mencukupi (${currentEnergy}%), dibutuhkan ${energyCost}% energi untuk bertanding melawan Bot. Pulihkan energi di Shop Konsumsi!`,
+            'INSUFFICIENT_ENERGY',
+            { currentEnergy, requiredEnergy: energyCost, serverNowMs: nowMs }
+          );
+        }
+
         const opponents = [
-          'Garuda Esports',
-          'Naga Merah',
-          'Banteng FC',
-          'Elang Jawa',
-          'Harimau Sumatra',
-          'Satria Muda',
-          'Bima Sakti',
-          'Persija Jakarta',
-          'Persib Bandung'
+          'Bot Garuda Esports',
+          'Bot Naga Merah',
+          'Bot Banteng FC',
+          'Bot Elang Jawa',
+          'Bot Harimau Sumatra',
+          'Bot Satria Muda',
+          'Bot Bima Sakti',
+          'Bot Persija Cyber',
+          'Bot Persib Legends'
         ];
         const opponent = opponents[crypto.randomInt(0, opponents.length)];
         const homeScore = crypto.randomInt(0, 6);
@@ -1213,6 +1717,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           homeScore,
           awayScore,
           result,
+          energyCost,
           createdAtMs: nowMs,
           startedAt: serverDateTime
         };
@@ -1235,8 +1740,11 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
             homeScore,
             awayScore,
             result,
+            energyCost,
             startedAt: serverDateTime
           },
+          energy: currentEnergy,
+          energyCost,
           matchesToday: effectiveDailyMatches,
           dailyMatches: effectiveDailyMatches,
           maxMatchesPerDay,
@@ -1244,7 +1752,11 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           serverDateTime,
           todayStr,
           serverTime: londonInfo,
-          nextMatchAvailableAt: new Date(nowMs + matchCooldownMs).toISOString()
+          nextMatchAvailableAt: new Date(
+            effectiveCooldownMs > 0
+              ? nowMs + effectiveCooldownMs
+              : londonDateTimeToUtcMs(shiftLondonDate(todayStr, 1), 0, 0, 0)
+          ).toISOString()
         };
       });
     } catch (err) {
@@ -1255,9 +1767,12 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
   async function claimMatchReward(authUser: AuthUser, body: Record<string, unknown> = {}, reqMeta: RequestMetaInput = {}) {
     try {
       await ensureReferralSchemaOnce();
+      await ensureDailyLoopSchemaOnce();
       const cfg = loadConfig();
+      const dl = getDailyLoopSettings(cfg);
       const meta = normalizeRequestMeta(reqMeta);
       const anti = cfg.antiAbuse || {};
+      const effectiveCooldownMs = getEffectiveMatchCooldownMs(cfg);
 
       const tampered = detectTamperedFields(body, [
         'reward',
@@ -1272,14 +1787,15 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
       ]);
 
       return await db.transaction(async (tx) => {
-        const row = await getOrCreateProfileTx(tx, authUser, cfg);
-        const sec = normalizeSecurity(row.security);
+        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
         const nowMs = nowFn();
+        const { row } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
+        const sec = normalizeSecurity(row.security);
         await syncReferralLifecycleTx(tx, cfg, nowMs);
         const londonInfo = getLondonTimeInfo(nowMs);
         const todayStr = londonInfo.londonDate;
 
-        // Reset hitungan harian ke 0 jika hari London berganti; lastMatchTimestamp (cooldown 4 jam) TETAP bertahan
+        // Reset hitungan harian ke 0 jika hari London berganti
         const currentDailyMatches = row.lastMatchDate === todayStr ? Number(row.dailyMatches || 0) : 0;
 
         const oneHourAgo = nowMs - 60 * 60 * 1000;
@@ -1406,9 +1922,9 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           );
         }
 
-        if (row.lastMatchTimestamp && matchCooldownMs > 0) {
+        if (row.lastMatchTimestamp && effectiveCooldownMs > 0) {
           const lastMs = row.lastMatchTimestamp.getTime();
-          if (Number.isFinite(lastMs) && nowMs - lastMs < matchCooldownMs) {
+          if (Number.isFinite(lastMs) && nowMs - lastMs < effectiveCooldownMs) {
             sec.botSpamAttempts += 1;
             if (attemptsIn1Min >= flagThreshold || sec.botSpamAttempts >= flagThreshold) {
               await flagProfileSecurityTx(tx, row, sec, {
@@ -1423,7 +1939,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
               .update(profiles)
               .set({ security: sec, updatedAt: new Date(nowMs) })
               .where(eq(profiles.uid, authUser.uid));
-            const remainMinutes = Math.ceil((matchCooldownMs - (nowMs - lastMs)) / 60000);
+            const remainMinutes = Math.ceil((effectiveCooldownMs - (nowMs - lastMs)) / 60000);
             throw createHttpError(
               429,
               `Cooldown match aktif. Tunggu ${remainMinutes} menit lagi.`,
@@ -1447,11 +1963,28 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           ? pending.opponent
           : typeof body?.opponent === 'string' && body.opponent.trim()
             ? body.opponent.trim().slice(0, 80)
-            : 'Lawan';
+            : 'Bot Lawan';
         const homeScore = hasPending && pending ? Number(pending.homeScore || 0) : result === 'win' ? 2 : result === 'draw' ? 1 : 0;
         const awayScore = hasPending && pending ? Number(pending.awayScore || 0) : result === 'win' ? 0 : result === 'draw' ? 1 : 2;
         const matchId = hasPending && pending ? pending.matchId : incomingMatchId || `MCH-${nowMs}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
         const startedAt = hasPending && pending ? new Date(pending.startedAt) : new Date(nowMs);
+
+        const energyCost =
+          hasPending && pending && Number.isFinite(Number(pending.energyCost))
+            ? Number(pending.energyCost)
+            : (dl.matchEnergyMax > dl.matchEnergyMin
+                ? crypto.randomInt(dl.matchEnergyMin, dl.matchEnergyMax + 1)
+                : dl.matchEnergyMin);
+        const currentEnergy = round2(row.energy ?? dl.energyMax);
+        if (currentEnergy < energyCost) {
+          throw createHttpError(
+            400,
+            `Energi klub tidak cukup (${currentEnergy}%), butuh ${energyCost}% untuk menyelesaikan pertandingan.`,
+            'INSUFFICIENT_ENERGY',
+            { currentEnergy, requiredEnergy: energyCost }
+          );
+        }
+        const nextEnergy = Math.max(0, round2(currentEnergy - energyCost));
 
         const mr = cfg.matchReward;
         const base = Number(mr.perMatchCurrency);
@@ -1474,11 +2007,12 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         if (sec.rewardedMatchIds.length > 50) sec.rewardedMatchIds = sec.rewardedMatchIds.slice(-50);
         recordContextIntoSecurity(sec, meta);
 
-        // Penambahan saldo atomik di SQL (TIDAK PERNAH menimpa saldo lama)
+        // Penambahan saldo & pemotongan energi atomik di SQL
         const [updatedRow] = await tx
           .update(profiles)
           .set({
             currency: sql`ROUND((COALESCE(${profiles.currency}, 0) + ${reward})::numeric, 4)::double precision`,
+            energy: nextEnergy,
             dailyMatches: nextDailyMatches,
             lastMatchDate: todayStr,
             lastMatchTimestamp: serverDt,
@@ -1504,6 +2038,28 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           finishedAt: serverDt
         });
 
+        await tx
+          .insert(dailyLogs)
+          .values({
+            id: `match:${authUser.uid}:${matchId}`,
+            userId: authUser.uid,
+            londonDate: todayStr,
+            slotHour: getLondonDateTimeParts(nowMs).hour,
+            eventType: 'MATCH_COMPLETED',
+            energyDelta: -energyCost,
+            skillDelta: 0,
+            meta: {
+              matchId,
+              opponent,
+              result,
+              rewardCurrency: reward,
+              energyBefore: currentEnergy,
+              energyAfter: nextEnergy
+            },
+            createdAt: serverDt
+          })
+          .onConflictDoNothing({ target: dailyLogs.id });
+
         const ledgerEntry = await insertImmutableLedgerTx(tx, {
           user_id: authUser.uid,
           akun: updatedRow.email,
@@ -1515,7 +2071,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           saldo_sebelum: beforeCurrency,
           saldo_sesudah: afterCurrency,
           ref_id: matchId,
-          keterangan: `Hadiah Pertandingan (${result.toUpperCase()} vs ${opponent})`
+          keterangan: `Hadiah Pertandingan (${result.toUpperCase()} vs ${opponent}, Energi -${energyCost}%)`
         });
 
         // Referral Bagi Hasil (5% ke Upline selama Masa Bakti & <= maxCommissionMatches, atau ke Admin jika FREE)
@@ -1698,6 +2254,8 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         return {
           wallet: profileToWallet(latestDownline),
           reward,
+          energyCost,
+          energy: round2(latestDownline.energy ?? 100),
           matchesToday: nextDailyMatches,
           dailyMatches: nextDailyMatches,
           maxMatchesPerDay,
@@ -4581,6 +5139,736 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     }
   }
 
+  async function buildDailyStatePayloadTx(
+    tx: DbTx,
+    row: ProfileRow,
+    cfg: EconomyConfig,
+    nowMs: number,
+    precomputedTacticsLock?: ReturnType<typeof computeTacticsLockStatus>
+  ) {
+    const dl = getDailyLoopSettings(cfg);
+    const londonInfo = getLondonTimeInfo(nowMs);
+    const todayLondon = londonInfo.londonDate;
+    const tomorrowLondon = shiftLondonDate(todayLondon, 1);
+    const HOUR_MS = 3600 * 1000;
+    const warnMs = dl.mealWarningMinutesBefore * 60 * 1000;
+    const windowMs = dl.mealWindowDurationHours * HOUR_MS;
+
+    const invRows = await tx
+      .select()
+      .from(playerInventory)
+      .where(eq(playerInventory.userId, row.uid));
+
+    const stockByItem: Record<string, number> = {};
+    for (const inv of invRows) {
+      stockByItem[inv.itemId] = Math.max(0, Number(inv.quantity || 0));
+    }
+
+    const recentLogs = await tx
+      .select()
+      .from(dailyLogs)
+      .where(eq(dailyLogs.userId, row.uid))
+      .orderBy(desc(dailyLogs.createdAt))
+      .limit(35);
+
+    const logIdSet = new Set(recentLogs.map((l) => l.id));
+
+    const mealSlots = dl.mealSlots.map((slot) => {
+      const slotStartMs = londonDateTimeToUtcMs(todayLondon, slot.slotHour, 0, 0);
+      const warnStartMs = slotStartMs - warnMs;
+      const deadlineMs = slotStartMs + windowMs;
+      const fedId = `meal:${row.uid}:${todayLondon}:${slot.slotHour}`;
+      const missId = `mealmiss:${row.uid}:${todayLondon}:${slot.slotHour}`;
+
+      const isFed = logIdSet.has(fedId);
+      const isMissed = logIdSet.has(missId) || (!isFed && nowMs >= deadlineMs);
+
+      let status: 'FED' | 'MISSED' | 'ACTIVE_WINDOW' | 'WARNING_T1H' | 'UPCOMING' = 'UPCOMING';
+      if (isFed) {
+        status = 'FED';
+      } else if (isMissed) {
+        status = 'MISSED';
+      } else if (nowMs >= slotStartMs && nowMs < deadlineMs) {
+        status = 'ACTIVE_WINDOW';
+      } else if (nowMs >= warnStartMs && nowMs < slotStartMs) {
+        status = 'WARNING_T1H';
+      }
+
+      return {
+        id: slot.id,
+        slotHour: slot.slotHour,
+        label: slot.label,
+        itemId: slot.itemId,
+        targetLondonDate: todayLondon,
+        status,
+        stockCount: stockByItem[slot.itemId] || 0,
+        startsAt: new Date(slotStartMs).toISOString(),
+        warningAt: new Date(warnStartMs).toISOString(),
+        deadlineAt: new Date(deadlineMs).toISOString(),
+        secondsUntilStart: Math.max(0, Math.ceil((slotStartMs - nowMs) / 1000)),
+        secondsUntilDeadline: Math.max(0, Math.ceil((deadlineMs - nowMs) / 1000))
+      };
+    });
+
+    // Check upcoming tomorrow 00:00 Snack when London clock is in 23:00-23:59 (T-1h window)
+    let upcomingMealWarning: Record<string, unknown> | null = null;
+    const activeSlot = mealSlots.find((s) => s.status === 'ACTIVE_WINDOW');
+    const todayWarningSlot = mealSlots.find((s) => s.status === 'WARNING_T1H');
+
+    if (activeSlot) {
+      const spec = dl.consumableShop[activeSlot.itemId] || null;
+      upcomingMealWarning = {
+        ...activeSlot,
+        isUrgent: true,
+        itemSpec: spec,
+        bannerText: `Waktunya ${activeSlot.label}! Segera beri makan sebelum terlewat (-${dl.missedMealEnergyPenalty}% energi, -${dl.missedMealSkillPenalty} skill).`
+      };
+    } else if (todayWarningSlot) {
+      const spec = dl.consumableShop[todayWarningSlot.itemId] || null;
+      upcomingMealWarning = {
+        ...todayWarningSlot,
+        isUrgent: false,
+        itemSpec: spec,
+        bannerText: `1 jam menuju jadwal ${todayWarningSlot.label}. Siapkan makanan di inventory sekarang!`
+      };
+    } else {
+      const midnightSlot = dl.mealSlots.find((s) => s.slotHour === 0);
+      if (midnightSlot) {
+        const tmrStartMs = londonDateTimeToUtcMs(tomorrowLondon, 0, 0, 0);
+        const tmrWarnStartMs = tmrStartMs - warnMs;
+        const tmrDeadlineMs = tmrStartMs + windowMs;
+        const tmrFedId = `meal:${row.uid}:${tomorrowLondon}:0`;
+        if (nowMs >= tmrWarnStartMs && nowMs < tmrStartMs && !logIdSet.has(tmrFedId)) {
+          const spec = dl.consumableShop[midnightSlot.itemId] || null;
+          upcomingMealWarning = {
+            id: midnightSlot.id,
+            slotHour: 0,
+            label: midnightSlot.label,
+            itemId: midnightSlot.itemId,
+            targetLondonDate: tomorrowLondon,
+            status: 'WARNING_T1H',
+            stockCount: stockByItem[midnightSlot.itemId] || 0,
+            startsAt: new Date(tmrStartMs).toISOString(),
+            warningAt: new Date(tmrWarnStartMs).toISOString(),
+            deadlineAt: new Date(tmrDeadlineMs).toISOString(),
+            secondsUntilStart: Math.max(0, Math.ceil((tmrStartMs - nowMs) / 1000)),
+            secondsUntilDeadline: Math.max(0, Math.ceil((tmrDeadlineMs - nowMs) / 1000)),
+            isUrgent: false,
+            itemSpec: spec,
+            bannerText: `1 jam menuju jadwal ${midnightSlot.label} (besok). Siapkan makanan di inventory!`
+          };
+        }
+      }
+    }
+
+    const activeBuffs = normalizeBuffsList(row.activeBuffs)
+      .filter((b) => new Date(b.expiresAt).getTime() > nowMs)
+      .map((b) => ({
+        ...b,
+        remainingSeconds: Math.max(0, Math.ceil((new Date(b.expiresAt).getTime() - nowMs) / 1000))
+      }));
+
+    const consumableShop = Object.values(dl.consumableShop).map((item) => ({
+      ...item,
+      stock: stockByItem[item.id] || 0
+    }));
+
+    const tacticsLock = precomputedTacticsLock || computeTacticsLockStatus(cfg, nowMs);
+    const maxMatchesPerDay = Math.max(1, Number(cfg.matchReward?.maxMatchesPerDay ?? 1));
+    const matchesPlayedToday = row.lastMatchDate === todayLondon ? Number(row.dailyMatches || 0) : 0;
+
+    return {
+      energy: round2(Number(row.energy ?? dl.energyMax)),
+      maxEnergy: Math.max(10, Number(row.maxEnergy || dl.energyMax)),
+      energyDrainPerHour: dl.energyDrainPerHour,
+      protectedFromDrain: activeBuffs.length > 0,
+      activeBuffs,
+      pendingSkillDelta: Number(row.pendingSkillDelta || 0),
+      inventory: consumableShop.map((c) => ({
+        itemId: c.id,
+        name: c.name,
+        category: c.category,
+        slotHour: c.slotHour,
+        quantity: c.stock,
+        energyRestore: c.energyRestore,
+        buffDurationHours: c.buffDurationHours,
+        priceCurrency: c.priceCurrency,
+        description: c.description
+      })),
+      consumableShop,
+      mealSlots,
+      upcomingMealWarning,
+      training: {
+        completedToday: row.lastTrainingDate === todayLondon,
+        maxPerDay: dl.trainingMaxPerDay,
+        skillGain: dl.trainingSkillGain,
+        missedSkillPenalty: dl.missedTrainingSkillPenalty,
+        lastTrainingDate: row.lastTrainingDate || null
+      },
+      match: {
+        matchesPlayedToday,
+        maxMatchesPerDay,
+        remainingToday: Math.max(0, maxMatchesPerDay - matchesPlayedToday),
+        rewardCurrency: Number(cfg.matchReward?.perMatchCurrency ?? 1000),
+        energyMin: dl.matchEnergyMin,
+        energyMax: dl.matchEnergyMax,
+        dailyScheduleHour: dl.dailyMatchScheduleHour
+      },
+      tacticsLock,
+      recentLogs: recentLogs.slice(0, 20).map((l) => ({
+        id: l.id,
+        londonDate: l.londonDate,
+        slotHour: l.slotHour,
+        eventType: l.eventType,
+        energyDelta: round2(l.energyDelta),
+        skillDelta: l.skillDelta,
+        meta: l.meta || {},
+        createdAt: l.createdAt.toISOString()
+      })),
+      serverTime: londonInfo
+    };
+  }
+
+  async function getDailyState(authUser: AuthUser, reqMeta: RequestMetaInput = {}) {
+    try {
+      await ensureReferralSchemaOnce();
+      await ensureDailyLoopSchemaOnce();
+      const cfg = loadConfig();
+      const meta = normalizeRequestMeta(reqMeta);
+      const nowMs = nowFn();
+      const londonInfo = getLondonTimeInfo(nowMs);
+
+      const data = await db.transaction(async (tx) => {
+        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const { row, tacticsLock, syncStats } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
+        const sec = normalizeSecurity(row.security);
+        if (recordContextIntoSecurity(sec, meta)) {
+          await tx
+            .update(profiles)
+            .set({ security: sec, updatedAt: new Date(nowMs) })
+            .where(eq(profiles.uid, authUser.uid));
+        }
+        const daily = await buildDailyStatePayloadTx(tx, row, cfg, nowMs, tacticsLock);
+        return {
+          wallet: profileToWallet(row),
+          daily,
+          syncStats,
+          serverNowMs: nowMs,
+          serverDateTime: londonInfo.dateTime,
+          todayStr: londonInfo.londonDate
+        };
+      });
+
+      return data;
+    } catch (err) {
+      sanitizeDbError(err, 'getDailyState');
+    }
+  }
+
+  async function buyShopItem(
+    authUser: AuthUser,
+    body: Record<string, unknown> = {},
+    _reqMeta: RequestMetaInput = {}
+  ) {
+    const itemId = String(body?.itemId || '').trim();
+    const quantity = Math.floor(Number(body?.quantity ?? 1));
+    if (!itemId) {
+      throw createHttpError(400, 'ID item wajib diisi.', 'INVALID_ITEM_ID');
+    }
+    if (!Number.isFinite(quantity) || quantity < 1 || quantity > 20) {
+      throw createHttpError(400, 'Jumlah pembelian harus antara 1 sampai 20 unit.', 'INVALID_QUANTITY');
+    }
+
+    try {
+      await ensureReferralSchemaOnce();
+      await ensureDailyLoopSchemaOnce();
+      const cfg = loadConfig();
+      const dl = getDailyLoopSettings(cfg);
+      const item = dl.consumableShop[itemId];
+      if (!item) {
+        throw createHttpError(404, 'Item tidak ditemukan di Shop Konsumsi.', 'ITEM_NOT_FOUND');
+      }
+
+      const nowMs = nowFn();
+      const nowDt = new Date(nowMs);
+      const londonInfo = getLondonTimeInfo(nowMs);
+      const totalCost = round2(Number(item.priceCurrency) * quantity);
+
+      return await db.transaction(async (tx) => {
+        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const { row, tacticsLock } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
+
+        const beforeCurrency = round2(row.currency);
+        if (beforeCurrency < totalCost) {
+          throw createHttpError(
+            400,
+            `Saldo Currency tidak cukup! Dibutuhkan ${totalCost.toLocaleString('id-ID')} Currency, saldo Anda ${beforeCurrency.toLocaleString('id-ID')} Currency.`,
+            'INSUFFICIENT_CURRENCY'
+          );
+        }
+
+        const afterCurrency = round2(beforeCurrency - totalCost);
+        const [updatedRow] = await tx
+          .update(profiles)
+          .set({
+            currency: afterCurrency,
+            updatedAt: nowDt
+          })
+          .where(eq(profiles.uid, row.uid))
+          .returning();
+
+        const invId = `${row.uid}:${item.id}`;
+        const [existingInv] = await tx
+          .select()
+          .from(playerInventory)
+          .where(eq(playerInventory.id, invId))
+          .for('update');
+
+        let newStock = quantity;
+        if (existingInv) {
+          newStock = Math.max(0, Number(existingInv.quantity || 0)) + quantity;
+          await tx
+            .update(playerInventory)
+            .set({ quantity: newStock, updatedAt: nowDt })
+            .where(eq(playerInventory.id, invId));
+        } else {
+          await tx.insert(playerInventory).values({
+            id: invId,
+            userId: row.uid,
+            itemId: item.id,
+            category: item.category,
+            quantity: newStock,
+            updatedAt: nowDt
+          });
+        }
+
+        const ledgerEntry = await insertImmutableLedgerTx(tx, {
+          user_id: row.uid,
+          akun: row.email,
+          jenis_transaksi: 'sink',
+          kategori: 'consumable_shop',
+          mata_uang: 'currency',
+          jumlah: totalCost,
+          fee: 0,
+          saldo_sebelum: beforeCurrency,
+          saldo_sesudah: afterCurrency,
+          ref_id: `SHOP-${item.id}-${nowMs}`,
+          keterangan: `Beli ${quantity}x ${item.name} di Shop Konsumsi`
+        });
+
+        await tx.insert(dailyLogs).values({
+          id: `shopbuy:${row.uid}:${nowMs}:${crypto.randomBytes(3).toString('hex')}`,
+          userId: row.uid,
+          londonDate: londonInfo.londonDate,
+          slotHour: item.slotHour,
+          eventType: 'SHOP_BUY',
+          energyDelta: 0,
+          skillDelta: 0,
+          meta: {
+            itemId: item.id,
+            itemName: item.name,
+            quantity,
+            totalCostCurrency: totalCost
+          },
+          createdAt: nowDt
+        });
+
+        const daily = await buildDailyStatePayloadTx(tx, updatedRow, cfg, nowMs, tacticsLock);
+        return {
+          wallet: profileToWallet(updatedRow),
+          daily,
+          purchased: { itemId: item.id, name: item.name, quantity, totalCost, newStock },
+          ledgerEntry,
+          message: `Berhasil membeli ${quantity}x ${item.name} (-${totalCost.toLocaleString('id-ID')} Currency).`
+        };
+      });
+    } catch (err) {
+      sanitizeDbError(err, 'buyShopItem');
+    }
+  }
+
+  async function useInventoryItem(
+    authUser: AuthUser,
+    body: Record<string, unknown> = {},
+    _reqMeta: RequestMetaInput = {}
+  ) {
+    const itemId = String(body?.itemId || '').trim();
+    if (!itemId) {
+      throw createHttpError(400, 'ID item wajib diisi.', 'INVALID_ITEM_ID');
+    }
+
+    try {
+      await ensureReferralSchemaOnce();
+      await ensureDailyLoopSchemaOnce();
+      const cfg = loadConfig();
+      const dl = getDailyLoopSettings(cfg);
+      const item = dl.consumableShop[itemId];
+      if (!item) {
+        throw createHttpError(404, 'Item konsumsi tidak dikenali.', 'ITEM_NOT_FOUND');
+      }
+
+      const nowMs = nowFn();
+      const nowDt = new Date(nowMs);
+      const londonInfo = getLondonTimeInfo(nowMs);
+      const todayLondon = londonInfo.londonDate;
+      const tomorrowLondon = shiftLondonDate(todayLondon, 1);
+      const HOUR_MS = 3600 * 1000;
+      const warnMs = dl.mealWarningMinutesBefore * 60 * 1000;
+      const windowMs = dl.mealWindowDurationHours * HOUR_MS;
+
+      return await db.transaction(async (tx) => {
+        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const { row, tacticsLock } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
+
+        const invId = `${row.uid}:${item.id}`;
+        const [invRow] = await tx
+          .select()
+          .from(playerInventory)
+          .where(eq(playerInventory.id, invId))
+          .for('update');
+
+        if (!invRow || Number(invRow.quantity || 0) < 1) {
+          throw createHttpError(
+            400,
+            `Stok ${item.name} di inventory kosong! Silakan beli di Shop Konsumsi terlebih dahulu.`,
+            'INSUFFICIENT_INVENTORY'
+          );
+        }
+
+        const nextQty = Number(invRow.quantity) - 1;
+        await tx
+          .update(playerInventory)
+          .set({ quantity: nextQty, updatedAt: nowDt })
+          .where(eq(playerInventory.id, invId));
+
+        const maxEnergy = Math.max(10, Number(row.maxEnergy || dl.energyMax));
+        const beforeEnergy = round2(Number(row.energy ?? maxEnergy));
+        const afterEnergy = Math.min(maxEnergy, round2(beforeEnergy + Number(item.energyRestore || 0)));
+        const actualEnergyDelta = round2(afterEnergy - beforeEnergy);
+
+        const activeBuffs = normalizeBuffsList(row.activeBuffs).filter(
+          (b) => new Date(b.expiresAt).getTime() > nowMs
+        );
+
+        let fedSlotDate: string | null = null;
+        let appliedBuff: ActiveBuffItem | null = null;
+
+        if (item.category === 'energy_buff' && Number(item.buffDurationHours || 0) > 0) {
+          const durationMs = Number(item.buffDurationHours) * HOUR_MS;
+          const expiresAtIso = new Date(nowMs + durationMs).toISOString();
+          appliedBuff = {
+            id: `BUF-${nowMs}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
+            itemId: item.id,
+            name: item.name,
+            type: 'energy_buff',
+            startedAt: nowDt.toISOString(),
+            expiresAt: expiresAtIso,
+            drainMultiplier: 0
+          };
+          activeBuffs.push(appliedBuff);
+
+          await tx.insert(dailyLogs).values({
+            id: `buff:${row.uid}:${nowMs}:${crypto.randomBytes(3).toString('hex')}`,
+            userId: row.uid,
+            londonDate: todayLondon,
+            slotHour: null,
+            eventType: 'BUFF_USED',
+            energyDelta: actualEnergyDelta,
+            skillDelta: 0,
+            meta: {
+              itemId: item.id,
+              itemName: item.name,
+              buffDurationHours: item.buffDurationHours,
+              expiresAt: expiresAtIso
+            },
+            createdAt: nowDt
+          });
+        } else if (item.category === 'meal' && item.slotHour !== null) {
+          const candidateDates = item.slotHour === 0 ? [todayLondon, tomorrowLondon] : [todayLondon];
+          let matchedDate: string | null = null;
+
+          for (const d of candidateDates) {
+            const startMs = londonDateTimeToUtcMs(d, item.slotHour, 0, 0);
+            const warnStartMs = startMs - warnMs;
+            const deadlineMs = startMs + windowMs;
+            if (nowMs >= warnStartMs && nowMs < deadlineMs) {
+              const fedId = `meal:${row.uid}:${d}:${item.slotHour}`;
+              const [alreadyFed] = await tx
+                .select({ id: dailyLogs.id })
+                .from(dailyLogs)
+                .where(eq(dailyLogs.id, fedId))
+                .limit(1);
+              if (!alreadyFed) {
+                matchedDate = d;
+                break;
+              }
+            }
+          }
+
+          if (matchedDate) {
+            fedSlotDate = matchedDate;
+            await tx.insert(dailyLogs).values({
+              id: `meal:${row.uid}:${matchedDate}:${item.slotHour}`,
+              userId: row.uid,
+              londonDate: matchedDate,
+              slotHour: item.slotHour,
+              eventType: 'MEAL_FED',
+              energyDelta: actualEnergyDelta,
+              skillDelta: 0,
+              meta: {
+                itemId: item.id,
+                itemName: item.name,
+                fedAt: nowDt.toISOString()
+              },
+              createdAt: nowDt
+            });
+          } else {
+            await tx.insert(dailyLogs).values({
+              id: `mealsnack:${row.uid}:${nowMs}:${crypto.randomBytes(3).toString('hex')}`,
+              userId: row.uid,
+              londonDate: todayLondon,
+              slotHour: item.slotHour,
+              eventType: 'MEAL_EXTRA_ENERGY',
+              energyDelta: actualEnergyDelta,
+              skillDelta: 0,
+              meta: {
+                itemId: item.id,
+                itemName: item.name,
+                note: 'Dikonsumsi di luar jendela T-1h..+2h jadwal makan'
+              },
+              createdAt: nowDt
+            });
+          }
+        }
+
+        const [updatedRow] = await tx
+          .update(profiles)
+          .set({
+            energy: afterEnergy,
+            activeBuffs,
+            updatedAt: nowDt
+          })
+          .where(eq(profiles.uid, row.uid))
+          .returning();
+
+        const daily = await buildDailyStatePayloadTx(tx, updatedRow, cfg, nowMs, tacticsLock);
+        const msg = appliedBuff
+          ? `${item.name} aktif! Energi +${actualEnergyDelta}% (${afterEnergy}/${maxEnergy}) & kebal pengurangan -2%/jam selama ${item.buffDurationHours} jam.`
+          : fedSlotDate
+          ? `${item.name} dikonsumsi! Jadwal makan (${fedSlotDate}) terpenuhi & Energi +${actualEnergyDelta}% (${afterEnergy}/${maxEnergy}).`
+          : `${item.name} dikonsumsi! Energi +${actualEnergyDelta}% (${afterEnergy}/${maxEnergy}).`;
+
+        return {
+          wallet: profileToWallet(updatedRow),
+          daily,
+          usedItem: {
+            itemId: item.id,
+            name: item.name,
+            remainingStock: nextQty,
+            energyDelta: actualEnergyDelta,
+            fedSlotDate,
+            appliedBuff
+          },
+          message: msg
+        };
+      });
+    } catch (err) {
+      sanitizeDbError(err, 'useInventoryItem');
+    }
+  }
+
+  async function executeTraining(
+    authUser: AuthUser,
+    body: Record<string, unknown> = {},
+    _reqMeta: RequestMetaInput = {}
+  ) {
+    const playerId = String(body?.playerId || '').trim();
+    const playerName = String(body?.playerName || 'Pemain').trim().slice(0, 80);
+
+    try {
+      await ensureReferralSchemaOnce();
+      await ensureDailyLoopSchemaOnce();
+      const cfg = loadConfig();
+      const dl = getDailyLoopSettings(cfg);
+      const nowMs = nowFn();
+      const nowDt = new Date(nowMs);
+      const londonInfo = getLondonTimeInfo(nowMs);
+      const todayLondon = londonInfo.londonDate;
+
+      return await db.transaction(async (tx) => {
+        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const { row, tacticsLock } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
+
+        const trainId = `train:${row.uid}:${todayLondon}`;
+        const [existingTrain] = await tx
+          .select({ id: dailyLogs.id })
+          .from(dailyLogs)
+          .where(eq(dailyLogs.id, trainId))
+          .limit(1);
+
+        if (row.lastTrainingDate === todayLondon || existingTrain) {
+          throw createHttpError(
+            429,
+            `Batas latihan harian (${dl.trainingMaxPerDay}x/hari) sudah tercapai. Latihan berikutnya dibuka 00:00 London.`,
+            'DAILY_TRAINING_LIMIT'
+          );
+        }
+
+        const [updatedRow] = await tx
+          .update(profiles)
+          .set({
+            lastTrainingDate: todayLondon,
+            updatedAt: nowDt
+          })
+          .where(eq(profiles.uid, row.uid))
+          .returning();
+
+        await tx.insert(dailyLogs).values({
+          id: trainId,
+          userId: row.uid,
+          londonDate: todayLondon,
+          slotHour: null,
+          eventType: 'TRAINING_DONE',
+          energyDelta: 0,
+          skillDelta: dl.trainingSkillGain,
+          meta: {
+            playerId: playerId || null,
+            playerName,
+            skillGain: dl.trainingSkillGain
+          },
+          createdAt: nowDt
+        });
+
+        const daily = await buildDailyStatePayloadTx(tx, updatedRow, cfg, nowMs, tacticsLock);
+        return {
+          wallet: profileToWallet(updatedRow),
+          daily,
+          skillGain: dl.trainingSkillGain,
+          todayStr: todayLondon,
+          serverNowMs: nowMs,
+          serverDateTime: londonInfo.dateTime,
+          message: `Latihan harian selesai! ${playerName} mendapatkan +${dl.trainingSkillGain} Skill.`
+        };
+      });
+    } catch (err) {
+      sanitizeDbError(err, 'executeTraining');
+    }
+  }
+
+  async function acknowledgeSkillDelta(authUser: AuthUser, body: Record<string, unknown> = {}) {
+    try {
+      await ensureReferralSchemaOnce();
+      await ensureDailyLoopSchemaOnce();
+      const cfg = loadConfig();
+      const nowDt = new Date(nowFn());
+
+      return await db.transaction(async (tx) => {
+        const row = await getOrCreateProfileTx(tx, authUser, cfg);
+        const currentPending = Math.trunc(Number(row.pendingSkillDelta || 0));
+        if (currentPending === 0) {
+          return {
+            wallet: profileToWallet(row),
+            pendingSkillDelta: 0
+          };
+        }
+
+        const rawApplied = Math.trunc(Number(body?.appliedDelta ?? currentPending));
+        let nextPending = currentPending;
+        if (currentPending < 0 && rawApplied < 0) {
+          const ack = Math.max(currentPending, rawApplied);
+          nextPending = currentPending - ack;
+        } else if (currentPending > 0 && rawApplied > 0) {
+          const ack = Math.min(currentPending, rawApplied);
+          nextPending = currentPending - ack;
+        }
+
+        const [updatedRow] = await tx
+          .update(profiles)
+          .set({
+            pendingSkillDelta: nextPending,
+            updatedAt: nowDt
+          })
+          .where(eq(profiles.uid, row.uid))
+          .returning();
+
+        return {
+          wallet: profileToWallet(updatedRow),
+          pendingSkillDelta: Number(updatedRow.pendingSkillDelta || 0)
+        };
+      });
+    } catch (err) {
+      sanitizeDbError(err, 'acknowledgeSkillDelta');
+    }
+  }
+
+  async function checkTacticsLock(_authUser: AuthUser) {
+    const cfg = loadConfig();
+    const nowMs = nowFn();
+    const tacticsLock = computeTacticsLockStatus(cfg, nowMs);
+    if (tacticsLock.locked) {
+      throw createHttpError(
+        423,
+        `Taktik & Formasi DIKUNCI hingga ${tacticsLock.dailyMatchScheduleHour}:00 London (1 jam sebelum pertandingan dimulai). Sisa waktu: ${tacticsLock.secondsUntilUnlock} detik.`,
+        'TACTICS_LOCKED',
+        { tacticsLock }
+      );
+    }
+    return {
+      locked: false,
+      tacticsLock,
+      message: 'Taktik dapat diubah.'
+    };
+  }
+
+  async function runHourlyCronTick() {
+    try {
+      await ensureReferralSchemaOnce();
+      await ensureDailyLoopSchemaOnce();
+      const cfg = loadConfig();
+      const nowMs = nowFn();
+      const londonInfo = getLondonTimeInfo(nowMs);
+
+      const allUids = await db.select({ uid: profiles.uid }).from(profiles);
+      let processedProfiles = 0;
+      let energyTicksApplied = 0;
+      let mealPenaltiesApplied = 0;
+      let trainingPenaltiesApplied = 0;
+
+      for (const item of allUids) {
+        await db.transaction(async (tx) => {
+          const [lockedRow] = await tx
+            .select()
+            .from(profiles)
+            .where(eq(profiles.uid, item.uid))
+            .for('update');
+          if (!lockedRow) return;
+          const { syncStats } = await syncPlayerDailyStateTx(tx, lockedRow, cfg, nowMs);
+          processedProfiles += 1;
+          energyTicksApplied += syncStats.energyTicksApplied;
+          mealPenaltiesApplied += syncStats.mealPenaltiesApplied;
+          trainingPenaltiesApplied += syncStats.trainingPenaltiesApplied;
+        });
+      }
+
+      await db.transaction(async (tx) => {
+        await syncReferralLifecycleTx(tx, cfg, nowMs);
+      });
+
+      return {
+        processedProfiles,
+        energyTicksApplied,
+        mealPenaltiesApplied,
+        trainingPenaltiesApplied,
+        serverNowMs: nowMs,
+        londonDate: londonInfo.londonDate,
+        londonTime: londonInfo.londonTime,
+        londonZoneAbbr: londonInfo.londonZoneAbbr
+      };
+    } catch (err) {
+      sanitizeDbError(err, 'runHourlyCronTick');
+    }
+  }
+
   return {
     verifyFirebaseIdToken,
     getWallet,
@@ -4599,6 +5887,13 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     settleWeeklySink,
     getMedicalConfig,
     payMedicalSink,
+    getDailyState,
+    buyShopItem,
+    useInventoryItem,
+    executeTraining,
+    acknowledgeSkillDelta,
+    checkTacticsLock,
+    runHourlyCronTick,
     getReferralConfig,
     bindReferral,
     getReferralSummary,
@@ -5031,4 +6326,103 @@ export function mountEconomyRoutes(app: Express, service: EconomyPgService) {
 
   app.post('/api/economy/admin/topup/reject', requireAuth, requireAdmin, handlePostAdminTopupReject);
   app.post('/api/admin/topup/reject', requireAuth, requireAdmin, handlePostAdminTopupReject);
+
+  const handleGetDailyState = async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const data = await service.getDailyState(req.authUser!, extractRequestMeta(req));
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  };
+  app.get('/api/daily/state', requireAuth, handleGetDailyState);
+  app.post('/api/daily/sync', requireAuth, handleGetDailyState);
+
+  app.post('/api/shop/buy', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const data = await service.buyShopItem(req.authUser!, req.body || {}, extractRequestMeta(req));
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.post('/api/inventory/use', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const data = await service.useInventoryItem(req.authUser!, req.body || {}, extractRequestMeta(req));
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.post('/api/training/execute', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const data = await service.executeTraining(req.authUser!, req.body || {}, extractRequestMeta(req));
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.post('/api/daily/skill-ack', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const data = await service.acknowledgeSkillDelta(req.authUser!, req.body || {});
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.post('/api/tactics/check-lock', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const data = await service.checkTacticsLock(req.authUser!);
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  const handleHourlyCron = async (req: Request, res: Response) => {
+    try {
+      const expectedSecret = String(process.env.CRON_SECRET || '').trim();
+      const authHeader = String(req.headers.authorization || '').trim();
+      let authorized = false;
+
+      if (expectedSecret) {
+        if (authHeader === `Bearer ${expectedSecret}`) {
+          authorized = true;
+        }
+      } else if (process.env.VERCEL && req.headers['x-vercel-cron']) {
+        authorized = true;
+      }
+
+      if (!authorized && authHeader.toLowerCase().startsWith('bearer ')) {
+        try {
+          const token = authHeader.slice(7).trim();
+          const authUser = await service.verifyFirebaseIdToken(token);
+          if (authUser && service.isAllowedAdminEmail(authUser.email)) {
+            authorized = true;
+          }
+        } catch {
+          authorized = false;
+        }
+      }
+
+      if (!authorized) {
+        return res.status(401).json({
+          success: false,
+          code: 'CRON_UNAUTHORIZED',
+          error: 'Cron authorization failed. Set CRON_SECRET or authenticate as Admin.'
+        });
+      }
+
+      const result = await service.runHourlyCronTick();
+      return res.json({ success: true, ...result });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  };
+  app.get('/api/cron/hourly-tick', handleHourlyCron);
+  app.post('/api/cron/hourly-tick', handleHourlyCron);
 }

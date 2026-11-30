@@ -18,11 +18,65 @@ import {
   getPlayerAvatarUrl,
   getSafeUserAvatarUrl
 } from './firebase-config.js';
+import { checkServerTacticsLock } from './economy-client.js';
+import { getLatestDailyState } from './daily-hud.js';
 
 let currentUserId = null;
 let currentTeamId = null;
 let currentFormation = { top: null, jungle: null, mid: null, adc: null, support: null };
 let myPlayers = [];
+let tacticsLockState = { locked: false, secondsUntilUnlock: 0, secondsUntilLock: 0, dailyMatchScheduleHour: 20 };
+let lockCountdownTimer = null;
+
+function formatHms(sec) {
+  const s = Math.max(0, Math.floor(Number(sec || 0)));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+function applyTacticsLockUI(tl) {
+  if (!tl) return;
+  tacticsLockState = { ...tacticsLockState, ...tl };
+  const locked = Boolean(tacticsLockState.locked);
+  const banner = document.getElementById('tacticsLockBanner');
+  const titleEl = document.getElementById('tacticsLockTitle');
+  const descEl = document.getElementById('tacticsLockDesc');
+  const countEl = document.getElementById('tacticsLockCountdown');
+  const saveBtn = document.getElementById('saveTacticsBtn');
+  const tempoEl = document.getElementById('tempoSlider');
+  const aggrEl = document.getElementById('aggressionSlider');
+  const fieldEl = document.querySelector('.formation-container');
+
+  if (banner) {
+    banner.classList.remove('locked', 'upcoming');
+    if (locked) banner.classList.add('locked');
+    else if (Number(tacticsLockState.secondsUntilLock || 0) <= 3600) banner.classList.add('upcoming');
+  }
+  if (titleEl && descEl && countEl) {
+    const matchHour = Number(tacticsLockState.dailyMatchScheduleHour || 20);
+    const lockHour = matchHour - 1;
+    if (locked) {
+      titleEl.textContent = '🔒 TAKTIK & POSISI DIKUNCI (T-1 JAM SEBELUM MATCH)';
+      descEl.textContent = `Formasi dan strategi tidak dapat diubah dari ${lockHour}:00 hingga ${matchHour}:00 London.`;
+      countEl.textContent = `Buka dalam ${formatHms(tacticsLockState.secondsUntilUnlock)}`;
+    } else {
+      titleEl.textContent = '🔓 Taktik Terbuka';
+      descEl.textContent = `Atur formasi & strategi sebelum penguncian otomatis pukul ${lockHour}:00 London (Match ${matchHour}:00 London).`;
+      countEl.textContent = `Kunci dlm ${formatHms(tacticsLockState.secondsUntilLock)}`;
+    }
+  }
+  if (tempoEl) tempoEl.disabled = locked;
+  if (aggrEl) aggrEl.disabled = locked;
+  if (saveBtn) {
+    saveBtn.disabled = locked;
+    saveBtn.textContent = locked ? '🔒 Terkunci (H-1 Jam Match)' : ' Simpan';
+  }
+  if (fieldEl) {
+    fieldEl.classList.toggle('tactics-locked-area', locked);
+  }
+}
 
 async function handleLogout() {
   await signOut(auth);
@@ -65,6 +119,27 @@ document.addEventListener('DOMContentLoaded', async function() {
     myPlayers = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => p.team_id === team.id);
     await loadTacticsFromFirebase(team.id);
   }
+
+  const latest = getLatestDailyState();
+  if (latest?.daily?.tacticsLock) {
+    applyTacticsLockUI(latest.daily.tacticsLock);
+  }
+  if (lockCountdownTimer) clearInterval(lockCountdownTimer);
+  lockCountdownTimer = setInterval(() => {
+    if (tacticsLockState.locked && tacticsLockState.secondsUntilUnlock > 0) {
+      tacticsLockState.secondsUntilUnlock -= 1;
+      applyTacticsLockUI(tacticsLockState);
+    } else if (!tacticsLockState.locked && tacticsLockState.secondsUntilLock > 0) {
+      tacticsLockState.secondsUntilLock -= 1;
+      applyTacticsLockUI(tacticsLockState);
+    }
+  }, 1000);
+});
+
+window.addEventListener('esportbos:daily-state', (e) => {
+  if (e.detail?.daily?.tacticsLock) {
+    applyTacticsLockUI(e.detail.daily.tacticsLock);
+  }
 });
 
 function switchTacticTab(tab) {
@@ -82,6 +157,10 @@ function updateSlider(type) {
 }
 
 function openPositionPicker(pos) {
+  if (tacticsLockState.locked) {
+    alert('🔒 Taktik & posisi pemain sedang dikunci (1 jam sebelum pertandingan 20:00 London).');
+    return;
+  }
   const modal = document.getElementById('playerPickerModal');
   const list = document.getElementById('pickerList');
   document.getElementById('pickerTitle').textContent = `Pilih ${pos.toUpperCase()}`;
@@ -137,6 +216,10 @@ function assignPlayer(pos, name, rating, id = '', gender = '') {
 }
 
 function resetFormation() {
+  if (tacticsLockState.locked) {
+    alert('🔒 Taktik sedang dikunci 1 jam sebelum pertandingan!');
+    return;
+  }
   ['top', 'jungle', 'mid', 'adc', 'support'].forEach(pos => {
     currentFormation[pos] = null;
     const slotEl = document.getElementById(`slot-${pos}`);
@@ -156,6 +239,10 @@ function calculateSynergy() {
 }
 
 function loadPreset(type) {
+  if (tacticsLockState.locked) {
+    alert('🔒 Preset taktik tidak dapat diubah saat fase kunci H-1 jam match!');
+    return;
+  }
   if (type === 'aggressive') {
     document.getElementById('tempoSlider').value = 20;
     document.getElementById('aggressionSlider').value = 80;
@@ -196,6 +283,19 @@ async function loadTacticsFromFirebase(teamId) {
 
 async function saveTacticsToFirebase() {
   if (!currentTeamId) return alert('Tim tidak ditemukan');
+
+  try {
+    const lockRes = await checkServerTacticsLock();
+    if (lockRes?.tacticsLock) {
+      applyTacticsLockUI(lockRes.tacticsLock);
+    }
+  } catch (lockErr) {
+    if (lockErr?.details?.tacticsLock) {
+      applyTacticsLockUI(lockErr.details.tacticsLock);
+    }
+    alert(`🔒 ${lockErr.message || 'Taktik dikunci oleh server (1 jam sebelum match 20:00 London).'}`);
+    return;
+  }
 
   const tacticsData = {
     team_id: currentTeamId,

@@ -38,6 +38,15 @@ export const profiles = pgTable('profiles', {
   referralCommissionMatches: integer('referral_commission_matches').notNull().default(0),
   referralTotalMatches: integer('referral_total_matches').notNull().default(0),
   lastUplineUid: text('last_upline_uid'),
+  energy: doublePrecision('energy').notNull().default(100),
+  maxEnergy: integer('max_energy').notNull().default(100),
+  lastEnergyTickAt: timestamp('last_energy_tick_at', { withTimezone: true }).defaultNow().notNull(),
+  lastMealCheckedAt: timestamp('last_meal_checked_at', { withTimezone: true }).defaultNow().notNull(),
+  lastTrainingDate: text('last_training_date'),
+  lastTrainingPenaltyDate: text('last_training_penalty_date'),
+  activeBuffs: jsonb('active_buffs').notNull().default([]),
+  tacticsLockedUntil: timestamp('tactics_locked_until', { withTimezone: true }),
+  pendingSkillDelta: integer('pending_skill_delta').notNull().default(0),
   security: jsonb('security').notNull().default({}),
   accountCreatedAt: timestamp('account_created_at', { withTimezone: true }).defaultNow().notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -160,4 +169,30 @@ export const referralAuctions = pgTable('referral_auctions', {
   settledAt: timestamp('settled_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
+});
+
+export const playerInventory = pgTable('player_inventory', {
+  id: text('id').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => profiles.uid),
+  itemId: text('item_id').notNull(),
+  category: text('category').notNull(),
+  quantity: integer('quantity').notNull().default(0),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
+});
+
+export const dailyLogs = pgTable('daily_logs', {
+  seq: serial('seq').primaryKey(),
+  id: text('id').notNull().unique(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => profiles.uid),
+  londonDate: text('london_date').notNull(),
+  slotHour: integer('slot_hour'),
+  eventType: text('event_type').notNull(),
+  energyDelta: doublePrecision('energy_delta').notNull().default(0),
+  skillDelta: integer('skill_delta').notNull().default(0),
+  meta: jsonb('meta').notNull().default({}),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 });

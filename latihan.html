@@ -74,6 +74,7 @@
                 <a href="taktik.html" class="menu-item">🧠 Taktik</a>
                 <a href="pertandingan.html" class="menu-item">⚔️ Pertandingan</a>
                 <a href="latihan.html" class="menu-item active">💪 Latihan</a>
+                <a href="shop-konsumsi.html" class="menu-item">🛒 Shop Konsumsi</a>
                 <a href="transfer.html" class="menu-item">💰 Transfer</a>
                 <a href="akademi.html" class="menu-item"> Akademi Muda</a>
                 <a href="kantor.html" class="menu-item">🏢 Kantor</a>
@@ -98,7 +99,11 @@
             <div id="tab-individual" class="tab-content" style="display:block;">
                 <div class="panel raised">
                     <h3>👤 Latihan Individual</h3>
-                    <p style="color:#999;margin-bottom:20px;">Pilih pemain untuk dilatih. Rating overall pemain akan meningkat secara acak (1-3 poin).</p>
+                    <p style="color:#94a3b8;margin-bottom:14px;">Pilih 1 pemain untuk dilatih hari ini. Maksimal <strong>1 Sesi Latihan / hari</strong> (Reset 00:00 London) untuk menaikkan skill <strong>+1 poin</strong>. Jika tidak latihan hari ini, skill pemain otomatis turun <strong>-1 poin</strong> keesokan harinya.</p>
+                    <div id="trainingDailyBanner" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:12px 16px;margin-bottom:16px;color:#e2e8f0;font-size:13px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                        <span id="trainingStatusText">Memuat status latihan harian...</span>
+                        <span id="trainingResetHint" style="color:#94a3b8;font-size:12px;">Reset: 00:00 London</span>
+                    </div>
                     <div id="individualTrainingGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:15px;"></div>
                 </div>
             </div>
@@ -132,6 +137,7 @@
                             <script async fetchpriority="high" data-cfasync="false" src="https://bauval.org/21/87d310fb3aa345fe84ac3bc8f95173a7"></script>
 <div id="container-87d310fb3aa345fe84ac3bc8f95173a7"></div>
 
+    <script type="module" src="daily-hud.js"></script>
     <script type="module" src="latihan.js"></script>
 </body>
 </html>

@@ -17,9 +17,12 @@ import {
   getPlayerAvatarUrl,
   getSafeUserAvatarUrl
 } from './firebase-config.js';
+import { executeServerTraining } from './economy-client.js';
+import { getLatestDailyState, refreshDailyHud } from './daily-hud.js';
 
 let currentUserId = null;
 let currentTeamId = null;
+let trainingCompletedToday = false;
 
 function handleLogout() {
   signOut(auth).then(() => { window.location.href = 'index.html'; });
@@ -31,6 +34,21 @@ function switchTrainingTab(tabName, btnElement) {
   const target = document.getElementById('tab-' + tabName);
   if (target) target.style.display = 'block';
   if (btnElement) btnElement.classList.add('active');
+}
+
+function updateTrainingBanner(payload) {
+  const daily = payload?.daily;
+  if (!daily) return;
+  trainingCompletedToday = Boolean(daily.training?.completedToday);
+
+  const statusEl = document.getElementById('trainingStatusText');
+  if (statusEl) {
+    if (trainingCompletedToday) {
+      statusEl.innerHTML = '<span style="color:#4ade80;font-weight:700;">✅ Sesi Latihan Harian Selesai (1/1)</span> — Skill aman dari penalti harian hari ini.';
+    } else {
+      statusEl.innerHTML = '<span style="color:#fbbf24;font-weight:700;">💪 Kuota Tersedia (0/1)</span> — Latih 1 pemain (+1 Skill). Tidak latihan hari ini = -1 Skill besok!';
+    }
+  }
 }
 
 async function loadPlayers() {
@@ -56,12 +74,20 @@ async function loadPlayers() {
     grid.innerHTML = players.map(p => {
       const avatarUrl = getPlayerAvatarUrl(p);
       const safeName = String(p.name || 'Pemain').replace(/'/g, "\\'");
+      const disabled = trainingCompletedToday || Number(p.overall_rating || 0) >= 99;
+      const btnText = trainingCompletedToday
+        ? 'Kuota Harian Terpakai (1/1)'
+        : Number(p.overall_rating || 0) >= 99
+        ? 'Skill Maksimal (99)'
+        : 'Latih Pemain (+1 Skill)';
+      const btnBg = disabled ? '#475569' : '#16a34a';
+
       return `
-      <div style="background:#16213e;padding:15px;border-radius:8px;border:1px solid #333;text-align:center;color:white;">
+      <div style="background:#16213e;padding:15px;border-radius:8px;border:1px solid #334155;text-align:center;color:white;">
         <img src="${avatarUrl}" alt="${p.name}" onerror="this.onerror=null;this.src='${FALLBACK_AVATAR_URL}';" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid #FFD700;box-shadow:0 4px 14px rgba(0,0,0,0.55);margin-bottom:10px;">
         <h4 style="margin:5px 0;color:#00d4ff;">${p.name}</h4>
         <p style="font-size:12px;color:#aaa;">${p.position} • Rating: <strong style="color:#ffd700;">${p.overall_rating}</strong></p>
-        <button onclick="trainPlayer('${p.id}', '${safeName}', ${p.overall_rating})" style="margin-top:10px;width:100%;padding:8px;background:#28a745;color:white;border:none;border-radius:5px;cursor:pointer;">Latih Pemain</button>
+        <button ${disabled ? 'disabled' : ''} onclick="trainPlayer('${p.id}', '${safeName}', ${p.overall_rating})" style="margin-top:10px;width:100%;padding:8px;background:${btnBg};color:white;border:none;border-radius:5px;cursor:${disabled ? 'not-allowed' : 'pointer'};font-weight:700;">${btnText}</button>
       </div>
     `;
     }).join('');
@@ -71,30 +97,47 @@ async function loadPlayers() {
 }
 
 async function trainPlayer(playerId, playerName, currentRating) {
+  if (trainingCompletedToday) {
+    alert('Batas latihan harian (1x/hari) sudah digunakan! Latihan berikutnya dibuka 00:00 London.');
+    return;
+  }
   if (currentRating >= 99) {
-    alert('Rating pemain sudah maksimal!');
+    alert('Rating pemain sudah maksimal (99)!');
     return;
   }
 
-  if (!confirm(`Latih ${playerName}? Rating akan meningkat 1-3 poin secara acak.`)) {
+  if (!confirm(`Latih ${playerName}? Sesi latihan harian memberikan +1 Skill (kuota 1x/hari).`)) {
     return;
   }
 
   try {
-    const increase = Math.floor(Math.random() * 3) + 1;
+    const res = await executeServerTraining({ playerId, playerName });
+    const increase = Number(res.skillGain || 1);
     const newRating = Math.min(currentRating + increase, 99);
 
     await updateDoc(doc(db, 'players', playerId), {
       overall_rating: newRating
     });
 
-    alert(`Berhasil! ${playerName} meningkat dari ${currentRating} menjadi ${newRating} (+${increase})`);
+    trainingCompletedToday = true;
+    await refreshDailyHud().catch(() => {});
+    updateTrainingBanner(res);
+    alert(`✅ Berhasil! ${playerName} meningkat dari ${currentRating} menjadi ${newRating} (+${increase} Skill). Kuota latihan hari ini selesai.`);
     await loadPlayers();
   } catch (err) {
     console.error('Error training player:', err);
-    alert('Gagal melatih pemain. Coba lagi.');
+    alert(`⚠️ ${err.message || 'Gagal melatih pemain. Coba lagi.'}`);
+    await refreshDailyHud().catch(() => {});
+    await loadPlayers();
   }
 }
+
+window.addEventListener('esportbos:daily-state', (e) => {
+  updateTrainingBanner(e.detail);
+  if (currentUserId && currentTeamId) {
+    loadPlayers().catch(() => {});
+  }
+});
 
 document.addEventListener('DOMContentLoaded', async function() {
   try {
@@ -127,6 +170,8 @@ document.addEventListener('DOMContentLoaded', async function() {
       document.getElementById('moralBar').style.width = (team.moral || 0) + '%';
     }
 
+    const latest = getLatestDailyState();
+    if (latest) updateTrainingBanner(latest);
     await loadPlayers();
   } catch (error) {
     console.error('Error:', error);

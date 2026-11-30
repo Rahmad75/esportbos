@@ -43,13 +43,97 @@
     }
   },
   "matchReward": {
-    "perMatchCurrency": 7000,
-    "maxMatchesPerDay": 3,
-    "maxMatchesPerWeek": 21,
+    "perMatchCurrency": 1000,
+    "maxMatchesPerDay": 1,
+    "maxMatchesPerWeek": 7,
     "winBonusCurrency": 0,
     "drawBonusCurrency": 0,
     "lossBonusCurrency": 0,
     "eventBonusCurrency": 0
+  },
+  "dailyLoop": {
+    "energyMax": 100,
+    "energyDrainPerHour": 2,
+    "matchEnergyMin": 10,
+    "matchEnergyMax": 20,
+    "mealSlots": [
+      { "slotHour": 0, "id": "snack", "label": "Snack (00:00)", "itemId": "meal_snack" },
+      { "slotHour": 6, "id": "breakfast", "label": "Breakfast (06:00)", "itemId": "meal_breakfast" },
+      { "slotHour": 12, "id": "lunch", "label": "Lunch (12:00)", "itemId": "meal_lunch" },
+      { "slotHour": 18, "id": "dinner", "label": "Dinner (18:00)", "itemId": "meal_dinner" }
+    ],
+    "mealWarningMinutesBefore": 60,
+    "mealWindowDurationHours": 2,
+    "missedMealEnergyPenalty": 15,
+    "missedMealSkillPenalty": 1,
+    "trainingMaxPerDay": 1,
+    "trainingSkillGain": 1,
+    "missedTrainingSkillPenalty": 1,
+    "maxCatchUpPenaltyDays": 14,
+    "dailyMatchScheduleHour": 20,
+    "tacticsLockMinutesBefore": 60,
+    "consumableShop": {
+      "meal_snack": {
+        "id": "meal_snack",
+        "name": "Paket Snack (00:00)",
+        "category": "meal",
+        "slotHour": 0,
+        "priceCurrency": 150,
+        "energyRestore": 20,
+        "buffDurationHours": 0,
+        "description": "Porsi ringan tengah malam untuk jadwal Snack 00:00 London (+20% Energi)."
+      },
+      "meal_breakfast": {
+        "id": "meal_breakfast",
+        "name": "Paket Sarapan (06:00)",
+        "category": "meal",
+        "slotHour": 6,
+        "priceCurrency": 150,
+        "energyRestore": 20,
+        "buffDurationHours": 0,
+        "description": "Menu sarapan klub untuk jadwal Breakfast 06:00 London (+20% Energi)."
+      },
+      "meal_lunch": {
+        "id": "meal_lunch",
+        "name": "Paket Makan Siang (12:00)",
+        "category": "meal",
+        "slotHour": 12,
+        "priceCurrency": 150,
+        "energyRestore": 20,
+        "buffDurationHours": 0,
+        "description": "Menu makan siang lengkap untuk jadwal Lunch 12:00 London (+20% Energi)."
+      },
+      "meal_dinner": {
+        "id": "meal_dinner",
+        "name": "Paket Makan Malam (18:00)",
+        "category": "meal",
+        "slotHour": 18,
+        "priceCurrency": 150,
+        "energyRestore": 20,
+        "buffDurationHours": 0,
+        "description": "Hidangan malam sebelum kunci taktik 19:00 & match 20:00 London (+20% Energi)."
+      },
+      "buff_softdrink": {
+        "id": "buff_softdrink",
+        "name": "Softdrink Energi (Buff 6 Jam)",
+        "category": "energy_buff",
+        "slotHour": null,
+        "priceCurrency": 250,
+        "energyRestore": 25,
+        "buffDurationHours": 6,
+        "description": "Pulihkan +25% energi instan + buff 6 jam menahan pengurangan -2%/jam."
+      },
+      "buff_heavy_meal": {
+        "id": "buff_heavy_meal",
+        "name": "Item Berat (Buff 12 Jam)",
+        "category": "energy_buff",
+        "slotHour": null,
+        "priceCurrency": 450,
+        "energyRestore": 50,
+        "buffDurationHours": 12,
+        "description": "Pulihkan +50% energi instan + buff penuh 12 jam menahan drain -2%/jam."
+      }
+    }
   },
   "weeklySink": {
     "playerSalariesCurrency": 12000,
@@ -95,8 +179,8 @@
     "bidIncrementGold": 5
   },
   "targets": {
-    "netWeeklyF2pCurrency": 127000,
-    "netWeeklyF2pDiamondEquivalent": 0.127,
+    "netWeeklyF2pCurrency": 7000,
+    "netWeeklyF2pDiamondEquivalent": 0.007,
     "f2pMinWithdrawDiamond": 25,
     "f2pEstimatedWithdrawWeeks": 208,
     "f2pEstimatedWithdrawYears": 4
@@ -125,7 +209,7 @@
     "minMatchIntervalSeconds": 120,
     "maxMatchRequestsPerHour": 10,
     "botFlagThresholdAttempts": 3,
-    "maxExpectedDailyCurrencyGain": 30000,
+    "maxExpectedDailyCurrencyGain": 5000,
     "maxExpectedDiamondSpike": 25,
     "holdOnSuspiciousActivity": true,
     "holdOnNewIpOrDevice": true

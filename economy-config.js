@@ -113,3 +113,24 @@ export function getWithdrawSummary(cfg, diamondAmount) {
     processingMode: wd.processingMode
   };
 }
+
+export function getDailyLoopConfig(cfg) {
+  const dl = cfg?.dailyLoop || {};
+  return {
+    energyMax: Number(dl.energyMax ?? 100),
+    energyDrainPerHour: Number(dl.energyDrainPerHour ?? 2),
+    matchEnergyMin: Number(dl.matchEnergyMin ?? 10),
+    matchEnergyMax: Number(dl.matchEnergyMax ?? 20),
+    mealSlots: Array.isArray(dl.mealSlots) ? dl.mealSlots : [],
+    mealWarningMinutesBefore: Number(dl.mealWarningMinutesBefore ?? 60),
+    mealWindowDurationHours: Number(dl.mealWindowDurationHours ?? 2),
+    missedMealEnergyPenalty: Number(dl.missedMealEnergyPenalty ?? 15),
+    missedMealSkillPenalty: Number(dl.missedMealSkillPenalty ?? 1),
+    trainingMaxPerDay: Number(dl.trainingMaxPerDay ?? 1),
+    trainingSkillGain: Number(dl.trainingSkillGain ?? 1),
+    missedTrainingSkillPenalty: Number(dl.missedTrainingSkillPenalty ?? 1),
+    dailyMatchScheduleHour: Number(dl.dailyMatchScheduleHour ?? 20),
+    tacticsLockMinutesBefore: Number(dl.tacticsLockMinutesBefore ?? 60),
+    consumableShop: dl.consumableShop || {}
+  };
+}

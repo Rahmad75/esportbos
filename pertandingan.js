@@ -29,6 +29,7 @@ import {
   requireServerTime,
   startServerMatch
 } from './economy-client.js';
+import { getLatestDailyState, refreshDailyHud } from './daily-hud.js';
 
 let currentUserId = null;
 let currentTeamId = null;
@@ -149,7 +150,14 @@ async function simulateMatch() {
   }
 
   const matchRewardAmount = Number(rewardResp.reward || getMatchReward(economyConfig, result));
+  const energyCost = Number(rewardResp.energyCost || serverMatch.energyCost || 0);
   applyServerWalletToDOM(rewardResp.wallet);
+  refreshDailyHud().catch(() => {});
+
+  const resultExtra = document.createElement('p');
+  resultExtra.style.cssText = 'color:#fbbf24;font-size:13px;margin-top:8px;';
+  resultExtra.textContent = `⚡ Energi terpakai: -${energyCost}% • Sisa Energi: ${Number(rewardResp.wallet?.energy ?? 0)}/${Number(rewardResp.wallet?.maxEnergy ?? 100)}% • Reward: +${matchRewardAmount.toLocaleString('id-ID')} Currency`;
+  resultContent.appendChild(resultExtra);
 
   const serverIso = rewardResp.serverDateTime || startRes.serverDateTime;
   const serverToday = rewardResp.todayStr || startRes.todayStr;
@@ -188,18 +196,8 @@ async function simulateMatch() {
     const marketUpdate = advanceMarketTurn('Selesai Match', { matchDelta: 1, economyConfig });
     const marketNote = formatTurnNotification(marketUpdate.latestEntry);
 
-    const nextTimeLondon = new Date(serverNowMs + 4 * 60 * 60 * 1000).toLocaleTimeString('en-GB', {
-      timeZone: 'Europe/London',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZoneName: 'short'
-    });
-    const nextTimeWib = new Date(serverNowMs + 4 * 60 * 60 * 1000).toLocaleTimeString('id-ID', {
-      timeZone: 'Asia/Jakarta',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-    alert(`✅ Pertandingan Selesai!\n\nReward (Validasi Server): +${matchRewardAmount.toLocaleString('id-ID')} Currency\nSaldo Currency: ${Number(rewardResp.wallet?.currency || 0).toLocaleString('id-ID')}\nMatch ke-${newMatchCount}/${maxMatchesPerDay} hari ini (Reset 00:00 London)\nSisa match: ${Math.max(0, maxMatchesPerDay - newMatchCount)}\n\n📈 ${marketNote}\n\nMatch berikutnya: ${nextTimeLondon} (${nextTimeWib} WIB)`);
+    const nextLondonReset = '00:00 London (07:00 WIB)';
+    alert(`✅ Pertandingan Selesai!\n\nReward (Validasi Server): +${matchRewardAmount.toLocaleString('id-ID')} Currency\nEnergi Terpakai: -${energyCost}% (Sisa: ${Number(rewardResp.wallet?.energy ?? 0)}%)\nSaldo Currency: ${Number(rewardResp.wallet?.currency || 0).toLocaleString('id-ID')}\nMatch ke-${newMatchCount}/${maxMatchesPerDay} hari ini (Reset ${nextLondonReset})\n\n📈 ${marketNote}`);
   } catch (err) {
     console.error('Error saving match:', err);
     handleFirestoreError(err, OperationType.WRITE, `teams/${currentTeamId}/matches`);
@@ -210,6 +208,7 @@ async function simulateMatch() {
   }
 
   await loadMatchHistory();
+  updateMatchBannerFromState(getLatestDailyState());
 }
 
 async function loadMatchHistory() {
@@ -290,9 +289,37 @@ document.addEventListener('DOMContentLoaded', async function() {
     }
 
     await loadMatchHistory();
+    updateMatchBannerFromState(getLatestDailyState());
   } catch (error) {
     console.error('Error loading match page:', error);
   }
+});
+
+function updateMatchBannerFromState(payload) {
+  const daily = payload?.daily;
+  if (!daily) return;
+  const eEl = document.getElementById('matchEnergyVal');
+  const cEl = document.getElementById('matchCountVal');
+  const btn = document.getElementById('simulateButton');
+  if (eEl) {
+    const e = Number(daily.energy ?? 100);
+    const maxE = Number(daily.maxEnergy ?? 100);
+    eEl.textContent = `${e}/${maxE}%`;
+    eEl.style.color = e < Number(daily.match?.energyMax || 20) ? '#f87171' : '#4ade80';
+  }
+  if (cEl) {
+    const played = Number(daily.match?.matchesPlayedToday || 0);
+    const maxM = Number(daily.match?.maxMatchesPerDay || 1);
+    cEl.textContent = `${played}/${maxM}`;
+    cEl.style.color = played >= maxM ? '#fbbf24' : '#38bdf8';
+    if (btn && played >= maxM) {
+      btn.textContent = '✅ Match Harian Selesai (Reset 00:00 London)';
+    }
+  }
+}
+
+window.addEventListener('esportbos:daily-state', (e) => {
+  updateMatchBannerFromState(e.detail);
 });
 
 window.handleLogout = handleLogout;

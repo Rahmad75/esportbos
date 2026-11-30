@@ -5,6 +5,12 @@
       "includeFiles": "{economy.config.json,firebase-applet-config.json,src/**,*.html,*.js,*.css,*.png,*.jpeg,*.ico,site.webmanifest}"
     }
   },
+  "crons": [
+    {
+      "path": "/api/cron/hourly-tick",
+      "schedule": "0 * * * *"
+    }
+  ],
   "headers": [
     {
       "source": "/api/(.*)",

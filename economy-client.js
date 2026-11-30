@@ -112,6 +112,7 @@ async function economyRequest(path, method = 'GET', body = null) {
     const err = new Error(data?.error || `Server menolak permintaan (${res.status})`);
     err.status = res.status;
     err.code = data?.code || 'ECONOMY_REQUEST_FAILED';
+    err.details = data?.details || null;
     throw err;
   }
   return data;
@@ -239,6 +240,34 @@ export async function rejectAdminTopup(topupId, reason = '') {
   return economyRequest('/api/economy/admin/topup/reject', 'POST', { topupId, reason });
 }
 
+export async function fetchDailyState() {
+  return economyRequest('/api/daily/state', 'GET');
+}
+
+export async function syncDailyState() {
+  return economyRequest('/api/daily/sync', 'POST', {});
+}
+
+export async function buyShopConsumable(itemId, quantity = 1) {
+  return economyRequest('/api/shop/buy', 'POST', { itemId, quantity });
+}
+
+export async function useInventoryConsumable(itemId) {
+  return economyRequest('/api/inventory/use', 'POST', { itemId });
+}
+
+export async function executeServerTraining(payload = {}) {
+  return economyRequest('/api/training/execute', 'POST', payload);
+}
+
+export async function acknowledgeServerSkillDelta(appliedDelta) {
+  return economyRequest('/api/daily/skill-ack', 'POST', { appliedDelta });
+}
+
+export async function checkServerTacticsLock() {
+  return economyRequest('/api/tactics/check-lock', 'POST', {});
+}
+
 export function applyServerWalletToDOM(wallet) {
   if (!wallet) return;
   const d = Number(wallet.diamond || 0);
@@ -270,4 +299,8 @@ export function applyServerWalletToDOM(wallet) {
   document.querySelectorAll('[data-balance="currency"]').forEach(el => {
     el.textContent = c.toLocaleString('id-ID', { maximumFractionDigits: 2 });
   });
+
+  if (wallet.energy !== undefined && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('esportbos:wallet-updated', { detail: wallet }));
+  }
 }
