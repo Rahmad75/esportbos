@@ -204,6 +204,25 @@ service cloud.firestore {
         && (!('completed_at' in data) || (data.completed_at is string && data.completed_at.size() <= 64));
     }
 
+    function isValidOfferPayout(data) {
+      return data.keys().hasAll(['userId', 'playerName', 'network', 'currency', 'txId', 'createdAt'])
+        && data.keys().hasOnly([
+          'userId', 'playerName', 'avatarUrl', 'country', 'network',
+          'currency', 'offerName', 'txId', 'status', 'reversed', 'createdAt'
+        ])
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.playerName is string && data.playerName.size() >= 1 && data.playerName.size() <= 80
+        && data.network is string && data.network.size() >= 1 && data.network.size() <= 64
+        && data.currency is number && data.currency >= 0
+        && data.txId is string && data.txId.size() >= 1 && data.txId.size() <= 128
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && (!('avatarUrl' in data) || data.avatarUrl == null || (data.avatarUrl is string && data.avatarUrl.size() <= 1000))
+        && (!('country' in data) || data.country == null || (data.country is string && data.country.size() <= 16))
+        && (!('offerName' in data) || (data.offerName is string && data.offerName.size() <= 160))
+        && (!('status' in data) || (data.status is string && data.status in ['complete', 'reversed']))
+        && (!('reversed' in data) || data.reversed is bool);
+    }
+
     // === COLLECTION RULES ===
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && isOwner(adminId);
@@ -344,6 +363,17 @@ service cloud.firestore {
         && incoming().user_id == existing().user_id
         && incoming().type == existing().type
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completed_at']);
+    }
+
+    match /offer_payouts/{payoutId} {
+      allow get: if isValidId(payoutId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.userId is string && resource.data.currency is number;
+      allow create: if isValidId(payoutId) && isAdmin() && isValidOfferPayout(incoming());
+      allow update: if isValidId(payoutId) && isAdmin() && isValidOfferPayout(incoming())
+        && incoming().userId == existing().userId
+        && incoming().txId == existing().txId
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(payoutId) && isAdmin();
     }
   }
 }

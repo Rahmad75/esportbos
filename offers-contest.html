@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EsportBos - Offers Contest Ranking</title>
+    <meta name="description" content="Compete every 15 days in the EsportBos Offers Contest to win top Currency rewards.">
+    <link rel="canonical" href="https://esportbos.com/offers-contest">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="EsportBos">
+    <meta property="og:url" content="https://esportbos.com/offers-contest">
+    <meta property="og:title" content="EsportBos - Offers Contest Ranking">
+    <meta property="og:description" content="Top 3 players who earn the most from offers every 15 days win bonus Currency rewards.">
+    <meta property="og:image" content="https://esportbos.com/logo-esportbos-banner.jpeg">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="EsportBos - Offers Contest Ranking">
+    <meta name="twitter:description" content="Top 3 players who earn the most from offers every 15 days win bonus Currency rewards.">
+    <meta name="twitter:image" content="https://esportbos.com/logo-esportbos-banner.jpeg">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+    <link rel="manifest" href="site.webmanifest">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="dashboard-body offers-page-body">
+    <nav class="top-navbar">
+        <div class="navbar-left">
+            <img src="logo-esportbos-banner.jpeg" alt="EsportBos" class="top-logo">
+            <div class="search-box"><input type="text" placeholder="🔍 Cari Pemain/Manager/Tim..."></div>
+        </div>
+        <div class="navbar-right">
+            <a href="dashboard.html" class="stat-badge notif">Lobby</a>
+            <a href="dana-klub.html" class="stat-badge notif">💰 Dana Klub</a>
+            <div class="stat-badge notif">🔔 Pembaruan (0)</div>
+            <a href="financial-market.html" class="stat-badge market-badge">📈 Market</a>
+            <div class="stat-badge message">✉️ Pesan (0)</div>
+            <div class="user-profile">
+                <img src="https://randomuser.me/api/portraits/men/32.jpg" alt="User" id="navAvatar" onerror="this.onerror=null;this.src='https://randomuser.me/api/portraits/men/32.jpg';">
+                <span id="userName">Loading...</span>
+                <button onclick="handleLogout()" style="margin-left:10px;padding:5px 10px;background:#ff6b6b;color:white;border:none;border-radius:5px;cursor:pointer;">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard-wrapper">
+        <aside class="sidebar">
+            <div class="jam-sidebar-box" style="text-align:center;">
+                <div style="font-size:11px;color:#9db2d9;font-weight:700;letter-spacing:0.4px;margin-bottom:2px;">🕒 Server Time (London)</div>
+                <div id="jamServerFinal" style="font-family:monospace;font-size:20px;color:#00d9ff;font-weight:bold;">--:--:--</div>
+                <div id="jamResetInfo" style="font-size:10px;color:#7f98c7;margin-top:2px;">Reset harian: 00:00 London</div>
+            </div>
+            <script>let serverEpochMs=null,syncPerfMs=null;function tampilJam(){const el=document.getElementById('jamServerFinal');if(!el)return;if(serverEpochMs===null||syncPerfMs===null){el.innerText=window.__SERVER_TIME_SYNCED__===false?'SYNC ERROR':'--:--:--';return;}const waktu=new Date(serverEpochMs+(performance.now()-syncPerfMs));el.innerText=waktu.toLocaleTimeString('en-GB',{timeZone:'Europe/London',hour12:false,timeZoneName:'short'});}setInterval(tampilJam,1000);async function sync(){try{const h=location.hostname.toLowerCase();const isLocal=h==='localhost'||h==='127.0.0.1'||h.endsWith('.run.app')||h.endsWith('.aistudio.google.com');const base=typeof window.__ESPORTBOS_API_BASE__==='string'?window.__ESPORTBOS_API_BASE__.replace(/\/+$/,''):(isLocal?'':'https://esportbos-i2du.vercel.app');const url=base?(base.endsWith('/api')?base+'/server-time':base+'/api/server-time'):'/api/server-time';const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const data=await r.json();const server=Number(data.nowMs)||new Date(data.dateTime).getTime();if(!data?.success||!Number.isFinite(server)||server<=0)throw new Error('Invalid server time');serverEpochMs=server;syncPerfMs=performance.now();window.__SERVER_TIME_SYNCED__=true;const infoEl=document.getElementById('jamResetInfo');if(infoEl&&data.wibResetTime)infoEl.innerText='Reset: 00:00 London ('+data.wibResetTime+')';tampilJam();}catch(e){serverEpochMs=null;syncPerfMs=null;window.__SERVER_TIME_SYNCED__=false;const el=document.getElementById('jamServerFinal');if(el)el.innerText='SYNC ERROR';}}sync();</script>
+
+            <div class="team-info-panel">
+                <div class="team-logo">🏆</div>
+                <h3 class="team-name" id="clubName">My Club</h3>
+                <div class="team-rank" id="clubRank">-</div>
+                <div class="team-popularity"><span id="popularityText">Popularitas Klub: 0%</span><div class="pop-bar"><div class="pop-fill" id="popularityBar" style="width:0%;"></div></div></div>
+                <div class="team-moral"><span id="moralText">Moral Tim: 0%</span><div class="moral-bar"><div class="moral-fill" id="moralBar" style="width:0%;"></div></div></div>
+                <div class="team-stats">
+                    <div class="stat-row">💎 Diamond: <strong id="diamondBalance">0</strong></div>
+                    <div class="stat-row">🟡 Gold: <strong id="goldBalance">0</strong></div>
+                    <div class="stat-row">🎟️ Currency: <strong id="currencyBalance">0</strong></div>
+                </div>
+                <button class="btn-pendanaan" onclick="window.location.href='pendanaan-klub.html'">💼 Pendanaan Klub</button>
+            </div>
+
+            <nav class="sidebar-menu">
+                <a href="pemain.html" class="menu-item">👥 Pemain</a>
+                <a href="taktik.html" class="menu-item">🧠 Taktik</a>
+                <a href="pertandingan.html" class="menu-item">⚔️ Pertandingan</a>
+                <a href="latihan.html" class="menu-item">💪 Latihan</a>
+                <a href="shop-konsumsi.html" class="menu-item">🛒 Shop Konsumsi</a>
+                <a href="transfer.html" class="menu-item">💰 Transfer</a>
+                <a href="akademi.html" class="menu-item">🎓 Akademi Muda</a>
+                <a href="kantor.html" class="menu-item">🏢 Kantor</a>
+                <a href="tim-teknis.html" class="menu-item">👨‍💻 Tim Teknis</a>
+                <a href="stadion.html" class="menu-item">🏟️ Stadion</a>
+                <a href="prediksi.html" class="menu-item">🎯 Liga Prediksi</a>
+                <a href="lelang-referral.html" class="menu-item">🔨 Lelang Referral</a>
+                <a href="akun.html" class="menu-item">👤 Akun Saya</a>
+            </nav>
+            <div class="social-icons"><a href="#">📘</a><a href="#">💬</a><a href="#">📷</a></div>
+        </aside>
+
+        <main class="main-content">
+            <div class="offers-page-stack">
+                <section class="offers-card">
+                    <div class="offers-header-row">
+                        <h1 class="offers-page-title">Offers Contest Ranking</h1>
+                        <a href="/offers" class="offers-sublink-btn">← Go to Offers Wall</a>
+                    </div>
+
+                    <div class="offers-contest-grid">
+                        <div>
+                            <p class="offers-contest-copy">
+                                Every 15 days EsportBos hosts a contest to award the top 3 players that earn the most from completing offers. The contest starts on the 1st and 15th of every month and lasts for 2 weeks. If you want to participate, check the offers page <a href="/offers">here</a>.
+                            </p>
+                            <div class="offers-period-meta" id="contestPeriodLabel">
+                                Current Contest Period: Loading...
+                            </div>
+                        </div>
+
+                        <div class="offers-stats-box">
+                            <h3>Current Contest Stats</h3>
+                            <div class="offers-stat-pair">
+                                <div class="offers-stat-tile">
+                                    <div class="offers-stat-label">Total Earned</div>
+                                    <div class="offers-stat-value" id="contestTotalEarned">0</div>
+                                </div>
+                                <div class="offers-stat-tile">
+                                    <div class="offers-stat-label">Offers Completed</div>
+                                    <div class="offers-stat-value" id="contestOffersCompleted">0</div>
+                                </div>
+                            </div>
+
+                            <table class="offers-prize-table">
+                                <thead>
+                                    <tr>
+                                        <th>Place</th>
+                                        <th style="text-align:right;">Prize</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td><strong>1st</strong></td>
+                                        <td class="offers-prize-amount">120,000 Currency</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>2nd</strong></td>
+                                        <td class="offers-prize-amount">40,000 Currency</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>3rd</strong></td>
+                                        <td class="offers-prize-amount">20,000 Currency</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="offers-card">
+                    <div class="offers-section-head">
+                        <h2 class="offers-section-title">Current Period Ranking</h2>
+                    </div>
+
+                    <div class="offers-table-scroll">
+                        <table class="offers-table">
+                            <thead>
+                                <tr>
+                                    <th style="width:70px;">#</th>
+                                    <th>Name</th>
+                                    <th class="offers-num-col">Offers Completed</th>
+                                    <th class="offers-num-col">Currency Earned</th>
+                                </tr>
+                            </thead>
+                            <tbody id="contestRankingBody">
+                                <tr>
+                                    <td colspan="4" class="offers-empty-state">Loading contest ranking...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+
+            <div class="ad-native-container">
+                <script async="async" data-cfasync="false" src="https://pl31224048.profitableratecpmnetwork.com/87d310fb3aa345fe84ac3bc8f95173a7/invoke.js"></script>
+                <div id="container-87d310fb3aa345fe84ac3bc8f95173a7"></div>
+            </div>
+            <footer class="dashboard-footer">
+                <div class="dashboard-footer-brand">
+                    <div class="dashboard-footer-copy">Copyright &copy; 2026 EsportBos.com - All Rights Reserved</div>
+                    <div class="dashboard-footer-studio">Diproduksi oleh Solok Studio</div>
+                </div>
+                <ul class="dashboard-footer-links">
+                    <li><a href="about.html">Tentang Kami</a></li>
+                    <li><a href="privacy-policy.html">Kebijakan Privasi</a></li>
+                    <li><a href="terms-of-service.html">Syarat &amp; Ketentuan</a></li>
+                </ul>
+            </footer>
+        </main>
+    </div>
+
+    <script type="module" src="daily-hud.js"></script>
+    <script type="module" src="offers-contest.js"></script>
+</body>
+</html>

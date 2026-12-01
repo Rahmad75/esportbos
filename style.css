@@ -6510,3 +6510,497 @@ body.legal-body {
     padding-bottom: 4px;
   }
 }
+
+/* ===== OFFERS & OFFERS CONTEST PAGES (LIGHT THEME + MOBILE RESPONSIVE) ===== */
+.offers-page-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.offers-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 22px 24px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+  color: #1e293b;
+}
+
+.offers-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.offers-page-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.01em;
+}
+
+.offers-sublink-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  background: #eff6ff;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.offers-sublink-btn:hover {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+}
+
+.offers-lead-text {
+  margin: 0 0 16px 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #334155;
+}
+
+.offers-conversion-box {
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-left: 4px solid #0284c7;
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #0c4a6e;
+}
+
+.offers-warning-box {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-left: 4px solid #dc2626;
+  border-radius: 8px;
+  padding: 12px 16px;
+  color: #b91c1c;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.offers-warning-box div + div {
+  margin-top: 4px;
+}
+
+.offers-inline-notice {
+  display: none;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.offers-inline-notice.show {
+  display: block;
+}
+
+.offers-inline-notice.warn {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+
+.offers-inline-notice.error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+}
+
+.offers-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.offers-section-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.offers-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.offers-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 580px;
+  font-size: 14px;
+  background: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.offers-table th,
+.offers-table td {
+  padding: 13px 16px;
+  text-align: left;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: middle;
+}
+
+.offers-table th {
+  background: #f8fafc;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.offers-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.offers-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.offers-num-col {
+  text-align: right !important;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.offers-network-name {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.offers-action-cell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.offers-status-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.offers-status-badge.active {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.offers-status-badge.soon {
+  background: #f1f5f9;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+}
+
+.offers-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  background: linear-gradient(135deg, #0284c7, #0ea5e9);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25);
+  transition: opacity 0.2s ease, transform 0.15s ease;
+}
+
+.offers-btn-primary:hover {
+  opacity: 0.94;
+  transform: translateY(-1px);
+}
+
+.offers-btn-primary.is-disabled {
+  background: #cbd5e1;
+  color: #475569;
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.offers-btn-disabled {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  background: #e2e8f0;
+  color: #64748b;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: not-allowed;
+  white-space: nowrap;
+}
+
+.offers-player-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.offers-player-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #bae6fd;
+  flex-shrink: 0;
+  background: #f1f5f9;
+}
+
+.offers-player-name {
+  font-weight: 700;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.offers-flag {
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.offers-empty-state {
+  text-align: center !important;
+  padding: 28px 16px !important;
+  color: #64748b;
+  font-weight: 500;
+}
+
+/* Contest Two-Column Layout */
+.offers-contest-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.offers-contest-copy {
+  font-size: 15px;
+  line-height: 1.7;
+  color: #334155;
+  margin: 0;
+}
+
+.offers-contest-copy a {
+  color: #0284c7;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.offers-period-meta {
+  margin-top: 16px;
+  padding: 12px 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+.offers-stats-box {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+
+.offers-stats-box h3 {
+  margin: 0 0 14px 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.offers-stat-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.offers-stat-tile {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.offers-stat-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+.offers-stat-value {
+  font-size: 19px;
+  font-weight: 800;
+  color: #0284c7;
+  font-variant-numeric: tabular-nums;
+}
+
+.offers-prize-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.offers-prize-table th,
+.offers-prize-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.offers-prize-table th {
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: left;
+}
+
+.offers-prize-table tr:last-child td {
+  border-bottom: none;
+}
+
+.offers-prize-amount {
+  text-align: right;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.offers-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-weight: 800;
+  font-size: 13px;
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.offers-rank-badge.rank-1 {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.offers-rank-badge.rank-2 {
+  background: #e2e8f0;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+.offers-rank-badge.rank-3 {
+  background: #ffedd5;
+  color: #c2410c;
+  border: 1px solid #fed7aa;
+}
+
+/* Mobile responsiveness strictly scoped to the 2 new pages */
+@media (max-width: 960px) {
+  body.offers-page-body .top-navbar {
+    height: auto;
+    padding: 12px 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  body.offers-page-body .search-box {
+    display: none;
+  }
+  body.offers-page-body .navbar-right {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: space-between;
+  }
+  body.offers-page-body .dashboard-wrapper {
+    flex-direction: column;
+  }
+  body.offers-page-body .sidebar {
+    width: 100%;
+    padding: 14px 16px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  }
+  body.offers-page-body .sidebar-menu {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 6px;
+  }
+  body.offers-page-body .menu-item {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 9px 12px;
+    font-size: 13px;
+  }
+  body.offers-page-body .main-content {
+    padding: 16px;
+  }
+  body.offers-page-body .info-bar {
+    flex-direction: column;
+    gap: 6px;
+  }
+  body.offers-page-body .offers-card {
+    padding: 16px;
+  }
+  body.offers-page-body .offers-contest-grid {
+    grid-template-columns: 1fr;
+  }
+  body.offers-page-body .offers-stat-pair {
+    grid-template-columns: 1fr;
+  }
+}
+

@@ -2,13 +2,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Express, NextFunction, Request, Response } from 'express';
-import { and, desc, eq, inArray, lte, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lt, lte, ne, or, sql } from 'drizzle-orm';
 import QRCode from 'qrcode';
 import { db, isDatabaseConfigured } from '../db/index.js';
 import {
   dailyLogs,
   ledger,
   matches,
+  offerPayouts,
   playerInventory,
   profiles,
   referralAuctions,
@@ -823,6 +824,49 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
       })();
     }
     await dailyLoopSchemaPromise;
+  }
+
+  let offersSchemaPromise: Promise<void> | null = null;
+
+  async function ensureOffersSchemaOnce() {
+    if (!isDatabaseConfigured()) return;
+    if (!offersSchemaPromise) {
+      offersSchemaPromise = (async () => {
+        try {
+          await db.execute(sql`
+            CREATE TABLE IF NOT EXISTS offer_payouts (
+              id text PRIMARY KEY,
+              tx_id text NOT NULL UNIQUE,
+              user_id text NOT NULL REFERENCES profiles(uid),
+              player_name text NOT NULL DEFAULT 'Manager',
+              avatar_url text,
+              country text DEFAULT 'ID',
+              network text NOT NULL DEFAULT 'TheoremReach',
+              currency double precision NOT NULL DEFAULT 0,
+              offer_id text,
+              offer_name text NOT NULL DEFAULT 'Survey',
+              placement_id text,
+              amount double precision NOT NULL DEFAULT 0,
+              payout double precision NOT NULL DEFAULT 0,
+              status text NOT NULL DEFAULT 'complete',
+              reversed boolean NOT NULL DEFAULT false,
+              created_at timestamptz NOT NULL DEFAULT now(),
+              reversed_at timestamptz
+            );
+          `);
+          await db.execute(sql`
+            CREATE INDEX IF NOT EXISTS idx_offer_payouts_created_at ON offer_payouts(created_at DESC);
+          `);
+          await db.execute(sql`
+            CREATE INDEX IF NOT EXISTS idx_offer_payouts_user_id ON offer_payouts(user_id);
+          `);
+        } catch (err) {
+          offersSchemaPromise = null;
+          throw err;
+        }
+      })();
+    }
+    await offersSchemaPromise;
   }
 
   function getDailyLoopSettings(cfg: EconomyConfig) {
@@ -5869,6 +5913,513 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     }
   }
 
+  function getCurrentOfferContestPeriod(nowMs: number) {
+    const dt = new Date(nowMs);
+    const year = dt.getUTCFullYear();
+    const month = dt.getUTCMonth();
+    const day = dt.getUTCDate();
+    if (day <= 14) {
+      const start = new Date(Date.UTC(year, month, 1, 0, 0, 0, 0));
+      const end = new Date(Date.UTC(year, month, 15, 0, 0, 0, 0));
+      const displayEnd = new Date(Date.UTC(year, month, 14, 23, 59, 59, 999));
+      return {
+        periodKey: `${year}-${String(month + 1).padStart(2, '0')}-P1`,
+        start,
+        end,
+        displayEnd
+      };
+    }
+    const start = new Date(Date.UTC(year, month, 15, 0, 0, 0, 0));
+    const end = new Date(Date.UTC(year, month + 1, 1, 0, 0, 0, 0));
+    const displayEnd = new Date(end.getTime() - 1);
+    return {
+      periodKey: `${year}-${String(month + 1).padStart(2, '0')}-P2`,
+      start,
+      end,
+      displayEnd
+    };
+  }
+
+  function timingSafeStringMatch(a: string, b: string): boolean {
+    if (!a || !b || a.length !== b.length) return false;
+    try {
+      return crypto.timingSafeEqual(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
+    } catch {
+      return false;
+    }
+  }
+
+  function stripHashParamFromUrl(rawUrl: string): string {
+    const qIdx = rawUrl.indexOf('?');
+    if (qIdx === -1) return rawUrl;
+    const base = rawUrl.slice(0, qIdx);
+    const query = rawUrl.slice(qIdx + 1);
+    const kept = query
+      .split('&')
+      .filter((part) => {
+        if (!part) return false;
+        const eqIdx = part.indexOf('=');
+        const key = (eqIdx === -1 ? part : part.slice(0, eqIdx)).toLowerCase();
+        return key !== 'hash';
+      });
+    return kept.length > 0 ? `${base}?${kept.join('&')}` : base;
+  }
+
+  function verifyTheoremReachSignature(
+    providedHash: string,
+    secretKey: string,
+    urlCandidates: string[],
+    canonicalPayloads: string[]
+  ): boolean {
+    const cleanProvided = providedHash.trim();
+    if (!cleanProvided || !secretKey) return false;
+
+    const payloads = [...new Set([...urlCandidates, ...canonicalPayloads].filter(Boolean))];
+    for (const payload of payloads) {
+      for (const algo of ['sha1', 'sha256'] as const) {
+        const rawDigest = crypto.createHmac(algo, secretKey).update(payload, 'utf8').digest();
+        const b64 = rawDigest.toString('base64');
+        const b64Url = b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+        const hex = rawDigest.toString('hex');
+        if (
+          timingSafeStringMatch(cleanProvided, b64) ||
+          timingSafeStringMatch(cleanProvided, b64Url) ||
+          timingSafeStringMatch(cleanProvided.toLowerCase(), hex.toLowerCase())
+        ) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function getTheoremReachPublicConfig() {
+    return {
+      THEOREMREACH_APP_ID: String(process.env.THEOREMREACH_APP_ID || '').trim()
+    };
+  }
+
+  async function handleTheoremReachPostback(
+    rawParams: Record<string, unknown>,
+    urlInfo: { protocol: string; host: string; originalUrl: string }
+  ) {
+    try {
+      const secretKey = String(process.env.THEOREMREACH_SECRET_KEY || '').trim();
+      if (!secretKey) {
+        throw createHttpError(
+          503,
+          'THEOREMREACH_SECRET_KEY belum dikonfigurasi di environment server.',
+          'THEOREMREACH_NOT_CONFIGURED'
+        );
+      }
+
+      const providedHash = String(rawParams.hash ?? '').trim();
+      const userId = String(rawParams.user_id ?? '').trim().slice(0, 128);
+      const txId = String(rawParams.tx_id ?? rawParams.transaction_id ?? '').trim().slice(0, 180);
+      const rewardRaw = Number(rawParams.reward);
+      const reward = Number.isFinite(rewardRaw) ? round4(rewardRaw) : NaN;
+      const amountNum = Number.isFinite(Number(rawParams.amount)) ? round4(Number(rawParams.amount)) : 0;
+      const payoutNum = Number.isFinite(Number(rawParams.payout)) ? round4(Number(rawParams.payout)) : 0;
+      const offerId = rawParams.offer_id != null ? String(rawParams.offer_id).trim().slice(0, 128) : null;
+      const offerName = String(rawParams.offer_name || 'Survey').trim().slice(0, 160) || 'Survey';
+      const placementId = rawParams.placement_id != null ? String(rawParams.placement_id).trim().slice(0, 128) : null;
+      const statusNorm = String(rawParams.status ?? '').trim().toLowerCase();
+      const reversalNorm = String(rawParams.reversal ?? '').trim().toLowerCase();
+      const isReversal = reversalNorm === '1' || reversalNorm === 'true' || reversalNorm === 'yes';
+      const isComplete =
+        !isReversal &&
+        (statusNorm === '' ||
+          statusNorm === 'complete' ||
+          statusNorm === 'completed' ||
+          statusNorm === '1' ||
+          statusNorm === 'true' ||
+          statusNorm === 'success' ||
+          statusNorm === 'approved');
+
+      const cleanedOriginalUrl = stripHashParamFromUrl(urlInfo.originalUrl || '');
+      const cleanHost = String(urlInfo.host || '').trim();
+      const protoSet = new Set<string>(['https', 'http', String(urlInfo.protocol || 'https').toLowerCase()]);
+      const urlCandidates: string[] = [];
+      if (cleanHost) {
+        for (const p of protoSet) {
+          urlCandidates.push(`${p}://${cleanHost}${cleanedOriginalUrl}`);
+        }
+      }
+      if (cleanedOriginalUrl) {
+        urlCandidates.push(cleanedOriginalUrl);
+      }
+
+      const canonicalPayloads: string[] = [];
+      if (txId && userId) {
+        canonicalPayloads.push(`${txId}:${userId}:${rawParams.reward ?? ''}`);
+        canonicalPayloads.push(`${userId}:${txId}:${rawParams.reward ?? ''}`);
+      }
+
+      const sigOk = verifyTheoremReachSignature(
+        providedHash,
+        secretKey,
+        urlCandidates,
+        canonicalPayloads
+      );
+      if (!sigOk) {
+        throw createHttpError(403, 'Invalid TheoremReach signature hash.', 'INVALID_POSTBACK_HASH');
+      }
+
+      if (!userId || !txId) {
+        throw createHttpError(400, 'Parameter user_id dan tx_id/transaction_id wajib diisi.', 'INVALID_POSTBACK_PARAMS');
+      }
+      if (!Number.isFinite(reward) || reward <= 0) {
+        throw createHttpError(400, 'Parameter reward tidak valid.', 'INVALID_REWARD');
+      }
+
+      await ensureDailyLoopSchemaOnce();
+      await ensureOffersSchemaOnce();
+
+      const cfg = loadConfig();
+      const nowMs = nowFn();
+      const nowDt = new Date(nowMs);
+
+      const result = await db.transaction(async (tx) => {
+        const [existing] = await tx
+          .select()
+          .from(offerPayouts)
+          .where(eq(offerPayouts.txId, txId))
+          .for('update');
+
+        if (!isReversal) {
+          if (existing) {
+            return { status: 'duplicate' as const, payout: existing };
+          }
+          if (!isComplete) {
+            return { status: 'ignored' as const, payout: null };
+          }
+
+          const profile = await getOrCreateProfileTx(
+            tx,
+            {
+              uid: userId,
+              email: '',
+              emailVerified: false,
+              createdAtMs: null
+            },
+            cfg
+          );
+
+          const prevCurrency = round4(profile.currency);
+          const nextCurrency = round4(prevCurrency + reward);
+
+          await tx
+            .update(profiles)
+            .set({
+              currency: nextCurrency,
+              updatedAt: nowDt
+            })
+            .where(eq(profiles.uid, userId));
+
+          await insertImmutableLedgerTx(tx, {
+            user_id: userId,
+            akun: profile.email || userId,
+            jenis_transaksi: 'masuk',
+            kategori: 'offer_reward',
+            mata_uang: 'currency',
+            jumlah: reward,
+            saldo_sebelum: prevCurrency,
+            saldo_sesudah: nextCurrency,
+            ref_id: txId,
+            keterangan: `TheoremReach Offer: ${offerName}`
+          });
+
+          const rawEmail = String(profile.email || '').trim();
+          const fallbackName =
+            rawEmail && rawEmail !== userId && !rawEmail.endsWith('@firebase.local')
+              ? rawEmail.split('@')[0].slice(0, 64)
+              : `Manager-${userId.slice(0, 6)}`;
+
+          const payoutRecordId = `OFF-${nowMs}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+          const [inserted] = await tx
+            .insert(offerPayouts)
+            .values({
+              id: payoutRecordId,
+              txId,
+              userId,
+              playerName: fallbackName,
+              avatarUrl: null,
+              country: 'ID',
+              network: 'TheoremReach',
+              currency: reward,
+              offerId,
+              offerName,
+              placementId,
+              amount: amountNum,
+              payout: payoutNum,
+              status: 'complete',
+              reversed: false,
+              createdAt: nowDt,
+              reversedAt: null
+            })
+            .returning();
+
+          return { status: 'credited' as const, payout: inserted };
+        }
+
+        // Reversal flow
+        if (existing && existing.reversed) {
+          return { status: 'already_reversed' as const, payout: existing };
+        }
+
+        const profile = await getOrCreateProfileTx(
+          tx,
+          {
+            uid: userId,
+            email: '',
+            emailVerified: false,
+            createdAtMs: null
+          },
+          cfg
+        );
+
+        const deductAmount = existing ? round4(existing.currency) : reward;
+        const prevCurrency = round4(profile.currency);
+        const nextCurrency = round4(Math.max(0, prevCurrency - deductAmount));
+        const actualDeducted = round4(prevCurrency - nextCurrency);
+
+        await tx
+          .update(profiles)
+          .set({
+            currency: nextCurrency,
+            updatedAt: nowDt
+          })
+          .where(eq(profiles.uid, userId));
+
+        if (actualDeducted > 0) {
+          await insertImmutableLedgerTx(tx, {
+            user_id: userId,
+            akun: profile.email || userId,
+            jenis_transaksi: 'keluar',
+            kategori: 'offer_reversal',
+            mata_uang: 'currency',
+            jumlah: actualDeducted,
+            saldo_sebelum: prevCurrency,
+            saldo_sesudah: nextCurrency,
+            ref_id: txId,
+            keterangan: `TheoremReach Reversal: ${offerName}`
+          });
+        }
+
+        if (existing) {
+          const [updated] = await tx
+            .update(offerPayouts)
+            .set({
+              reversed: true,
+              status: 'reversed',
+              reversedAt: nowDt
+            })
+            .where(eq(offerPayouts.txId, txId))
+            .returning();
+          return { status: 'reversed' as const, payout: updated };
+        }
+
+        const payoutRecordId = `OFF-REV-${nowMs}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+        const [inserted] = await tx
+          .insert(offerPayouts)
+          .values({
+            id: payoutRecordId,
+            txId,
+            userId,
+            playerName: `Manager-${userId.slice(0, 6)}`,
+            avatarUrl: null,
+            country: 'ID',
+            network: 'TheoremReach',
+            currency: deductAmount,
+            offerId,
+            offerName,
+            placementId,
+            amount: amountNum,
+            payout: payoutNum,
+            status: 'reversed',
+            reversed: true,
+            createdAt: nowDt,
+            reversedAt: nowDt
+          })
+          .returning();
+
+        return { status: 'reversed' as const, payout: inserted };
+      });
+
+      return result;
+    } catch (err) {
+      sanitizeDbError(err, 'handleTheoremReachPostback');
+    }
+  }
+
+  async function getOfferPayoutsSummary(authUser?: AuthUser | null) {
+    try {
+      const nowMs = nowFn();
+      const period = getCurrentOfferContestPeriod(nowMs);
+      if (!isDatabaseConfigured()) {
+        return {
+          latestPayouts: [],
+          contest: {
+            periodKey: period.periodKey,
+            periodStart: period.start.toISOString(),
+            periodEnd: period.displayEnd.toISOString(),
+            totalEarned: 0,
+            offersCompleted: 0,
+            ranking: []
+          },
+          myStats: {
+            TheoremReach: {
+              offersCompleted: 0,
+              totalCurrencyPayout: 0
+            }
+          }
+        };
+      }
+      await ensureDailyLoopSchemaOnce();
+      await ensureOffersSchemaOnce();
+
+      const latestRows = await db
+        .select()
+        .from(offerPayouts)
+        .where(eq(offerPayouts.reversed, false))
+        .orderBy(desc(offerPayouts.createdAt))
+        .limit(10);
+
+      const contestRows = await db
+        .select()
+        .from(offerPayouts)
+        .where(
+          and(
+            eq(offerPayouts.reversed, false),
+            gte(offerPayouts.createdAt, period.start),
+            lt(offerPayouts.createdAt, period.end)
+          )
+        );
+
+      let contestTotalEarned = 0;
+      const rankingMap = new Map<
+        string,
+        {
+          userId: string;
+          playerName: string;
+          avatarUrl: string | null;
+          country: string;
+          offersCompleted: number;
+          currencyEarned: number;
+        }
+      >();
+
+      for (const row of contestRows) {
+        const amt = round4(row.currency);
+        contestTotalEarned = round4(contestTotalEarned + amt);
+        const existing = rankingMap.get(row.userId);
+        if (!existing) {
+          rankingMap.set(row.userId, {
+            userId: row.userId,
+            playerName: row.playerName || 'Manager',
+            avatarUrl: row.avatarUrl || null,
+            country: row.country || 'ID',
+            offersCompleted: 1,
+            currencyEarned: amt
+          });
+        } else {
+          existing.offersCompleted += 1;
+          existing.currencyEarned = round4(existing.currencyEarned + amt);
+          if (row.playerName) existing.playerName = row.playerName;
+          if (row.avatarUrl) existing.avatarUrl = row.avatarUrl;
+          if (row.country) existing.country = row.country;
+        }
+      }
+
+      const ranking = Array.from(rankingMap.values()).sort(
+        (a, b) => b.currencyEarned - a.currencyEarned || b.offersCompleted - a.offersCompleted
+      );
+
+      let myTheoremReachStats = {
+        offersCompleted: 0,
+        totalCurrencyPayout: 0
+      };
+
+      if (authUser?.uid) {
+        const myRows = await db
+          .select({
+            currency: offerPayouts.currency
+          })
+          .from(offerPayouts)
+          .where(
+            and(
+              eq(offerPayouts.userId, authUser.uid),
+              eq(offerPayouts.network, 'TheoremReach'),
+              eq(offerPayouts.reversed, false)
+            )
+          );
+        myTheoremReachStats = {
+          offersCompleted: myRows.length,
+          totalCurrencyPayout: round4(myRows.reduce((sum, r) => sum + Number(r.currency || 0), 0))
+        };
+      }
+
+      return {
+        latestPayouts: latestRows.map((r) => ({
+          id: r.id,
+          txId: r.txId,
+          userId: r.userId,
+          playerName: r.playerName,
+          avatarUrl: r.avatarUrl || null,
+          country: r.country || 'ID',
+          network: r.network,
+          currency: round4(r.currency),
+          offerName: r.offerName,
+          status: r.status,
+          reversed: Boolean(r.reversed),
+          createdAt: r.createdAt.toISOString()
+        })),
+        contest: {
+          periodKey: period.periodKey,
+          periodStart: period.start.toISOString(),
+          periodEnd: period.displayEnd.toISOString(),
+          totalEarned: contestTotalEarned,
+          offersCompleted: contestRows.length,
+          ranking
+        },
+        myStats: {
+          TheoremReach: myTheoremReachStats
+        }
+      };
+    } catch (err) {
+      sanitizeDbError(err, 'getOfferPayoutsSummary');
+    }
+  }
+
+  async function syncOfferPlayerMeta(authUser: AuthUser, body: Record<string, unknown>) {
+    try {
+      await ensureDailyLoopSchemaOnce();
+      await ensureOffersSchemaOnce();
+      const rawName = String(body.playerName || '').trim().slice(0, 64);
+      const rawCountry = String(body.country || 'ID').trim().toUpperCase().slice(0, 8) || 'ID';
+      const rawAvatar = typeof body.avatarUrl === 'string' ? body.avatarUrl.trim().slice(0, 500) : '';
+      const safeAvatar = /^https:\/\//i.test(rawAvatar) ? rawAvatar : null;
+
+      if (!rawName) {
+        return { updated: 0 };
+      }
+
+      const updatedRows = await db
+        .update(offerPayouts)
+        .set({
+          playerName: rawName,
+          country: rawCountry,
+          ...(safeAvatar ? { avatarUrl: safeAvatar } : {})
+        })
+        .where(eq(offerPayouts.userId, authUser.uid))
+        .returning({ id: offerPayouts.id });
+
+      return { updated: updatedRows.length };
+    } catch (err) {
+      sanitizeDbError(err, 'syncOfferPlayerMeta');
+    }
+  }
+
   return {
     verifyFirebaseIdToken,
     getWallet,
@@ -5910,6 +6461,10 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     getAdminTopupQueue,
     adminApproveTopup,
     adminRejectTopup,
+    getTheoremReachPublicConfig,
+    handleTheoremReachPostback,
+    getOfferPayoutsSummary,
+    syncOfferPlayerMeta,
     getAllowedAdminEmails,
     isAllowedAdminEmail,
     recordUnauthorizedAdminAttempt
@@ -6425,4 +6980,68 @@ export function mountEconomyRoutes(app: Express, service: EconomyPgService) {
   };
   app.get('/api/cron/hourly-tick', handleHourlyCron);
   app.post('/api/cron/hourly-tick', handleHourlyCron);
+
+  app.get('/api/offers/config', (_req: Request, res: Response) => {
+    try {
+      const data = service.getTheoremReachPublicConfig();
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.get('/api/offers/payouts', async (req: Request, res: Response) => {
+    try {
+      let optionalUser: AuthUser | null = null;
+      const authHeader = String(req.headers.authorization || '').trim();
+      if (authHeader.toLowerCase().startsWith('bearer ')) {
+        try {
+          optionalUser = await service.verifyFirebaseIdToken(authHeader.slice(7).trim());
+        } catch {
+          optionalUser = null;
+        }
+      }
+      const data = await service.getOfferPayoutsSummary(optionalUser);
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.post('/api/offers/sync-player', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const data = await service.syncOfferPlayerMeta(req.authUser!, req.body || {});
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  const handleTheoremReachCallback = async (req: Request, res: Response) => {
+    try {
+      const mergedParams: Record<string, unknown> = {
+        ...(req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {}),
+        ...(req.query && typeof req.query === 'object' ? (req.query as Record<string, unknown>) : {})
+      };
+      const protoHeader = String(req.headers['x-forwarded-proto'] || req.protocol || 'https')
+        .split(',')[0]
+        .trim();
+      const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+        .split(',')[0]
+        .trim();
+
+      await service.handleTheoremReachPostback(mergedParams, {
+        protocol: protoHeader,
+        host: hostHeader,
+        originalUrl: req.originalUrl || req.url || ''
+      });
+      return res.status(200).type('text/plain').send('OK');
+    } catch (err) {
+      const httpErr = err as Partial<HttpError>;
+      const status = httpErr.status || 500;
+      return res.status(status).type('text/plain').send(httpErr.message || 'ERROR');
+    }
+  };
+
+  app.all(['/api/postback/theoremreach', '/api/offers/postback/theoremreach'], handleTheoremReachCallback);
 }

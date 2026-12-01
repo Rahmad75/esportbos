@@ -209,6 +209,25 @@
         "updated_at": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "user_id", "akun", "status"]
+    },
+    "OfferPayout": {
+      "title": "OfferPayout",
+      "description": "Completed or reversed offerwall survey payout record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "playerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "avatarUrl": { "type": "string", "maxLength": 1000 },
+        "country": { "type": "string", "maxLength": 16 },
+        "network": { "type": "string", "maxLength": 64 },
+        "currency": { "type": "number" },
+        "offerName": { "type": "string", "maxLength": 160 },
+        "txId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["complete", "reversed"] },
+        "reversed": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["userId", "playerName", "network", "currency", "txId", "createdAt"]
     }
   },
   "firestore": {
@@ -255,6 +274,10 @@
     "/withdraw_queue/{withdrawId}": {
       "schema": { "$ref": "#/entities/WithdrawQueue" },
       "description": "Server-managed withdraw queue entries (update/delete restricted exclusively to allowlisted admin emails)"
+    },
+    "/offer_payouts/{payoutId}": {
+      "schema": { "$ref": "#/entities/OfferPayout" },
+      "description": "Publicly readable offerwall payout feed & contest leaderboard entries (admin-managed writes only)"
     }
   }
 }

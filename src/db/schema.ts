@@ -196,3 +196,26 @@ export const dailyLogs = pgTable('daily_logs', {
   meta: jsonb('meta').notNull().default({}),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 });
+
+export const offerPayouts = pgTable('offer_payouts', {
+  id: text('id').primaryKey(),
+  txId: text('tx_id').notNull().unique(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => profiles.uid),
+  playerName: text('player_name').notNull().default('Manager'),
+  avatarUrl: text('avatar_url'),
+  country: text('country').default('ID'),
+  network: text('network').notNull().default('TheoremReach'),
+  currency: doublePrecision('currency').notNull().default(0),
+  offerId: text('offer_id'),
+  offerName: text('offer_name').notNull().default('Survey'),
+  placementId: text('placement_id'),
+  amount: doublePrecision('amount').notNull().default(0),
+  payout: doublePrecision('payout').notNull().default(0),
+  status: text('status').notNull().default('complete'),
+  reversed: boolean('reversed').notNull().default(false),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  reversedAt: timestamp('reversed_at', { withTimezone: true })
+});
+

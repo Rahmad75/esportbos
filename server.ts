@@ -102,6 +102,7 @@ const economyService = createEconomyPgService({
 });
 
 app.use(express.json({ limit: '3mb' }));
+app.use(express.urlencoded({ extended: false }));
 
 // Lindungi file internal server, source TypeScript backend, dan aturan security dari akses HTTP langsung
 app.use((req: Request, res: Response, next: NextFunction) => {
@@ -218,6 +219,14 @@ app.get('/ads.txt', (_req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300');
   res.sendFile(path.join(rootDir, 'ads.txt'));
+});
+
+app.get(['/offers', '/offers/'], (_req: Request, res: Response) => {
+  res.sendFile(path.join(rootDir, 'offers.html'));
+});
+
+app.get(['/offers-contest', '/offers-contest/'], (_req: Request, res: Response) => {
+  res.sendFile(path.join(rootDir, 'offers-contest.html'));
 });
 
 app.get('/', (_req: Request, res: Response) => {
