@@ -214,6 +214,12 @@ app.use(
 
 app.use('/firebase-sdk', express.static(path.join(rootDir, 'node_modules/firebase')));
 
+app.get('/ads.txt', (_req: Request, res: Response) => {
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.sendFile(path.join(rootDir, 'ads.txt'));
+});
+
 app.get('/', (_req: Request, res: Response) => {
   res.sendFile(path.join(rootDir, 'index.html'));
 });

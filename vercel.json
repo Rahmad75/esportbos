@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "api/index.ts": {
-      "includeFiles": "{economy.config.json,firebase-applet-config.json,src/**,*.html,*.js,*.css,*.png,*.jpeg,*.ico,site.webmanifest}"
+      "includeFiles": "{economy.config.json,firebase-applet-config.json,src/**,*.html,*.js,*.css,*.png,*.jpeg,*.ico,*.svg,*.txt,site.webmanifest}"
     }
   },
   "crons": [
