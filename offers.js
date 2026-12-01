@@ -193,7 +193,7 @@ function renderLatestPayouts(rows) {
   if (!tbody) return;
 
   if (!rows || rows.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="4" class="offers-empty-state">No payouts yet. Be the first to complete a survey.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="4" class="offers-empty-state">No payouts yet.</td></tr>';
     return;
   }
 
@@ -257,12 +257,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     openBtn.addEventListener('click', (e) => {
       if (!currentUid) {
         e.preventDefault();
-        showNotice('Please log in first to open TheoremReach surveys.', 'error');
+        showNotice('Please log in at index.html first to open TheoremReach surveys.', 'warn');
         return;
       }
       if (!THEOREMREACH_APP_ID) {
         e.preventDefault();
-        showNotice('TheoremReach is not configured yet (THEOREMREACH_APP_ID is missing in server environment).', 'warn');
+        showNotice('TheoremReach surveys are being configured. Please check back shortly.', 'warn');
       }
     });
   }
@@ -273,58 +273,60 @@ document.addEventListener('DOMContentLoaded', async () => {
       fetchOffersConfig()
     ]);
 
-    if (!user) {
-      window.location.href = 'index.html';
-      return;
-    }
+    let profile = null;
+    if (user) {
+      currentUid = user.uid;
+      configureTheoremReachButton();
 
-    currentUid = user.uid;
-    configureTheoremReachButton();
+      profile = await getOrCreateProfile(user);
+      if (profile) {
+        const username = profile.username || user.email?.split('@')[0] || 'Manager';
+        const userNameEl = document.getElementById('userName');
+        if (userNameEl) userNameEl.textContent = username;
 
-    const profile = await getOrCreateProfile(user);
-    if (profile) {
-      const username = profile.username || user.email?.split('@')[0] || 'Manager';
-      const userNameEl = document.getElementById('userName');
-      if (userNameEl) userNameEl.textContent = username;
+        const navAvatar = document.getElementById('navAvatar');
+        if (navAvatar) {
+          navAvatar.onerror = () => {
+            navAvatar.onerror = null;
+            navAvatar.src = FALLBACK_AVATAR_URL;
+          };
+          navAvatar.src = getSafeUserAvatarUrl(profile, username);
+        }
 
-      const navAvatar = document.getElementById('navAvatar');
-      if (navAvatar) {
-        navAvatar.onerror = () => {
-          navAvatar.onerror = null;
-          navAvatar.src = FALLBACK_AVATAR_URL;
-        };
-        navAvatar.src = getSafeUserAvatarUrl(profile, username);
+        const dEl = document.getElementById('diamondBalance');
+        const gEl = document.getElementById('goldBalance');
+        const cEl = document.getElementById('currencyBalance');
+        if (dEl) dEl.textContent = formatNumber(profile.diamonds || 0);
+        if (gEl) gEl.textContent = formatNumber(profile.gold || 0);
+        if (cEl) cEl.textContent = formatNumber(profile.currency || 0);
       }
 
-      const dEl = document.getElementById('diamondBalance');
-      const gEl = document.getElementById('goldBalance');
-      const cEl = document.getElementById('currencyBalance');
-      if (dEl) dEl.textContent = formatNumber(profile.diamonds || 0);
-      if (gEl) gEl.textContent = formatNumber(profile.gold || 0);
-      if (cEl) cEl.textContent = formatNumber(profile.currency || 0);
+      const team = await getOrCreateTeam(user, profile?.club_name);
+      if (team) {
+        const clubNameEl = document.getElementById('clubName');
+        const clubRankEl = document.getElementById('clubRank');
+        const popTextEl = document.getElementById('popularityText');
+        const popBarEl = document.getElementById('popularityBar');
+        const moralTextEl = document.getElementById('moralText');
+        const moralBarEl = document.getElementById('moralBar');
+
+        if (clubNameEl) clubNameEl.textContent = team.team_name || 'My Club';
+        if (clubRankEl) clubRankEl.textContent = `${team.wins || 0}W-${team.draws || 0}D-${team.losses || 0}L`;
+        if (popTextEl) popTextEl.textContent = `Popularitas Klub: ${team.popularity || 0}%`;
+        if (popBarEl) popBarEl.style.width = `${team.popularity || 0}%`;
+        if (moralTextEl) moralTextEl.textContent = `Moral Tim: ${team.moral || 0}%`;
+        if (moralBarEl) moralBarEl.style.width = `${team.moral || 0}%`;
+      }
+
+      await syncPlayerMeta(user, profile);
+    } else {
+      const userNameEl = document.getElementById('userName');
+      if (userNameEl) userNameEl.textContent = 'Guest';
+      configureTheoremReachButton();
     }
-
-    const team = await getOrCreateTeam(user, profile?.club_name);
-    if (team) {
-      const clubNameEl = document.getElementById('clubName');
-      const clubRankEl = document.getElementById('clubRank');
-      const popTextEl = document.getElementById('popularityText');
-      const popBarEl = document.getElementById('popularityBar');
-      const moralTextEl = document.getElementById('moralText');
-      const moralBarEl = document.getElementById('moralBar');
-
-      if (clubNameEl) clubNameEl.textContent = team.team_name || 'My Club';
-      if (clubRankEl) clubRankEl.textContent = `${team.wins || 0}W-${team.draws || 0}D-${team.losses || 0}L`;
-      if (popTextEl) popTextEl.textContent = `Popularitas Klub: ${team.popularity || 0}%`;
-      if (popBarEl) popBarEl.style.width = `${team.popularity || 0}%`;
-      if (moralTextEl) moralTextEl.textContent = `Moral Tim: ${team.moral || 0}%`;
-      if (moralBarEl) moralBarEl.style.width = `${team.moral || 0}%`;
-    }
-
-    await syncPlayerMeta(user, profile);
 
     const [fsRows, backendData] = await Promise.all([
-      fetchFirestorePayouts(),
+      user ? fetchFirestorePayouts() : Promise.resolve([]),
       fetchBackendPayouts(user)
     ]);
 
@@ -340,7 +342,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderLatestPayouts(mergedRows);
   } catch (err) {
     console.error('Offers page init error:', err);
-    showNotice(err?.message || 'Failed to load offers data.', 'error');
     renderLatestPayouts([]);
   }
 });

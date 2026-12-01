@@ -4862,6 +4862,19 @@ body {
     color: white;
     border: none;
 }
+.navbar-right .stat-badge.offers-nav-badge {
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #ffffff;
+    border: none;
+    padding: 7px 13px;
+    font-size: 12px;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.navbar-right .stat-badge.offers-nav-badge:hover {
+    opacity: 0.92;
+    transform: translateY(-1px);
+}
 /* ===== DANA KLUB PAGE ===== */
 
 .weekly-summary {

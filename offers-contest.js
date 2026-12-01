@@ -200,7 +200,7 @@ function renderContestStatsAndRanking(summary, period) {
   if (!tbody) return;
 
   if (!summary.ranking || summary.ranking.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="4" class="offers-empty-state">No participants yet in this contest period.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="4" class="offers-empty-state">No participants yet.</td></tr>';
     return;
   }
 
@@ -241,53 +241,54 @@ document.addEventListener('DOMContentLoaded', async () => {
   const period = getCurrentContestPeriod(Date.now());
   try {
     const user = await getCurrentUserOnce();
-    if (!user) {
-      window.location.href = 'index.html';
-      return;
-    }
 
-    const profile = await getOrCreateProfile(user);
-    if (profile) {
-      const username = profile.username || user.email?.split('@')[0] || 'Manager';
-      const userNameEl = document.getElementById('userName');
-      if (userNameEl) userNameEl.textContent = username;
+    if (user) {
+      const profile = await getOrCreateProfile(user);
+      if (profile) {
+        const username = profile.username || user.email?.split('@')[0] || 'Manager';
+        const userNameEl = document.getElementById('userName');
+        if (userNameEl) userNameEl.textContent = username;
 
-      const navAvatar = document.getElementById('navAvatar');
-      if (navAvatar) {
-        navAvatar.onerror = () => {
-          navAvatar.onerror = null;
-          navAvatar.src = FALLBACK_AVATAR_URL;
-        };
-        navAvatar.src = getSafeUserAvatarUrl(profile, username);
+        const navAvatar = document.getElementById('navAvatar');
+        if (navAvatar) {
+          navAvatar.onerror = () => {
+            navAvatar.onerror = null;
+            navAvatar.src = FALLBACK_AVATAR_URL;
+          };
+          navAvatar.src = getSafeUserAvatarUrl(profile, username);
+        }
+
+        const dEl = document.getElementById('diamondBalance');
+        const gEl = document.getElementById('goldBalance');
+        const cEl = document.getElementById('currencyBalance');
+        if (dEl) dEl.textContent = formatNumber(profile.diamonds || 0);
+        if (gEl) gEl.textContent = formatNumber(profile.gold || 0);
+        if (cEl) cEl.textContent = formatNumber(profile.currency || 0);
       }
 
-      const dEl = document.getElementById('diamondBalance');
-      const gEl = document.getElementById('goldBalance');
-      const cEl = document.getElementById('currencyBalance');
-      if (dEl) dEl.textContent = formatNumber(profile.diamonds || 0);
-      if (gEl) gEl.textContent = formatNumber(profile.gold || 0);
-      if (cEl) cEl.textContent = formatNumber(profile.currency || 0);
-    }
+      const team = await getOrCreateTeam(user, profile?.club_name);
+      if (team) {
+        const clubNameEl = document.getElementById('clubName');
+        const clubRankEl = document.getElementById('clubRank');
+        const popTextEl = document.getElementById('popularityText');
+        const popBarEl = document.getElementById('popularityBar');
+        const moralTextEl = document.getElementById('moralText');
+        const moralBarEl = document.getElementById('moralBar');
 
-    const team = await getOrCreateTeam(user, profile?.club_name);
-    if (team) {
-      const clubNameEl = document.getElementById('clubName');
-      const clubRankEl = document.getElementById('clubRank');
-      const popTextEl = document.getElementById('popularityText');
-      const popBarEl = document.getElementById('popularityBar');
-      const moralTextEl = document.getElementById('moralText');
-      const moralBarEl = document.getElementById('moralBar');
-
-      if (clubNameEl) clubNameEl.textContent = team.team_name || 'My Club';
-      if (clubRankEl) clubRankEl.textContent = `${team.wins || 0}W-${team.draws || 0}D-${team.losses || 0}L`;
-      if (popTextEl) popTextEl.textContent = `Popularitas Klub: ${team.popularity || 0}%`;
-      if (popBarEl) popBarEl.style.width = `${team.popularity || 0}%`;
-      if (moralTextEl) moralTextEl.textContent = `Moral Tim: ${team.moral || 0}%`;
-      if (moralBarEl) moralBarEl.style.width = `${team.moral || 0}%`;
+        if (clubNameEl) clubNameEl.textContent = team.team_name || 'My Club';
+        if (clubRankEl) clubRankEl.textContent = `${team.wins || 0}W-${team.draws || 0}D-${team.losses || 0}L`;
+        if (popTextEl) popTextEl.textContent = `Popularitas Klub: ${team.popularity || 0}%`;
+        if (popBarEl) popBarEl.style.width = `${team.popularity || 0}%`;
+        if (moralTextEl) moralTextEl.textContent = `Moral Tim: ${team.moral || 0}%`;
+        if (moralBarEl) moralBarEl.style.width = `${team.moral || 0}%`;
+      }
+    } else {
+      const userNameEl = document.getElementById('userName');
+      if (userNameEl) userNameEl.textContent = 'Guest';
     }
 
     const [fsRows, backendData] = await Promise.all([
-      fetchFirestoreContestRows(period),
+      user ? fetchFirestoreContestRows(period) : Promise.resolve([]),
       fetchBackendContestSummary(user)
     ]);
 
