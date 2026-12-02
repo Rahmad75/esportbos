@@ -5974,19 +5974,24 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     const cleanProvided = providedHash.trim();
     if (!cleanProvided || !secretKey) return false;
 
+    const providedVariants = [...new Set([cleanProvided, cleanProvided.replace(/ /g, '+')])];
     const payloads = [...new Set([...urlCandidates, ...canonicalPayloads].filter(Boolean))];
     for (const payload of payloads) {
       for (const algo of ['sha1', 'sha256'] as const) {
         const rawDigest = crypto.createHmac(algo, secretKey).update(payload, 'utf8').digest();
         const b64 = rawDigest.toString('base64');
-        const b64Url = b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+        const b64NoPad = b64.replace(/=+$/g, '');
+        const b64Url = b64NoPad.replace(/\+/g, '-').replace(/\//g, '_');
         const hex = rawDigest.toString('hex');
-        if (
-          timingSafeStringMatch(cleanProvided, b64) ||
-          timingSafeStringMatch(cleanProvided, b64Url) ||
-          timingSafeStringMatch(cleanProvided.toLowerCase(), hex.toLowerCase())
-        ) {
-          return true;
+        for (const candidateHash of providedVariants) {
+          if (
+            timingSafeStringMatch(candidateHash, b64) ||
+            timingSafeStringMatch(candidateHash, b64NoPad) ||
+            timingSafeStringMatch(candidateHash, b64Url) ||
+            timingSafeStringMatch(candidateHash.toLowerCase(), hex.toLowerCase())
+          ) {
+            return true;
+          }
         }
       }
     }
@@ -6015,7 +6020,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
 
       const providedHash = String(rawParams.hash ?? '').trim();
       const userId = String(rawParams.user_id ?? '').trim().slice(0, 128);
-      const txId = String(rawParams.tx_id ?? rawParams.transaction_id ?? '').trim().slice(0, 180);
+      const txId = String(rawParams.tx_id || rawParams.transaction_id || '').trim().slice(0, 180);
       const rewardRaw = Number(rawParams.reward);
       const reward = Number.isFinite(rewardRaw) ? round4(rewardRaw) : NaN;
       const amountNum = Number.isFinite(Number(rawParams.amount)) ? round4(Number(rawParams.amount)) : 0;
@@ -6067,6 +6072,9 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
 
       if (!userId || !txId) {
         throw createHttpError(400, 'Parameter user_id dan tx_id/transaction_id wajib diisi.', 'INVALID_POSTBACK_PARAMS');
+      }
+      if (!isReversal && !isComplete) {
+        return { status: 'ignored' as const, payout: null };
       }
       if (!Number.isFinite(reward) || reward <= 0) {
         throw createHttpError(400, 'Parameter reward tidak valid.', 'INVALID_REWARD');

@@ -3,6 +3,9 @@
   "functions": {
     "api/index.ts": {
       "includeFiles": "{economy.config.json,firebase-applet-config.json,src/**,*.html,*.js,*.css,*.png,*.jpeg,*.ico,*.svg,*.txt,site.webmanifest}"
+    },
+    "api/postback/theoremreach.ts": {
+      "includeFiles": "{economy.config.json,firebase-applet-config.json,src/**}"
     }
   },
   "crons": [
