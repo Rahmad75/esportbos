@@ -34,12 +34,16 @@
     "marketTaxPercent": 5,
     "listingFeePercent": 1,
     "currencyToGoldFeePercent": 10,
-    "goldToDiamondFeePercent": 15,
-    "conversionDirection": "one_way_currency_to_gold_to_diamond",
+    "goldToDiamondFeePercent": 10,
+    "diamondToGoldFeePercent": 5,
+    "goldToCurrencyFeePercent": 5,
+    "conversionDirection": "four_way_via_gold",
+    "allowDirectDiamondToCurrency": false,
     "allowReverseDiamondToCurrencyWithoutFeeAndCap": false,
     "reverseConversion": {
-      "enabled": false,
-      "requiresFeeAndCap": true
+      "enabled": true,
+      "viaGoldOnly": true,
+      "requiresFee": true
     }
   },
   "matchReward": {

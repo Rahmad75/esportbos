@@ -16,6 +16,8 @@ import {
 } from './firebase-config.js';
 import {
   convertCurrencyToGold,
+  convertDiamondToGold,
+  convertGoldToCurrency,
   convertGoldToDiamond,
   getWithdrawSummary,
   loadEconomyConfig
@@ -36,42 +38,78 @@ import {
   submitServerKyc
 } from './economy-client.js';
 
+const DIRECT_DIAMOND_CURRENCY_ERROR = 'Tidak bisa tukar langsung, tukar dulu Diamond ke Gold, lalu Gold ke Currency';
+
 let currentUserId = null;
 let userBalances = { diamond: 0, gold: 0, currency: 0 };
 let economyConfig = null;
 let currentMarketState = null;
 let currentExchange = 'currency-gold';
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function getDynamicRates(cfg) {
-  const diamondToGold = Number(cfg.rates.diamondToGold);
-  const goldToCurrency = Number(cfg.rates.goldToCurrency);
-  const currencyToGoldFee = Number(cfg.fees.currencyToGoldFeePercent);
-  const goldToDiamondFee = Number(cfg.fees.goldToDiamondFeePercent);
-  const reverseBlocked = !cfg.fees.allowReverseDiamondToCurrencyWithoutFeeAndCap && !cfg.fees.reverseConversion?.enabled;
+  const diamondToGold = Number(cfg?.rates?.diamondToGold ?? 1000);
+  const goldToCurrency = Number(cfg?.rates?.goldToCurrency ?? 1000);
+  const currencyToGoldFee = Number(cfg?.fees?.currencyToGoldFeePercent ?? 10);
+  const goldToDiamondFee = Number(cfg?.fees?.goldToDiamondFeePercent ?? 10);
+  const diamondToGoldFee = Number(cfg?.fees?.diamondToGoldFeePercent ?? 5);
+  const goldToCurrencyFee = Number(cfg?.fees?.goldToCurrencyFeePercent ?? 5);
 
   return {
     'currency-gold': {
       from: 'Currency',
       to: 'Gold',
-      rate: 1 / goldToCurrency,
-      feePercent: currencyToGoldFee,
-      blocked: false
+      fromKey: 'currency',
+      toKey: 'gold',
+      rateText: `Kurs: ${goldToCurrency.toLocaleString('id-ID')} Currency = 1 Gold`,
+      feePercent: currencyToGoldFee
     },
     'gold-diamond': {
       from: 'Gold',
       to: 'Diamond',
-      rate: 1 / diamondToGold,
-      feePercent: goldToDiamondFee,
-      blocked: false
+      fromKey: 'gold',
+      toKey: 'diamond',
+      rateText: `Kurs: ${diamondToGold.toLocaleString('id-ID')} Gold = 1 Diamond`,
+      feePercent: goldToDiamondFee
     },
-    'diamond-currency': {
+    'diamond-gold': {
       from: 'Diamond',
+      to: 'Gold',
+      fromKey: 'diamond',
+      toKey: 'gold',
+      rateText: `Kurs: 1 Diamond = ${diamondToGold.toLocaleString('id-ID')} Gold`,
+      feePercent: diamondToGoldFee
+    },
+    'gold-currency': {
+      from: 'Gold',
       to: 'Currency',
-      rate: Number(cfg.rates.diamondToCurrency),
-      feePercent: 0,
-      blocked: reverseBlocked
+      fromKey: 'gold',
+      toKey: 'currency',
+      rateText: `Kurs: 1 Gold = ${goldToCurrency.toLocaleString('id-ID')} Currency`,
+      feePercent: goldToCurrencyFee
     }
   };
+}
+
+function formatExchangeOutput(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return '0';
+  const rounded4 = Math.round(n * 10000) / 10000;
+  if (Math.abs(rounded4 - Math.round(rounded4)) < 1e-9) {
+    return String(Math.round(rounded4));
+  }
+  if (Math.abs(rounded4 * 100 - Math.round(rounded4 * 100)) < 1e-9) {
+    return rounded4.toFixed(2);
+  }
+  return String(rounded4);
 }
 
 function updateBalanceDisplays() {
@@ -91,7 +129,7 @@ function updateBalanceDisplays() {
 function showMarketNotification(message, variant = 'info') {
   const el = document.getElementById('marketNotification');
   if (!el || !message) return;
-  const borderColor = variant === 'up' ? '#22c55e' : variant === 'down' ? '#f97316' : '#00d4ff';
+  const borderColor = variant === 'up' ? '#16a34a' : variant === 'down' ? '#ea580c' : '#0284c7';
   el.style.display = 'block';
   el.style.borderLeftColor = borderColor;
   el.textContent = `📈 ${message}`;
@@ -101,10 +139,15 @@ function showExchangeFeedback(message, isError = false) {
   const el = document.getElementById('exchangeFeedback');
   if (!el) return;
   el.style.display = 'block';
-  el.style.background = isError ? 'rgba(239, 68, 68, 0.16)' : 'rgba(34, 197, 94, 0.16)';
-  el.style.border = `1px solid ${isError ? '#ef4444' : '#22c55e'}`;
-  el.style.color = isError ? '#fca5a5' : '#86efac';
+  el.style.background = isError ? '#fef2f2' : '#f0fdf4';
+  el.style.border = `1px solid ${isError ? '#fca5a5' : '#86efac'}`;
+  el.style.color = isError ? '#b91c1c' : '#166534';
   el.textContent = message;
+}
+
+function hideExchangeFeedback() {
+  const el = document.getElementById('exchangeFeedback');
+  if (el) el.style.display = 'none';
 }
 
 function renderWithdrawPolicyUI(cfg) {
@@ -131,8 +174,8 @@ function renderMarketUI(state) {
   const badge = document.getElementById('marketTurnBadge');
   if (badge) badge.textContent = `TURN #${state.turn}`;
 
-  const d2g = Number(economyConfig.rates.diamondToGold);
-  const g2c = Number(economyConfig.rates.goldToCurrency);
+  const d2g = Number(economyConfig.rates.diamondToGold ?? 1000);
+  const g2c = Number(economyConfig.rates.goldToCurrency ?? 1000);
 
   const headerDiamond = document.getElementById('headerDiamondRate');
   if (headerDiamond) headerDiamond.textContent = `${d2g.toLocaleString('id-ID')} Gold`;
@@ -148,14 +191,14 @@ function renderMarketUI(state) {
 
   const exSub = document.getElementById('exchangeSubtitle');
   if (exSub) {
-    exSub.textContent = `Konversi satu arah: Currency → Gold (fee ${economyConfig.fees.currencyToGoldFeePercent}%) dan Gold → Diamond (fee ${economyConfig.fees.goldToDiamondFeePercent}%). Konversi balik Diamond → Currency diblokir tanpa fee & cap.`;
+    exSub.textContent = `Kurs dasar 1 Diamond = ${d2g.toLocaleString('id-ID')} Gold = ${Number(economyConfig.rates.diamondToCurrency ?? 1000000).toLocaleString('id-ID')} Currency. Currency↔Gold & Gold↔Diamond melalui Gold.`;
   }
 
   const quickPreview = document.getElementById('quickExchangePreview');
   if (quickPreview) {
-    const sampleCurrency = Number(economyConfig.matchReward.perMatchCurrency);
+    const sampleCurrency = Number(economyConfig.matchReward?.perMatchCurrency || 1000);
     const conv = convertCurrencyToGold(economyConfig, sampleCurrency);
-    quickPreview.textContent = `${sampleCurrency.toLocaleString('id-ID')} Currency (1 Match) → ${conv.netGold.toFixed(2)} Gold (setelah fee ${conv.feePercent}%)`;
+    quickPreview.textContent = `${sampleCurrency.toLocaleString('id-ID')} Currency → ${formatExchangeOutput(conv.netGold)} Gold (Pajak ${conv.feePercent}%)`;
   }
 
   drawTurnMarketChart(state);
@@ -169,21 +212,21 @@ function renderMarketHistory(history) {
 
   const recentFive = history.slice(-5).reverse();
   if (recentFive.length === 0) {
-    container.innerHTML = '<p style="color:#8da4cf; font-size:13px; margin:0;">Belum ada riwayat perubahan turn.</p>';
+    container.innerHTML = '<p style="color:#64748b; font-size:13px; margin:0;">Belum ada riwayat perubahan turn.</p>';
     return;
   }
 
   container.innerHTML = recentFive.map(item => {
-    const causeText = item.cause || 'Next Turn';
+    const causeText = escapeHtml(item.cause || 'Next Turn');
     return `
-      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding:10px 14px; background:#0b1733; border:1px solid #1d3566; border-radius:8px; font-size:13px; color:#dbeafe;">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding:10px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; font-size:13px; color:#1e293b;">
         <div>
-          <strong style="color:#00d4ff;">Turn #${item.turn}:</strong>
+          <strong style="color:#0284c7;">Turn #${Number(item.turn)}:</strong>
           <span>1 Diamond = ${Number(item.diamondToGold).toLocaleString('id-ID')} Gold</span>
-          <span style="color:#64748b; margin:0 6px;">•</span>
-          <span style="color:#fde68a;">1 Gold = ${Number(item.goldToCurrency).toLocaleString('id-ID')} Currency</span>
+          <span style="color:#94a3b8; margin:0 6px;">•</span>
+          <span style="color:#b45309; font-weight:600;">1 Gold = ${Number(item.goldToCurrency).toLocaleString('id-ID')} Currency</span>
         </div>
-        <div style="color:#9db2d9; font-size:12px; font-weight:600;">Penyebab: <span style="color:#fff;">${causeText}</span></div>
+        <div style="color:#64748b; font-size:12px; font-weight:600;">Penyebab: <span style="color:#0f172a;">${causeText}</span></div>
       </div>
     `;
   }).join('');
@@ -203,8 +246,8 @@ function drawTurnMarketChart(state) {
   ctx.clearRect(0, 0, width, height);
 
   const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-  bgGrad.addColorStop(0, '#071229');
-  bgGrad.addColorStop(1, '#0c1b3b');
+  bgGrad.addColorStop(0, '#ffffff');
+  bgGrad.addColorStop(1, '#f8fafc');
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, width, height);
 
@@ -219,7 +262,7 @@ function drawTurnMarketChart(state) {
   const plotWidth = plotRight - plotLeft;
   const plotHeight = plotBottom - plotTop;
 
-  ctx.strokeStyle = '#182d59';
+  ctx.strokeStyle = '#e2e8f0';
   ctx.lineWidth = 1;
   for (let i = 0; i <= 4; i++) {
     const y = plotTop + (plotHeight * i) / 4;
@@ -253,7 +296,7 @@ function drawTurnMarketChart(state) {
       ctx.save();
       ctx.setLineDash([6, 6]);
       ctx.strokeStyle = strokeColor;
-      ctx.globalAlpha = 0.6;
+      ctx.globalAlpha = 0.7;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(plotLeft, pts[0].y);
@@ -282,7 +325,7 @@ function drawTurnMarketChart(state) {
 
     const last = pts[pts.length - 1];
     ctx.save();
-    ctx.fillStyle = '#071229';
+    ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = strokeColor;
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -301,8 +344,8 @@ function drawTurnMarketChart(state) {
   const yDiamond = plotTop + plotHeight * 0.34;
   const yGold = plotTop + plotHeight * 0.66;
 
-  const lastDiamondPt = drawFlatOrSeries(diamondVals, yDiamond, '#00d4ff');
-  const lastGoldPt = drawFlatOrSeries(goldVals, yGold, '#ffd700');
+  const lastDiamondPt = drawFlatOrSeries(diamondVals, yDiamond, '#0284c7');
+  const lastGoldPt = drawFlatOrSeries(goldVals, yGold, '#d97706');
 
   const drawPriceTag = (x, y, text, color) => {
     ctx.save();
@@ -313,7 +356,7 @@ function drawTurnMarketChart(state) {
     const boxX = x + 12;
     const boxY = Math.min(Math.max(y - boxH / 2, 6), height - boxH - 6);
 
-    ctx.fillStyle = '#112247';
+    ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = color;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -327,10 +370,10 @@ function drawTurnMarketChart(state) {
     ctx.restore();
   };
 
-  drawPriceTag(lastDiamondPt.x, lastDiamondPt.y, `1 D = ${dBase.toLocaleString('id-ID')} G`, '#00d4ff');
-  drawPriceTag(lastGoldPt.x, lastGoldPt.y, `1 G = ${gBase.toLocaleString('id-ID')} C`, '#ffd700');
+  drawPriceTag(lastDiamondPt.x, lastDiamondPt.y, `1 D = ${dBase.toLocaleString('id-ID')} G`, '#0284c7');
+  drawPriceTag(lastGoldPt.x, lastGoldPt.y, `1 G = ${gBase.toLocaleString('id-ID')} C`, '#d97706');
 
-  ctx.fillStyle = '#7f98c7';
+  ctx.fillStyle = '#64748b';
   ctx.font = '11px monospace';
   ctx.textAlign = 'center';
   if (history.length === 1) {
@@ -347,7 +390,7 @@ function drawTurnMarketChart(state) {
 }
 
 function refreshExchangePanel() {
-  if (!economyConfig || !currentMarketState) return;
+  if (!economyConfig) return;
   const rates = getDynamicRates(economyConfig);
   const config = rates[currentExchange];
   if (!config) return;
@@ -361,57 +404,64 @@ function refreshExchangePanel() {
 
   if (fromLabel) fromLabel.textContent = `Dari (${config.from})`;
   if (toLabel) toLabel.textContent = `Ke (${config.to})`;
+  if (rateInfo) rateInfo.textContent = config.rateText;
+  if (feeInfo) feeInfo.textContent = `Pajak ${config.feePercent}%`;
 
-  if (config.blocked) {
-    if (rateInfo) rateInfo.textContent = 'Konversi balik Diamond → Currency tidak diizinkan tanpa fee & cap.';
-    if (feeInfo) feeInfo.textContent = 'Status: DIBLOKIR (Aturan Economy v2)';
-    if (executeBtn) {
-      executeBtn.disabled = true;
-      executeBtn.style.background = '#475569';
-      executeBtn.textContent = '🔒 KONVERSI BALIK DIBLOKIR';
-    }
-  } else {
-    if (rateInfo) {
-      if (currentExchange === 'currency-gold') {
-        rateInfo.textContent = `Kurs Turn #${currentMarketState.turn}: ${Number(economyConfig.rates.goldToCurrency).toLocaleString('id-ID')} Currency = 1 Gold`;
-      } else {
-        rateInfo.textContent = `Kurs Turn #${currentMarketState.turn}: ${Number(economyConfig.rates.diamondToGold).toLocaleString('id-ID')} Gold = 1 Diamond`;
-      }
-    }
-    if (feeInfo) feeInfo.textContent = `Biaya konversi: ${config.feePercent}%`;
-    if (executeBtn) {
-      executeBtn.disabled = false;
-      executeBtn.style.background = '#28a745';
-      executeBtn.textContent = '💱 TUKAR SEKARANG';
-    }
+  if (executeBtn) {
+    executeBtn.disabled = false;
+    executeBtn.style.background = '#16a34a';
+    executeBtn.textContent = '💱 TUKAR SEKARANG';
   }
 
-  const balanceKey = config.from.toLowerCase();
   if (fromBalance) {
-    fromBalance.textContent = `Saldo: ${(userBalances[balanceKey] || 0).toLocaleString('id-ID', { maximumFractionDigits: 4 })} ${config.from}`;
+    const maxFrac = config.fromKey === 'currency' ? 2 : 4;
+    fromBalance.textContent = `Saldo: ${(userBalances[config.fromKey] || 0).toLocaleString('id-ID', { maximumFractionDigits: maxFrac })} ${config.from}`;
   }
 
   calculateExchange();
 }
 
 function setExchangeDirection(direction, btn, preserveAmount = false) {
+  if (direction === 'diamond-currency' || direction === 'currency-diamond') {
+    showExchangeFeedback(DIRECT_DIAMOND_CURRENCY_ERROR, true);
+    return;
+  }
+
+  const rates = getDynamicRates(economyConfig || {});
+  if (!rates[direction]) {
+    showExchangeFeedback('Arah konversi tidak valid.', true);
+    return;
+  }
+
   currentExchange = direction;
+  hideExchangeFeedback();
 
   document.querySelectorAll('.direction-tab').forEach(b => {
     b.classList.remove('active');
-    const isBlockedTab = b.dataset.direction === 'diamond-currency';
-    b.style.background = isBlockedTab ? '#2b1d2e' : '#1e3260';
-    b.style.color = isBlockedTab ? '#fca5a5' : 'white';
+    b.style.background = '#ffffff';
+    b.style.color = '#334155';
+    b.style.borderColor = '#cbd5e1';
+    b.style.fontWeight = '600';
   });
-  if (btn) {
-    btn.classList.add('active');
-    btn.style.background = direction === 'diamond-currency' ? '#7f1d1d' : '#00d4ff';
-    btn.style.color = direction === 'diamond-currency' ? '#fecaca' : '#000';
+
+  const activeBtn = btn || document.querySelector(`.direction-tab[data-direction="${direction}"]`);
+  if (activeBtn) {
+    activeBtn.classList.add('active');
+    activeBtn.style.background = '#0284c7';
+    activeBtn.style.color = '#ffffff';
+    activeBtn.style.borderColor = '#0284c7';
+    activeBtn.style.fontWeight = '700';
   }
 
   const amountEl = document.getElementById('exchangeAmount');
-  if (amountEl && !preserveAmount && economyConfig) {
-    amountEl.value = direction === 'currency-gold' ? String(economyConfig.matchReward.perMatchCurrency) : '';
+  if (amountEl && !preserveAmount) {
+    if (direction === 'currency-gold' || direction === 'gold-diamond') {
+      amountEl.value = '1000';
+    } else if (direction === 'diamond-gold' || direction === 'gold-currency') {
+      amountEl.value = '1';
+    } else {
+      amountEl.value = '';
+    }
   }
 
   refreshExchangePanel();
@@ -422,28 +472,67 @@ function applyQuickMatchSample() {
   const tabBtn = document.querySelector('.direction-tab[data-direction="currency-gold"]');
   setExchangeDirection('currency-gold', tabBtn, true);
   const amountEl = document.getElementById('exchangeAmount');
-  if (amountEl) amountEl.value = String(economyConfig.matchReward.perMatchCurrency);
+  if (amountEl) amountEl.value = String(economyConfig.matchReward?.perMatchCurrency || 1000);
   calculateExchange();
+}
+
+function computeClientConversion(direction, amount) {
+  if (!economyConfig) return null;
+  if (direction === 'currency-gold') {
+    const conv = convertCurrencyToGold(economyConfig, amount);
+    return { netOut: conv.netGold, feePercent: conv.feePercent, to: 'Gold' };
+  }
+  if (direction === 'gold-diamond') {
+    const conv = convertGoldToDiamond(economyConfig, amount);
+    return { netOut: conv.netDiamond, feePercent: conv.feePercent, to: 'Diamond' };
+  }
+  if (direction === 'diamond-gold') {
+    const conv = convertDiamondToGold(economyConfig, amount);
+    return { netOut: conv.netGold, feePercent: conv.feePercent, to: 'Gold' };
+  }
+  if (direction === 'gold-currency') {
+    const conv = convertGoldToCurrency(economyConfig, amount);
+    return { netOut: conv.netCurrency, feePercent: conv.feePercent, to: 'Currency' };
+  }
+  return null;
 }
 
 function calculateExchange() {
   const amountEl = document.getElementById('exchangeAmount');
   const resultEl = document.getElementById('exchangeResult');
+  const feeInfo = document.getElementById('feeInfo');
   if (!amountEl || !resultEl || !economyConfig) return;
 
-  const amount = parseFloat(amountEl.value) || 0;
-  const rates = getDynamicRates(economyConfig);
-  const config = rates[currentExchange];
-  if (!config || config.blocked || amount <= 0) {
-    resultEl.value = config?.blocked ? 'Diblokir oleh aturan Economy v2' : '';
+  if (currentExchange === 'diamond-currency' || currentExchange === 'currency-diamond') {
+    resultEl.value = '';
+    showExchangeFeedback(DIRECT_DIAMOND_CURRENCY_ERROR, true);
     return;
   }
 
-  const conv = currentExchange === 'currency-gold'
-    ? convertCurrencyToGold(economyConfig, amount)
-    : convertGoldToDiamond(economyConfig, amount);
-  const netOut = currentExchange === 'currency-gold' ? conv.netGold : conv.netDiamond;
-  resultEl.value = netOut.toFixed(currentExchange === 'gold-diamond' ? 4 : 2);
+  const rates = getDynamicRates(economyConfig);
+  const config = rates[currentExchange];
+  if (!config) {
+    resultEl.value = '';
+    return;
+  }
+
+  if (feeInfo) {
+    feeInfo.textContent = `Pajak ${config.feePercent}%`;
+  }
+
+  const amount = parseFloat(amountEl.value);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    resultEl.value = '';
+    return;
+  }
+
+  const calc = computeClientConversion(currentExchange, amount);
+  if (!calc) {
+    resultEl.value = '';
+    return;
+  }
+
+  resultEl.value = `${formatExchangeOutput(calc.netOut)} ${calc.to}`;
 }
 
 function handleNextTurn() {
@@ -460,17 +549,29 @@ async function handleLogout() {
 
 async function executeExchange() {
   if (!economyConfig) return;
-  const rates = getDynamicRates(economyConfig);
-  const config = rates[currentExchange];
 
-  if (!config || config.blocked) {
-    showExchangeFeedback('🔒 Konversi balik Diamond → Currency tidak diizinkan tanpa fee dan batas harian.', true);
+  if (currentExchange === 'diamond-currency' || currentExchange === 'currency-diamond') {
+    showExchangeFeedback(DIRECT_DIAMOND_CURRENCY_ERROR, true);
     return;
   }
 
-  const amount = parseFloat(document.getElementById('exchangeAmount').value);
-  if (!amount || amount <= 0) {
+  const rates = getDynamicRates(economyConfig);
+  const config = rates[currentExchange];
+  if (!config) {
+    showExchangeFeedback('❌ Arah konversi tidak valid.', true);
+    return;
+  }
+
+  const amountEl = document.getElementById('exchangeAmount');
+  const amount = parseFloat(amountEl?.value || '');
+  if (!Number.isFinite(amount) || amount <= 0) {
     showExchangeFeedback('❌ Masukkan jumlah yang valid!', true);
+    return;
+  }
+
+  const currentSourceBalance = Number(userBalances[config.fromKey] || 0);
+  if (currentSourceBalance < amount) {
+    showExchangeFeedback(`❌ Saldo ${config.from} tidak mencukupi (tersedia: ${currentSourceBalance.toLocaleString('id-ID', { maximumFractionDigits: 4 })} ${config.from}).`, true);
     return;
   }
 
@@ -490,6 +591,7 @@ async function executeExchange() {
   };
   applyServerWalletToDOM(wallet);
   updateBalanceDisplays();
+  refreshExchangePanel();
 
   const conv = serverRes.conversion;
   const serverIso = serverRes.serverDateTime || (await requireServerTime()).dateTime;
@@ -512,7 +614,7 @@ async function executeExchange() {
   const { state, latestEntry } = advanceMarketTurn('Exchange', { economyConfig });
   renderMarketUI(state);
   showMarketNotification(formatTurnNotification(latestEntry), 'info');
-  showExchangeFeedback(`✅ Berhasil menukar ${conv.amountFrom.toLocaleString('id-ID')} ${config.from} menjadi ${conv.amountTo} ${config.to} (fee ${conv.feePercent}% — Validasi Server).`, false);
+  showExchangeFeedback(`✅ Berhasil menukar ${conv.amountFrom.toLocaleString('id-ID', { maximumFractionDigits: 4 })} ${config.from} menjadi ${formatExchangeOutput(conv.amountTo)} ${config.to} (Pajak ${conv.feePercent}%).`, false);
 
   await loadTransactions();
 }
@@ -521,9 +623,9 @@ function showWithdrawFeedback(message, isError = false) {
   const el = document.getElementById('withdrawFeedback');
   if (!el) return;
   el.style.display = 'block';
-  el.style.background = isError ? 'rgba(239, 68, 68, 0.16)' : 'rgba(34, 197, 94, 0.16)';
-  el.style.border = `1px solid ${isError ? '#ef4444' : '#22c55e'}`;
-  el.style.color = isError ? '#fca5a5' : '#86efac';
+  el.style.background = isError ? '#fef2f2' : '#f0fdf4';
+  el.style.border = `1px solid ${isError ? '#fca5a5' : '#86efac'}`;
+  el.style.color = isError ? '#b91c1c' : '#166534';
   el.textContent = message;
 }
 
@@ -536,7 +638,7 @@ function renderWithdrawGateUI(statusData) {
     const el = document.getElementById(id);
     if (!el) return;
     el.textContent = `${ok ? '✅' : '❌'} ${text}`;
-    el.style.color = ok ? '#86efac' : '#fca5a5';
+    el.style.color = ok ? '#15803d' : '#b91c1c';
   };
 
   setGate('gateAgeStatus', checks.accountAgeOk, `${gate.accountAgeDays} / ${gate.minAccountAgeDays} hari`);
@@ -554,44 +656,45 @@ function renderWithdrawGateUI(statusData) {
   if (kycBadge) {
     if (gate.kycVerified) {
       kycBadge.textContent = '✅ TERVERIFIKASI';
-      kycBadge.style.background = '#166534';
-      kycBadge.style.color = '#dcfce7';
+      kycBadge.style.background = '#dcfce7';
+      kycBadge.style.color = '#166534';
       if (kycFormWrapper) kycFormWrapper.style.display = 'none';
     } else if (gate.kycStatus === 'pending') {
       kycBadge.textContent = '⏳ MENUNGGU VERIFIKASI ADMIN';
-      kycBadge.style.background = '#854d0e';
-      kycBadge.style.color = '#fef9c3';
+      kycBadge.style.background = '#fef3c7';
+      kycBadge.style.color = '#92400e';
     } else {
       kycBadge.textContent = '❌ BELUM VERIFIKASI';
-      kycBadge.style.background = '#7f1d1d';
-      kycBadge.style.color = '#fecaca';
+      kycBadge.style.background = '#fee2e2';
+      kycBadge.style.color = '#991b1b';
     }
   }
 
   const queueList = document.getElementById('withdrawQueueList');
   if (queueList) {
     if (!Array.isArray(queue) || queue.length === 0) {
-      queueList.innerHTML = '<p style="color: #8da4cf; font-size: 13px; margin: 0;">Belum ada request withdraw.</p>';
+      queueList.innerHTML = '<p style="color: #64748b; font-size: 13px; margin: 0;">Belum ada request withdraw.</p>';
     } else {
       queueList.innerHTML = queue.map(q => {
         const st = String(q.status || 'queued').toLowerCase();
         const isQueued = st === 'queued';
         const isHold = st === 'hold';
         const isRejected = st === 'rejected';
-        const statusColor = isHold ? '#fb923c' : (isQueued ? '#facc15' : (isRejected ? '#f87171' : '#4ade80'));
+        const badgeBg = isHold ? '#ffedd5' : (isQueued ? '#fef3c7' : (isRejected ? '#fee2e2' : '#dcfce7'));
+        const badgeFg = isHold ? '#9a3412' : (isQueued ? '#92400e' : (isRejected ? '#991b1b' : '#166534'));
         const date = new Date(q.created_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
         const detailMeta = isRejected
-          ? `${date} • Refund ${q.refundedDiamond ?? q.grossDiamond} Diamond (${q.reject_reason || 'Ditolak Admin'})`
+          ? `${date} • Refund ${Number(q.refundedDiamond ?? q.grossDiamond)} Diamond (${escapeHtml(q.reject_reason || 'Ditolak Admin')})`
           : (isHold
               ? `${date} • Ditangguhkan untuk review manual Admin`
-              : (isQueued ? `${date} • Antrean #${q.queuePosition || 1}` : `${date} • Diproses Admin`));
+              : (isQueued ? `${date} • Antrean #${Number(q.queuePosition || 1)}` : `${date} • Diproses Admin`));
         return `
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 14px; background:#0b1733; border:1px solid #1d3566; border-radius:8px; font-size:13px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; font-size:13px; color:#0f172a;">
             <div>
-              <strong style="color:#00d4ff;">${q.id}</strong> • ${q.grossDiamond} Diamond → <strong style="color:#4ade80;">${q.netUsdt} USDT</strong> (fee ${q.feePercent}%)
-              <div style="font-size:11px; color:#9db2d9;">${detailMeta}</div>
+              <strong style="color:#0284c7;">${escapeHtml(q.id)}</strong> • ${Number(q.grossDiamond)} Diamond → <strong style="color:#16a34a;">${Number(q.netUsdt)} USDT</strong> (fee ${Number(q.feePercent)}%)
+              <div style="font-size:11px; color:#64748b;">${escapeHtml(detailMeta)}</div>
             </div>
-            <span style="background:${statusColor}; color:#000; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:800;">${isHold ? 'HOLD (REVIEW)' : st.toUpperCase()}</span>
+            <span style="background:${badgeBg}; color:${badgeFg}; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:800;">${isHold ? 'HOLD (REVIEW)' : escapeHtml(st.toUpperCase())}</span>
           </div>
         `;
       }).join('');
@@ -608,7 +711,7 @@ async function loadWithdrawStatus() {
     console.error('Gagal memuat status withdraw gate:', err);
     const queueList = document.getElementById('withdrawQueueList');
     if (queueList) {
-      queueList.innerHTML = `<p style="color:#fca5a5; font-size:13px; margin:0;">⚠️ ${err?.message || 'Gagal memuat status withdraw dari server.'}</p>`;
+      queueList.innerHTML = `<p style="color:#b91c1c; font-size:13px; margin:0;">⚠️ ${escapeHtml(err?.message || 'Gagal memuat status withdraw dari server.')}</p>`;
     }
   }
 }
@@ -683,33 +786,34 @@ async function loadTransactions() {
     const res = await fetchServerLedger(20);
     entries = Array.isArray(res.entries) ? res.entries : [];
   } catch (err) {
-    list.innerHTML = '<p style="text-align:center; color:#f87171; padding:20px;">Gagal memuat Ledger dari server.</p>';
+    list.innerHTML = '<p style="text-align:center; color:#b91c1c; padding:20px;">Gagal memuat Ledger dari server.</p>';
     return;
   }
 
   if (entries.length === 0) {
-    list.innerHTML = '<p style="text-align:center; color:#9db2d9; padding:20px;">Belum ada catatan Ledger di server.</p>';
+    list.innerHTML = '<p style="text-align:center; color:#64748b; padding:20px;">Belum ada catatan Ledger di server.</p>';
     return;
   }
 
   list.innerHTML = `
-    <div style="margin-bottom:10px; font-size:12px; color:#86efac;">🔒 Ledger Server Permanen (hanya-baca, tidak dapat diedit atau dihapus)</div>
+    <div style="margin-bottom:10px; font-size:12px; color:#15803d; font-weight:600;">🔒 Ledger Server Permanen (hanya-baca, tidak dapat diedit atau dihapus)</div>
     ${entries.map(item => {
       const date = new Date(item.waktu).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
       const isMasuk = item.jenis_transaksi === 'masuk';
-      const badgeBg = isMasuk ? '#22c55e' : '#ef4444';
+      const badgeBg = isMasuk ? '#dcfce7' : '#fee2e2';
+      const badgeFg = isMasuk ? '#166534' : '#991b1b';
       const sign = isMasuk ? '+' : '-';
-      const unit = String(item.mata_uang || '').toUpperCase();
+      const unit = escapeHtml(String(item.mata_uang || '').toUpperCase());
       return `
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px; border-bottom:1px solid #1e3566; color:white;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px; border-bottom:1px solid #e2e8f0; color:#0f172a;">
           <div>
-            <div style="font-weight:bold; color:#00d4ff;">${item.keterangan || item.kategori}</div>
-            <div style="font-size:12px; color:#9db2d9;">${date} • Akun: ${item.akun}</div>
-            <div style="font-size:12px; color:#cbd5e1; margin-top:2px;">Saldo: ${Number(item.saldo_sebelum).toLocaleString('id-ID')} → <strong>${Number(item.saldo_sesudah).toLocaleString('id-ID')} ${unit}</strong></div>
+            <div style="font-weight:700; color:#0284c7;">${escapeHtml(item.keterangan || item.kategori)}</div>
+            <div style="font-size:12px; color:#64748b;">${escapeHtml(date)} • Akun: ${escapeHtml(item.akun)}</div>
+            <div style="font-size:12px; color:#475569; margin-top:2px;">Saldo: ${Number(item.saldo_sebelum).toLocaleString('id-ID')} → <strong>${Number(item.saldo_sesudah).toLocaleString('id-ID')} ${unit}</strong></div>
           </div>
           <div style="text-align:right; white-space:nowrap;">
-            <div style="font-weight:bold; color:${isMasuk ? '#86efac' : '#fca5a5'}; margin-bottom:4px;">${sign}${Number(item.jumlah).toLocaleString('id-ID')} ${unit}</div>
-            <span style="background:${badgeBg}; color:#000; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:bold;">${item.jenis_transaksi.toUpperCase()}</span>
+            <div style="font-weight:700; color:${isMasuk ? '#16a34a' : '#dc2626'}; margin-bottom:4px;">${sign}${Number(item.jumlah).toLocaleString('id-ID')} ${unit}</div>
+            <span style="background:${badgeBg}; color:${badgeFg}; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:700;">${escapeHtml(String(item.jenis_transaksi || '').toUpperCase())}</span>
           </div>
         </div>
       `;
@@ -719,6 +823,12 @@ async function loadTransactions() {
 
 document.addEventListener('DOMContentLoaded', async function() {
   try {
+    const amountEl = document.getElementById('exchangeAmount');
+    if (amountEl) {
+      amountEl.addEventListener('input', calculateExchange);
+      amountEl.addEventListener('change', calculateExchange);
+    }
+
     economyConfig = await loadEconomyConfig();
     renderWithdrawPolicyUI(economyConfig);
 
@@ -754,9 +864,9 @@ document.addEventListener('DOMContentLoaded', async function() {
       }
 
       userBalances = {
-        diamond: profile.diamonds || 0,
-        gold: profile.gold || 0,
-        currency: profile.currency || 0
+        diamond: Number(profile.diamonds || 0),
+        gold: Number(profile.gold || 0),
+        currency: Number(profile.currency || 0)
       };
       updateBalanceDisplays();
       refreshExchangePanel();

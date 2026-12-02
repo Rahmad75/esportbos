@@ -29,7 +29,7 @@
     <meta name="twitter:image" content="https://esportbos.com/logo-esportbos-banner.jpeg">
     <link rel="stylesheet" href="style.css">
 </head>
-<body class="dashboard-body" style="background: #070d1d;">
+<body class="dashboard-body">
 
     <nav class="top-navbar">
         <div class="navbar-left">
@@ -142,220 +142,238 @@
             </nav>
         </aside>
 
-        <main class="main-content" style="background: #0a1328; border-radius: 14px; padding: 20px;">
-            <div class="info-bar" style="background: #101d3b; border: 1px solid #1e3566;">
-                <span>📈 Financial Market (Turn-Based)</span>
-                <span>Pasar Mata Uang EsportBos</span>
+        <main class="main-content">
+            <div class="info-bar">
+                <span>📈 Financial Market</span>
+                <span>Pasar Mata Uang EsportBos (1 Diamond = 1.000 Gold = 1.000.000 Currency)</span>
             </div>
 
-            <div class="balance-overview" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin-bottom: 20px;">
-                <div class="balance-card diamond" style="background: #111f3f; padding: 20px; border-radius: 12px; display: flex; align-items: center; gap: 15px; color: white; border: 1px solid #1d3566; border-left: 4px solid #00d4ff;">
-                    <div class="balance-icon" style="font-size: 32px;">💎</div>
+            <div class="balance-overview">
+                <div class="balance-card diamond">
+                    <div class="balance-icon">💎</div>
                     <div class="balance-info">
-                        <span class="balance-label" style="display: block; color: #9db2d9; font-size: 12px;">Diamond</span>
-                        <span class="balance-value" id="diamondBalance" data-balance="diamond" style="display: block; font-size: 24px; font-weight: bold; color: #00d4ff;">0</span>
-                        <span class="balance-sub" style="font-size: 12px; color: #6e85b7;">Premium Currency</span>
+                        <span class="balance-label">Diamond</span>
+                        <span class="balance-value" id="diamondBalance" data-balance="diamond" style="color: #0284c7;">0</span>
+                        <span class="balance-sub">Premium Currency</span>
                     </div>
                 </div>
-                <div class="balance-card gold" style="background: #111f3f; padding: 20px; border-radius: 12px; display: flex; align-items: center; gap: 15px; color: white; border: 1px solid #1d3566; border-left: 4px solid #ffd700;">
-                    <div class="balance-icon" style="font-size: 32px;">🟡</div>
+                <div class="balance-card gold">
+                    <div class="balance-icon">🟡</div>
                     <div class="balance-info">
-                        <span class="balance-label" style="display: block; color: #9db2d9; font-size: 12px;">Gold</span>
-                        <span class="balance-value" id="goldBalance" data-balance="gold" style="display: block; font-size: 24px; font-weight: bold; color: #ffd700;">0</span>
-                        <span class="balance-sub" style="font-size: 12px; color: #6e85b7;">Global Currency</span>
+                        <span class="balance-label">Gold</span>
+                        <span class="balance-value" id="goldBalance" data-balance="gold" style="color: #d97706;">0</span>
+                        <span class="balance-sub">Global Currency</span>
                     </div>
                 </div>
-                <div class="balance-card currency" style="background: #111f3f; padding: 20px; border-radius: 12px; display: flex; align-items: center; gap: 15px; color: white; border: 1px solid #1d3566; border-left: 4px solid #28a745;">
-                    <div class="balance-icon" style="font-size: 32px;">🎟️</div>
+                <div class="balance-card currency">
+                    <div class="balance-icon">🎟️</div>
                     <div class="balance-info">
-                        <span class="balance-label" style="display: block; color: #9db2d9; font-size: 12px;">Currency</span>
-                        <span class="balance-value" id="currencyBalance" data-balance="currency" style="display: block; font-size: 24px; font-weight: bold; color: #28a745;">0</span>
-                        <span class="balance-sub" style="font-size: 12px; color: #6e85b7;">Local Currency</span>
+                        <span class="balance-label">Currency</span>
+                        <span class="balance-value" id="currencyBalance" data-balance="currency" style="color: #16a34a;">0</span>
+                        <span class="balance-sub">Local Currency</span>
                     </div>
                 </div>
             </div>
 
-            <!-- Panel Grafik Kurs Market Economy v2 -->
-            <div class="panel raised" style="background: #0f1b38; padding: 25px; border-radius: 15px; margin-bottom: 20px; color: white; border: 1px solid #1f3668;">
+            <!-- Panel Grafik Kurs Market Economy -->
+            <div class="panel raised" style="margin-bottom: 20px; border: 1px solid #e2e8f0;">
                 <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 14px;">
                     <div>
                         <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-                            <span id="marketTurnBadge" style="display: inline-block; padding: 6px 14px; background: #00d4ff; color: #061229; font-weight: 800; font-size: 13px; border-radius: 6px; letter-spacing: 0.8px;">TURN #1</span>
-                            <h3 style="margin: 0; font-size: 20px; color: #ffffff;">📊 Kurs Resmi Economy v2</h3>
+                            <span id="marketTurnBadge" style="display: inline-block; padding: 5px 12px; background: #0284c7; color: #ffffff; font-weight: 800; font-size: 12px; border-radius: 6px; letter-spacing: 0.6px;">TURN #1</span>
+                            <h3 style="margin: 0; font-size: 20px; color: #0f172a;">📊 Kurs Resmi EsportBos</h3>
                         </div>
-                        <p id="marketSubtitle" style="margin: 8px 0 0 0; font-size: 13px; color: #9db2d9;">Kurs tetap mengacu langsung ke economy.config.json (konversi satu arah: Currency → Gold → Diamond)</p>
+                        <p id="marketSubtitle" style="margin: 6px 0 0 0; font-size: 13px; color: #475569;">Kurs dasar: 1 Diamond = 1.000 Gold = 1.000.000 Currency</p>
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                        <div style="background: #13254d; border: 1px solid #24417a; border-radius: 8px; padding: 8px 12px; font-size: 12px;">
-                            <span style="color: #9db2d9;">1 Diamond =</span>
-                            <strong id="headerDiamondRate" style="color: #00d4ff; margin-left: 4px;">Memuat...</strong>
+                        <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 12px; font-size: 12px;">
+                            <span style="color: #475569;">1 Diamond =</span>
+                            <strong id="headerDiamondRate" style="color: #0284c7; margin-left: 4px;">1.000 Gold</strong>
                         </div>
-                        <div style="background: #13254d; border: 1px solid #24417a; border-radius: 8px; padding: 8px 12px; font-size: 12px;">
-                            <span style="color: #9db2d9;">1 Gold =</span>
-                            <strong id="headerGoldRate" style="color: #ffd700; margin-left: 4px;">Memuat...</strong>
+                        <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 12px; font-size: 12px;">
+                            <span style="color: #475569;">1 Gold =</span>
+                            <strong id="headerGoldRate" style="color: #d97706; margin-left: 4px;">1.000 Currency</strong>
                         </div>
-                        <button id="nextTurnBtn" onclick="handleNextTurn()" style="padding: 10px 18px; background: #ffd700; color: #071226; border: none; border-radius: 8px; font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 0 4px 12px rgba(255, 215, 0, 0.25);">⏭️ Next Turn</button>
+                        <button id="nextTurnBtn" type="button" onclick="handleNextTurn()" style="padding: 9px 16px; background: #f59e0b; color: #ffffff; border: none; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer;">⏭️ Next Turn</button>
                     </div>
                 </div>
 
-                <div id="marketNotification" style="display: none; margin-bottom: 14px; padding: 12px 16px; border-radius: 8px; background: #132a54; border-left: 4px solid #00d4ff; color: #e8f4ff; font-size: 14px; font-weight: 600;"></div>
+                <div id="marketNotification" style="display: none; margin-bottom: 14px; padding: 12px 16px; border-radius: 8px; background: #eff6ff; border-left: 4px solid #0284c7; color: #1e3a8a; font-size: 14px; font-weight: 600;"></div>
 
-                <div class="chart-container" style="background: #081226; border: 1px solid #1b315e; border-radius: 12px; padding: 14px;">
+                <div class="chart-container" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; margin-top: 0;">
                     <canvas id="marketChart" width="1000" height="320" style="width: 100%; height: auto; display: block;"></canvas>
                 </div>
 
                 <div class="chart-legend" style="display: flex; gap: 24px; justify-content: center; margin-top: 14px; flex-wrap: wrap;">
-                    <span class="legend-item" style="display: flex; align-items: center; gap: 8px; color: #d6e4ff; font-size: 13px;">
-                        <span style="width: 14px; height: 14px; background: #00d4ff; border-radius: 50%; display: inline-block;"></span>
-                        Diamond → Gold (<strong id="legendDiamondPrice" style="color: #00d4ff;">-</strong>)
+                    <span class="legend-item" style="display: flex; align-items: center; gap: 8px; color: #334155; font-size: 13px;">
+                        <span style="width: 12px; height: 12px; background: #0284c7; border-radius: 50%; display: inline-block;"></span>
+                        Diamond ↔ Gold (<strong id="legendDiamondPrice" style="color: #0284c7;">1 D = 1.000 G</strong>)
                     </span>
-                    <span class="legend-item" style="display: flex; align-items: center; gap: 8px; color: #d6e4ff; font-size: 13px;">
-                        <span style="width: 14px; height: 14px; background: #ffd700; border-radius: 50%; display: inline-block;"></span>
-                        Gold → Currency (<strong id="legendGoldPrice" style="color: #ffd700;">-</strong>)
+                    <span class="legend-item" style="display: flex; align-items: center; gap: 8px; color: #334155; font-size: 13px;">
+                        <span style="width: 12px; height: 12px; background: #d97706; border-radius: 50%; display: inline-block;"></span>
+                        Gold ↔ Currency (<strong id="legendGoldPrice" style="color: #d97706;">1 G = 1.000 C</strong>)
                     </span>
                 </div>
 
                 <!-- 5 Riwayat Perubahan Turn Terakhir -->
-                <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid #1e3566;">
-                    <h4 style="margin: 0 0 12px 0; font-size: 15px; color: #cfe0ff;">🕒 5 Riwayat Turn Terakhir</h4>
+                <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid #e2e8f0;">
+                    <h4 style="margin: 0 0 12px 0; font-size: 15px; color: #1e293b;">🕒 5 Riwayat Turn Terakhir</h4>
                     <div id="marketHistoryList" style="display: flex; flex-direction: column; gap: 8px;">
-                        <p style="color: #8da4cf; font-size: 13px; margin: 0;">Memuat riwayat turn...</p>
+                        <p style="color: #64748b; font-size: 13px; margin: 0;">Memuat riwayat turn...</p>
                     </div>
                 </div>
             </div>
 
-            <!-- Kartu Exchange di Bawah Grafik -->
-            <div class="panel raised" style="background: #0f1b38; padding: 25px; border-radius: 15px; margin-bottom: 20px; color: white; border: 1px solid #1f3668;">
-                <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px;">
+            <!-- Kartu Exchange -->
+            <div class="panel raised" style="margin-bottom: 20px; border: 1px solid #e2e8f0;">
+                <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px;">
                     <div>
-                        <h3 style="margin: 0;">💱 Konversi Satu Arah (Economy v2)</h3>
-                        <p id="exchangeSubtitle" class="info-text" style="color: #9db2d9; margin: 6px 0 0 0; font-size: 13px;">Memuat aturan konversi dari economy.config.json...</p>
+                        <h3 style="margin: 0; color: #0f172a;">💱 Tukar Mata Uang</h3>
+                        <p id="exchangeSubtitle" class="info-text" style="color: #475569; margin: 6px 0 0 0; font-size: 13px;">Kurs dasar 1 Diamond = 1.000 Gold = 1.000.000 Currency. Pajak 10% (Currency→Gold, Gold→Diamond) &amp; Pajak 5% (Diamond→Gold, Gold→Currency).</p>
                     </div>
-                    <div id="quickExchangeCard" style="background: #13254d; border: 1px solid #ffd700; border-radius: 10px; padding: 10px 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-                        <span id="quickExchangePreview" style="font-size: 14px; color: #ffd700; font-weight: 700;">Memuat simulasi konversi...</span>
-                        <button type="button" onclick="applyQuickMatchSample()" style="padding: 6px 12px; background: #ffd700; color: #071226; border: none; border-radius: 6px; font-weight: 700; font-size: 12px; cursor: pointer;">Isi Contoh 1 Match</button>
+                    <div id="quickExchangeCard" style="background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                        <span id="quickExchangePreview" style="font-size: 13px; color: #0369a1; font-weight: 700;">1.000 Currency → 0.90 Gold (Pajak 10%)</span>
+                        <button type="button" onclick="applyQuickMatchSample()" style="padding: 6px 12px; background: #0284c7; color: #ffffff; border: none; border-radius: 6px; font-weight: 700; font-size: 12px; cursor: pointer;">Isi Contoh 1.000</button>
                     </div>
                 </div>
 
-                <div class="exchange-box" id="exchangeBox" style="background: #132043; padding: 20px; border-radius: 12px; border: 1px solid #1e3566;">
-                    <div class="exchange-direction-tabs" style="display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap;">
-                        <button class="direction-tab active" data-direction="currency-gold" onclick="setExchangeDirection('currency-gold', this)" style="padding: 8px 16px; background: #00d4ff; color: #000; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">🎟️ Currency → 🟡 Gold</button>
-                        <button class="direction-tab" data-direction="gold-diamond" onclick="setExchangeDirection('gold-diamond', this)" style="padding: 8px 16px; background: #1e3260; color: white; border: none; border-radius: 6px; cursor: pointer;">🟡 Gold → 💎 Diamond</button>
-                        <button class="direction-tab" data-direction="diamond-currency" onclick="setExchangeDirection('diamond-currency', this)" style="padding: 8px 16px; background: #2b1d2e; color: #fca5a5; border: 1px solid #7f1d1d; border-radius: 6px; cursor: pointer;">🔒 Diamond → Currency (Diblokir)</button>
+                <div class="exchange-box" id="exchangeBox" style="background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0;">
+                    <!-- Saldo Currency, Gold, dan Diamond User di Atas Form -->
+                    <div id="exchangeUserBalancesBar" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px;">
+                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-left: 4px solid #16a34a; border-radius: 8px; padding: 12px 14px;">
+                            <div style="font-size: 12px; color: #64748b; font-weight: 600;">🎟️ Saldo Currency</div>
+                            <strong id="formCurrencyBalance" data-balance="currency" style="display: block; font-size: 18px; color: #16a34a; margin-top: 2px;">0</strong>
+                        </div>
+                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-left: 4px solid #f59e0b; border-radius: 8px; padding: 12px 14px;">
+                            <div style="font-size: 12px; color: #64748b; font-weight: 600;">🟡 Saldo Gold</div>
+                            <strong id="formGoldBalance" data-balance="gold" style="display: block; font-size: 18px; color: #d97706; margin-top: 2px;">0</strong>
+                        </div>
+                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-left: 4px solid #0284c7; border-radius: 8px; padding: 12px 14px;">
+                            <div style="font-size: 12px; color: #64748b; font-weight: 600;">💎 Saldo Diamond</div>
+                            <strong id="formDiamondBalance" data-balance="diamond" style="display: block; font-size: 18px; color: #0284c7; margin-top: 2px;">0</strong>
+                        </div>
                     </div>
 
-                    <div class="exchange-form" style="display: flex; flex-direction: column; gap: 15px; margin-top: 20px;">
-                        <div class="exchange-input-group">
-                            <label id="fromLabel" style="display: block; color: #9db2d9; font-size: 12px; margin-bottom: 5px;">Dari (Currency)</label>
-                            <input type="number" id="exchangeAmount" min="1" value="" placeholder="Masukkan jumlah" oninput="calculateExchange()" style="width: 100%; padding: 12px; background: #0a1734; color: white; border: 1px solid #27447f; border-radius: 6px; font-size: 16px;">
-                            <span class="balance-hint" id="fromBalance" style="display: block; color: #00d4ff; font-size: 12px; margin-top: 5px;">Saldo: 0 Currency</span>
+                    <!-- Hanya 4 Tab Tukar -->
+                    <div class="exchange-direction-tabs" style="display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap;">
+                        <button type="button" class="direction-tab active" data-direction="currency-gold" onclick="setExchangeDirection('currency-gold', this)" style="padding: 10px 16px; background: #0284c7; color: #ffffff; border: 1px solid #0284c7; border-radius: 8px; cursor: pointer; font-weight: 700;">🎟️ Currency ke Gold</button>
+                        <button type="button" class="direction-tab" data-direction="gold-diamond" onclick="setExchangeDirection('gold-diamond', this)" style="padding: 10px 16px; background: #ffffff; color: #334155; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer; font-weight: 600;">🟡 Gold ke Diamond</button>
+                        <button type="button" class="direction-tab" data-direction="diamond-gold" onclick="setExchangeDirection('diamond-gold', this)" style="padding: 10px 16px; background: #ffffff; color: #334155; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer; font-weight: 600;">💎 Diamond ke Gold</button>
+                        <button type="button" class="direction-tab" data-direction="gold-currency" onclick="setExchangeDirection('gold-currency', this)" style="padding: 10px 16px; background: #ffffff; color: #334155; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer; font-weight: 600;">🟡 Gold ke Currency</button>
+                    </div>
+
+                    <div class="exchange-form" style="display: flex; flex-direction: column; align-items: stretch; gap: 14px; margin-top: 10px;">
+                        <div class="exchange-input-group" style="width: 100%;">
+                            <label id="fromLabel" for="exchangeAmount" style="display: block; color: #334155; font-size: 13px; font-weight: 700; margin-bottom: 6px;">Dari (Currency)</label>
+                            <input type="number" id="exchangeAmount" min="0" step="any" value="" placeholder="Masukkan jumlah" oninput="calculateExchange()" style="width: 100%; padding: 12px 14px; background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 16px; box-sizing: border-box;">
+                            <span class="balance-hint" id="fromBalance" style="display: block; color: #0284c7; font-size: 12px; font-weight: 600; margin-top: 6px;">Saldo: 0 Currency</span>
                         </div>
 
-                        <div style="text-align: center; font-size: 24px; color: #00d4ff;">↓</div>
+                        <div style="text-align: center; font-size: 22px; color: #0284c7; font-weight: bold;">↓</div>
 
-                        <div class="exchange-input-group">
-                            <label id="toLabel" style="display: block; color: #9db2d9; font-size: 12px; margin-bottom: 5px;">Ke (Gold)</label>
-                            <input type="text" id="exchangeResult" readonly placeholder="Hasil bersih setelah biaya" style="width: 100%; padding: 12px; background: #0a1734; color: #ffd700; border: 1px solid #27447f; border-radius: 6px; font-size: 16px; font-weight: bold;">
-                            <div style="display: flex; justify-content: space-between; margin-top: 6px; flex-wrap: wrap; gap: 8px;">
-                                <span class="rate-info" id="rateInfo" style="color: #9db2d9; font-size: 12px;">Memuat kurs...</span>
-                                <span class="fee-info" id="feeInfo" style="color: #fbbf24; font-size: 12px;">Memuat biaya...</span>
+                        <div class="exchange-input-group" style="width: 100%;">
+                            <label id="toLabel" for="exchangeResult" style="display: block; color: #334155; font-size: 13px; font-weight: 700; margin-bottom: 6px;">Ke (Gold)</label>
+                            <input type="text" id="exchangeResult" readonly placeholder="Hasil setelah pajak" style="width: 100%; padding: 12px 14px; background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 16px; font-weight: 800; box-sizing: border-box;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px; flex-wrap: wrap; gap: 8px;">
+                                <span class="rate-info" id="rateInfo" style="color: #475569; font-size: 12px; margin-top: 0;">Kurs: 1.000 Currency = 1 Gold</span>
+                                <span class="fee-info" id="feeInfo" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a; padding: 3px 10px; border-radius: 6px; font-size: 12px; font-weight: 700; margin-top: 0;">Pajak 10%</span>
                             </div>
                         </div>
 
-                        <div id="exchangeFeedback" style="display: none; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;"></div>
+                        <div id="exchangeFeedback" style="display: none; padding: 12px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;"></div>
 
-                        <button id="executeExchangeBtn" class="btn-futuristic btn-large" onclick="executeExchange()" style="width: 100%; padding: 15px; background: #28a745; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 16px; margin-top: 4px;">💱 TUKAR SEKARANG</button>
+                        <button type="button" id="executeExchangeBtn" class="btn-futuristic btn-large" onclick="executeExchange()" style="width: 100%; padding: 14px; background: #16a34a; color: #ffffff; border: none; border-radius: 8px; font-weight: 800; cursor: pointer; font-size: 16px; margin-top: 4px;">💱 TUKAR SEKARANG</button>
                     </div>
                 </div>
             </div>
 
-            <div class="panel raised" style="background: #0f1b38; padding: 25px; border-radius: 15px; margin-bottom: 20px; color: white; border: 1px solid #1f3668;">
-                <h3>📜 Transaksi Terbaru</h3>
+            <div class="panel raised" style="margin-bottom: 20px; border: 1px solid #e2e8f0;">
+                <h3 style="color: #0f172a;">📜 Transaksi Terbaru</h3>
                 <div class="transaction-list" id="transactionList" style="margin-top: 15px;">
-                    <p style="text-align:center; color:#999; padding:20px;">Memuat transaksi...</p>
+                    <p style="text-align:center; color:#64748b; padding:20px;">Memuat transaksi...</p>
                 </div>
             </div>
 
-            <div class="panel raised" style="background: #0f1b38; padding: 25px; border-radius: 15px; color: white; border: 1px solid #1f3668;">
-                <h3>💸 Withdraw Diamond (Server Withdraw Gate)</h3>
-                <p id="withdrawSubtitle" class="info-text" style="color: #9db2d9; margin-bottom: 16px;">Memuat aturan withdraw dari economy.config.json...</p>
+            <div class="panel raised" style="border: 1px solid #e2e8f0;">
+                <h3 style="color: #0f172a;">💸 Withdraw Diamond (Server Withdraw Gate)</h3>
+                <p id="withdrawSubtitle" class="info-text" style="color: #475569; margin-bottom: 16px;">Memuat aturan withdraw dari economy.config.json...</p>
 
                 <!-- Checklist Syarat Withdraw (Divalidasi Server) -->
                 <div id="withdrawGateChecklist" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 18px;">
-                    <div style="background: #0a1734; border: 1px solid #1e3566; border-radius: 8px; padding: 10px 12px;">
-                        <div style="font-size: 11px; color: #9db2d9;">1. Umur Akun (Min 90 Hari)</div>
-                        <strong id="gateAgeStatus" style="font-size: 13px; color: #cbd5e1;">Memuat...</strong>
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px;">
+                        <div style="font-size: 11px; color: #64748b;">1. Umur Akun (Min 90 Hari)</div>
+                        <strong id="gateAgeStatus" style="font-size: 13px; color: #334155;">Memuat...</strong>
                     </div>
-                    <div style="background: #0a1734; border: 1px solid #1e3566; border-radius: 8px; padding: 10px 12px;">
-                        <div style="font-size: 11px; color: #9db2d9;">2. Verifikasi KYC</div>
-                        <strong id="gateKycStatus" style="font-size: 13px; color: #cbd5e1;">Memuat...</strong>
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px;">
+                        <div style="font-size: 11px; color: #64748b;">2. Verifikasi KYC</div>
+                        <strong id="gateKycStatus" style="font-size: 13px; color: #334155;">Memuat...</strong>
                     </div>
-                    <div style="background: #0a1734; border: 1px solid #1e3566; border-radius: 8px; padding: 10px 12px;">
-                        <div style="font-size: 11px; color: #9db2d9;">3. Saldo Minimum</div>
-                        <strong id="gateBalanceStatus" style="font-size: 13px; color: #cbd5e1;">Memuat...</strong>
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px;">
+                        <div style="font-size: 11px; color: #64748b;">3. Saldo Minimum</div>
+                        <strong id="gateBalanceStatus" style="font-size: 13px; color: #334155;">Memuat...</strong>
                     </div>
-                    <div style="background: #0a1734; border: 1px solid #1e3566; border-radius: 8px; padding: 10px 12px;">
-                        <div style="font-size: 11px; color: #9db2d9;">4. Request Aktif (Maks 1)</div>
-                        <strong id="gateActiveStatus" style="font-size: 13px; color: #cbd5e1;">Memuat...</strong>
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px;">
+                        <div style="font-size: 11px; color: #64748b;">4. Request Aktif (Maks 1)</div>
+                        <strong id="gateActiveStatus" style="font-size: 13px; color: #334155;">Memuat...</strong>
                     </div>
-                    <div style="background: #0a1734; border: 1px solid #1e3566; border-radius: 8px; padding: 10px 12px;">
-                        <div style="font-size: 11px; color: #9db2d9;">5. Cooldown (30 Hari)</div>
-                        <strong id="gateCooldownStatus" style="font-size: 13px; color: #cbd5e1;">Memuat...</strong>
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px;">
+                        <div style="font-size: 11px; color: #64748b;">5. Cooldown (30 Hari)</div>
+                        <strong id="gateCooldownStatus" style="font-size: 13px; color: #334155;">Memuat...</strong>
                     </div>
                 </div>
 
-                <div class="withdraw-box" style="background: #132043; padding: 20px; border-radius: 10px; display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: space-between; border: 1px solid #1e3566;">
-                    <div class="withdraw-info" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; flex: 1;">
-                        <div class="info-row" style="display: flex; justify-content: space-between; padding: 10px; background: #0a1734; border-radius: 5px;">
-                            <span style="color: #9db2d9;">Saldo Diamond:</span>
-                            <strong id="withdrawBalance" style="color: #00d4ff;">0</strong>
+                <div class="withdraw-box" style="background: #f8fafc; color: #0f172a; padding: 20px; border-radius: 12px; display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: space-between; border: 1px solid #e2e8f0; margin-top: 0;">
+                    <div class="withdraw-info" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; flex: 1; margin-bottom: 0;">
+                        <div class="info-row" style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px;">
+                            <span style="color: #64748b; font-size: 13px;">Saldo Diamond:</span>
+                            <strong id="withdrawBalance" style="color: #0284c7; font-size: 15px;">0</strong>
                         </div>
-                        <div class="info-row" style="display: flex; justify-content: space-between; padding: 10px; background: #0a1734; border-radius: 5px;">
-                            <span style="color: #9db2d9;">Minimum WD (gross):</span>
-                            <strong id="minWithdrawAmount" style="color: #fff;">-</strong>
+                        <div class="info-row" style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px;">
+                            <span style="color: #64748b; font-size: 13px;">Minimum WD (gross):</span>
+                            <strong id="minWithdrawAmount" style="color: #0f172a; font-size: 15px;">-</strong>
                         </div>
-                        <div class="info-row" style="display: flex; justify-content: space-between; padding: 10px; background: #0a1734; border-radius: 5px;">
-                            <span style="color: #9db2d9;">Fee Withdraw:</span>
-                            <strong id="withdrawFeeLabel" style="color: #ffd700;">-</strong>
+                        <div class="info-row" style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px;">
+                            <span style="color: #64748b; font-size: 13px;">Fee Withdraw:</span>
+                            <strong id="withdrawFeeLabel" style="color: #d97706; font-size: 15px;">-</strong>
                         </div>
-                        <div class="info-row" style="display: flex; justify-content: space-between; padding: 10px; background: #0a1734; border-radius: 5px;">
-                            <span style="color: #9db2d9;">Terima Bersih (net):</span>
-                            <strong id="withdrawNetUsdt" style="color: #28a745;">-</strong>
+                        <div class="info-row" style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px;">
+                            <span style="color: #64748b; font-size: 13px;">Terima Bersih (net):</span>
+                            <strong id="withdrawNetUsdt" style="color: #16a34a; font-size: 15px;">-</strong>
                         </div>
                     </div>
-                    <button id="requestWithdrawBtn" class="btn-futuristic btn-large" onclick="requestWithdraw()" style="padding: 15px 30px; background: #ff6b6b; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 16px; white-space: nowrap;">💸 Request Withdraw</button>
+                    <button id="requestWithdrawBtn" type="button" class="btn-futuristic btn-large" onclick="requestWithdraw()" style="width: auto; padding: 14px 26px; background: #ef4444; color: #ffffff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 15px; white-space: nowrap;">💸 Request Withdraw</button>
                 </div>
 
                 <div id="withdrawFeedback" style="display: none; margin-top: 14px; padding: 12px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;"></div>
 
                 <!-- Pengajuan KYC (wajib sebelum withdraw pertama) -->
-                <div id="kycBox" style="margin-top: 18px; padding: 16px; background: #0a1734; border: 1px solid #1e3566; border-radius: 10px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
-                        <h4 style="margin: 0; color: #00d4ff; font-size: 15px;">🪪 Verifikasi KYC (Wajib Sebelum Withdraw Pertama)</h4>
-                        <span id="kycBadge" style="font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 5px; background: #334155; color: #f8fafc;">BELUM VERIFIKASI</span>
+                <div id="kycBox" style="margin-top: 18px; padding: 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+                        <h4 style="margin: 0; color: #0284c7; font-size: 15px;">🪪 Verifikasi KYC (Wajib Sebelum Withdraw Pertama)</h4>
+                        <span id="kycBadge" style="font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 5px; background: #e2e8f0; color: #334155;">BELUM VERIFIKASI</span>
                     </div>
                     <div id="kycFormWrapper" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; align-items: end;">
                         <div>
-                            <label style="display: block; font-size: 11px; color: #9db2d9; margin-bottom: 4px;">Nama Lengkap (sesuai KTP)</label>
-                            <input type="text" id="kycFullName" placeholder="Nama lengkap" style="width: 100%; padding: 9px; background: #132043; color: white; border: 1px solid #27447f; border-radius: 6px; box-sizing: border-box;">
+                            <label style="display: block; font-size: 11px; color: #475569; font-weight: 600; margin-bottom: 4px;">Nama Lengkap (sesuai KTP)</label>
+                            <input type="text" id="kycFullName" placeholder="Nama lengkap" style="width: 100%; padding: 9px; background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
                         </div>
                         <div>
-                            <label style="display: block; font-size: 11px; color: #9db2d9; margin-bottom: 4px;">No. KTP / Paspor</label>
-                            <input type="text" id="kycIdNumber" placeholder="Nomor identitas" style="width: 100%; padding: 9px; background: #132043; color: white; border: 1px solid #27447f; border-radius: 6px; box-sizing: border-box;">
+                            <label style="display: block; font-size: 11px; color: #475569; font-weight: 600; margin-bottom: 4px;">No. KTP / Paspor</label>
+                            <input type="text" id="kycIdNumber" placeholder="Nomor identitas" style="width: 100%; padding: 9px; background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
                         </div>
                         <div>
-                            <label style="display: block; font-size: 11px; color: #9db2d9; margin-bottom: 4px;">Alamat Wallet USDT</label>
-                            <input type="text" id="kycWalletAddress" placeholder="Alamat dompet USDT (TRC20/BEP20)" style="width: 100%; padding: 9px; background: #132043; color: white; border: 1px solid #27447f; border-radius: 6px; box-sizing: border-box;">
+                            <label style="display: block; font-size: 11px; color: #475569; font-weight: 600; margin-bottom: 4px;">Alamat Wallet USDT</label>
+                            <input type="text" id="kycWalletAddress" placeholder="Alamat dompet USDT (TRC20/BEP20)" style="width: 100%; padding: 9px; background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
                         </div>
-                        <button type="button" onclick="handleKycSubmit()" style="padding: 10px 16px; background: #00d4ff; color: #061229; border: none; border-radius: 6px; font-weight: 800; cursor: pointer;">📤 Ajukan KYC</button>
+                        <button type="button" onclick="handleKycSubmit()" style="padding: 10px 16px; background: #0284c7; color: #ffffff; border: none; border-radius: 6px; font-weight: 700; cursor: pointer;">📤 Ajukan KYC</button>
                     </div>
                 </div>
 
                 <!-- Antrean Withdraw -->
                 <div style="margin-top: 18px;">
-                    <h4 style="margin: 0 0 10px 0; color: #cfe0ff; font-size: 15px;">⏳ Antrean Withdraw Anda (Queue)</h4>
+                    <h4 style="margin: 0 0 10px 0; color: #1e293b; font-size: 15px;">⏳ Antrean Withdraw Anda (Queue)</h4>
                     <div id="withdrawQueueList" style="display: flex; flex-direction: column; gap: 8px;">
-                        <p style="color: #8da4cf; font-size: 13px; margin: 0;">Belum ada request withdraw.</p>
+                        <p style="color: #64748b; font-size: 13px; margin: 0;">Belum ada request withdraw.</p>
                     </div>
                 </div>
             </div>

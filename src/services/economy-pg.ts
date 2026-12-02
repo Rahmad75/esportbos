@@ -173,6 +173,8 @@ interface EconomyConfig {
     listingFeePercent: number;
     currencyToGoldFeePercent: number;
     goldToDiamondFeePercent: number;
+    diamondToGoldFeePercent?: number;
+    goldToCurrencyFeePercent?: number;
   };
   matchReward: {
     perMatchCurrency: number;
@@ -2323,7 +2325,10 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     try {
       const cfg = loadConfig();
       const meta = normalizeRequestMeta(reqMeta);
-      const direction = String(body?.direction || '').trim();
+      const rawDirection = String(body?.direction || '').trim().toLowerCase();
+      const rawFrom = String(body?.from || '').trim().toLowerCase();
+      const rawTo = String(body?.to || '').trim().toLowerCase();
+      const direction = rawDirection || (rawFrom && rawTo ? `${rawFrom}-${rawTo}` : '');
       const amount = Number(body?.amount);
       const tampered = detectTamperedFields(body, [
         'rate',
@@ -2336,76 +2341,144 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         'user_id'
       ]);
 
-      if (direction === 'diamond-currency' || direction === 'diamond-gold' || direction === 'gold-currency') {
+      if (direction === 'diamond-currency' || direction === 'currency-diamond') {
         throw createHttpError(
-          403,
-          'Konversi balik ditolak server: Economy v2 hanya mengizinkan konversi satu arah (Currency → Gold → Diamond).',
-          'REVERSE_CONVERSION_BLOCKED'
+          400,
+          'Tidak bisa tukar langsung, tukar dulu Diamond ke Gold, lalu Gold ke Currency',
+          'DIRECT_CONVERSION_BLOCKED'
         );
       }
-      if (direction !== 'currency-gold' && direction !== 'gold-diamond') {
+
+      const allowedDirections = new Set(['currency-gold', 'gold-diamond', 'diamond-gold', 'gold-currency']);
+      if (!allowedDirections.has(direction)) {
         throw createHttpError(400, 'Arah konversi tidak valid.', 'INVALID_DIRECTION');
       }
       if (!Number.isFinite(amount) || amount <= 0) {
         throw createHttpError(400, 'Jumlah konversi harus lebih dari 0.', 'INVALID_AMOUNT');
       }
 
-      const fromKey: 'currency' | 'gold' = direction === 'currency-gold' ? 'currency' : 'gold';
-      const toKey: 'gold' | 'diamond' = direction === 'currency-gold' ? 'gold' : 'diamond';
-      const rate = direction === 'currency-gold' ? Number(cfg.rates.goldToCurrency) : Number(cfg.rates.diamondToGold);
-      const feePercent =
-        direction === 'currency-gold'
-          ? Number(cfg.fees.currencyToGoldFeePercent)
-          : Number(cfg.fees.goldToDiamondFeePercent);
-      const grossOut = amount / rate;
+      const deductAmount = round4(amount);
+      if (deductAmount <= 0) {
+        throw createHttpError(400, 'Jumlah konversi terlalu kecil.', 'AMOUNT_TOO_SMALL');
+      }
+
+      const diamondToGold = Number(cfg.rates.diamondToGold || 1000);
+      const goldToCurrency = Number(cfg.rates.goldToCurrency || 1000);
+
+      let fromKey: 'currency' | 'gold' | 'diamond';
+      let toKey: 'currency' | 'gold' | 'diamond';
+      let grossOut: number;
+      let feePercent: number;
+
+      if (direction === 'currency-gold') {
+        fromKey = 'currency';
+        toKey = 'gold';
+        grossOut = deductAmount / goldToCurrency;
+        feePercent = Number(cfg.fees.currencyToGoldFeePercent ?? 10);
+      } else if (direction === 'gold-diamond') {
+        fromKey = 'gold';
+        toKey = 'diamond';
+        grossOut = deductAmount / diamondToGold;
+        feePercent = Number(cfg.fees.goldToDiamondFeePercent ?? 10);
+      } else if (direction === 'diamond-gold') {
+        fromKey = 'diamond';
+        toKey = 'gold';
+        grossOut = deductAmount * diamondToGold;
+        feePercent = Number(cfg.fees.diamondToGoldFeePercent ?? 5);
+      } else {
+        fromKey = 'gold';
+        toKey = 'currency';
+        grossOut = deductAmount * goldToCurrency;
+        feePercent = Number(cfg.fees.goldToCurrencyFeePercent ?? 5);
+      }
+
       const feeOut = round4(grossOut * (feePercent / 100));
       const netOut = round4(grossOut - feeOut);
 
       if (netOut <= 0) {
-        throw createHttpError(400, 'Jumlah konversi terlalu kecil setelah biaya.', 'AMOUNT_TOO_SMALL');
+        throw createHttpError(400, 'Jumlah konversi terlalu kecil setelah pajak.', 'AMOUNT_TOO_SMALL');
       }
+
+      const readBalance = (row: ProfileRow, key: 'currency' | 'gold' | 'diamond') => {
+        if (key === 'currency') return round4(row.currency);
+        if (key === 'gold') return round4(row.gold);
+        return round4(row.diamond);
+      };
 
       return await db.transaction(async (tx) => {
         const row = await getOrCreateProfileTx(tx, authUser, cfg);
         const sec = normalizeSecurity(row.security);
         recordContextIntoSecurity(sec, meta);
 
-        const beforeFrom = round4(fromKey === 'currency' ? row.currency : row.gold);
-        if (beforeFrom < amount) {
+        const beforeFrom = readBalance(row, fromKey);
+        if (beforeFrom < deductAmount) {
           throw createHttpError(
             400,
-            `Saldo ${fromKey} tidak mencukupi (tersedia: ${beforeFrom}, dibutuhkan: ${amount}).`,
+            `Saldo ${fromKey} tidak mencukupi (tersedia: ${beforeFrom}, dibutuhkan: ${deductAmount}).`,
             'INSUFFICIENT_BALANCE'
           );
         }
 
-        const beforeTo = round4(toKey === 'gold' ? row.gold : row.diamond);
+        const beforeTo = readBalance(row, toKey);
         const nowMs = nowFn();
         const serverDt = new Date(nowMs);
         const convRef = `CNV-${nowMs}`;
 
+        const fromCol =
+          fromKey === 'currency' ? profiles.currency : fromKey === 'gold' ? profiles.gold : profiles.diamond;
+
+        let updateSet: Record<string, unknown>;
+        if (direction === 'currency-gold') {
+          updateSet = {
+            currency: sql`ROUND((COALESCE(${profiles.currency}, 0) - ${deductAmount})::numeric, 4)::double precision`,
+            gold: sql`ROUND((COALESCE(${profiles.gold}, 0) + ${netOut})::numeric, 4)::double precision`,
+            security: sec,
+            updatedAt: serverDt
+          };
+        } else if (direction === 'gold-diamond') {
+          updateSet = {
+            gold: sql`ROUND((COALESCE(${profiles.gold}, 0) - ${deductAmount})::numeric, 4)::double precision`,
+            diamond: sql`ROUND((COALESCE(${profiles.diamond}, 0) + ${netOut})::numeric, 4)::double precision`,
+            security: sec,
+            updatedAt: serverDt
+          };
+        } else if (direction === 'diamond-gold') {
+          updateSet = {
+            diamond: sql`ROUND((COALESCE(${profiles.diamond}, 0) - ${deductAmount})::numeric, 4)::double precision`,
+            gold: sql`ROUND((COALESCE(${profiles.gold}, 0) + ${netOut})::numeric, 4)::double precision`,
+            security: sec,
+            updatedAt: serverDt
+          };
+        } else {
+          updateSet = {
+            gold: sql`ROUND((COALESCE(${profiles.gold}, 0) - ${deductAmount})::numeric, 4)::double precision`,
+            currency: sql`ROUND((COALESCE(${profiles.currency}, 0) + ${netOut})::numeric, 4)::double precision`,
+            security: sec,
+            updatedAt: serverDt
+          };
+        }
+
         const [updatedRow] = await tx
           .update(profiles)
-          .set(
-            direction === 'currency-gold'
-              ? {
-                  currency: sql`ROUND((COALESCE(${profiles.currency}, 0) - ${amount})::numeric, 4)::double precision`,
-                  gold: sql`ROUND((COALESCE(${profiles.gold}, 0) + ${netOut})::numeric, 4)::double precision`,
-                  security: sec,
-                  updatedAt: serverDt
-                }
-              : {
-                  gold: sql`ROUND((COALESCE(${profiles.gold}, 0) - ${amount})::numeric, 4)::double precision`,
-                  diamond: sql`ROUND((COALESCE(${profiles.diamond}, 0) + ${netOut})::numeric, 4)::double precision`,
-                  security: sec,
-                  updatedAt: serverDt
-                }
+          .set(updateSet)
+          .where(
+            and(
+              eq(profiles.uid, authUser.uid),
+              sql`ROUND(COALESCE(${fromCol}, 0)::numeric, 4) >= ${deductAmount}`
+            )
           )
-          .where(eq(profiles.uid, authUser.uid))
           .returning();
 
-        const afterFrom = round4(fromKey === 'currency' ? updatedRow.currency : updatedRow.gold);
-        const afterTo = round4(toKey === 'gold' ? updatedRow.gold : updatedRow.diamond);
+        if (!updatedRow) {
+          throw createHttpError(
+            400,
+            `Saldo ${fromKey} tidak mencukupi (tersedia: ${beforeFrom}, dibutuhkan: ${deductAmount}).`,
+            'INSUFFICIENT_BALANCE'
+          );
+        }
+
+        const afterFrom = readBalance(updatedRow, fromKey);
+        const afterTo = readBalance(updatedRow, toKey);
 
         const outEntry = await insertImmutableLedgerTx(tx, {
           user_id: authUser.uid,
@@ -2413,12 +2486,12 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           jenis_transaksi: 'keluar',
           kategori: 'konversi_keluar',
           mata_uang: fromKey,
-          jumlah: round4(amount),
+          jumlah: deductAmount,
           fee: 0,
           saldo_sebelum: beforeFrom,
           saldo_sesudah: afterFrom,
           ref_id: convRef,
-          keterangan: `Konversi ${amount} ${fromKey.toUpperCase()} → ${netOut} ${toKey.toUpperCase()}`
+          keterangan: `Konversi ${deductAmount} ${fromKey.toUpperCase()} → ${netOut} ${toKey.toUpperCase()}`
         });
 
         const inEntry = await insertImmutableLedgerTx(tx, {
@@ -2432,7 +2505,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           saldo_sebelum: beforeTo,
           saldo_sesudah: afterTo,
           ref_id: convRef,
-          keterangan: `Hasil konversi ke ${toKey.toUpperCase()} (fee ${feePercent}% = ${feeOut} ${toKey.toUpperCase()})`
+          keterangan: `Hasil konversi ke ${toKey.toUpperCase()} (Pajak ${feePercent}% = ${feeOut} ${toKey.toUpperCase()})`
         });
 
         return {
@@ -2441,7 +2514,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           serverDateTime: serverDt.toISOString(),
           conversion: {
             direction,
-            amountFrom: round4(amount),
+            amountFrom: deductAmount,
             amountTo: netOut,
             feeAmount: feeOut,
             feePercent

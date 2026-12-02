@@ -71,9 +71,9 @@ export function getWeeklySinkBreakdown(cfg) {
 
 export function convertCurrencyToGold(cfg, currencyAmount) {
   const amount = Number(currencyAmount);
-  if (!Number.isFinite(amount) || amount <= 0) return { grossGold: 0, feeGold: 0, netGold: 0, feePercent: Number(cfg?.fees?.currencyToGoldFeePercent) };
-  const rate = Number(cfg.rates.goldToCurrency);
-  const feePercent = Number(cfg.fees.currencyToGoldFeePercent);
+  const feePercent = Number(cfg?.fees?.currencyToGoldFeePercent ?? 10);
+  if (!Number.isFinite(amount) || amount <= 0) return { grossGold: 0, feeGold: 0, netGold: 0, feePercent };
+  const rate = Number(cfg?.rates?.goldToCurrency ?? 1000);
   const grossGold = amount / rate;
   const feeGold = grossGold * (feePercent / 100);
   const netGold = grossGold - feeGold;
@@ -82,13 +82,35 @@ export function convertCurrencyToGold(cfg, currencyAmount) {
 
 export function convertGoldToDiamond(cfg, goldAmount) {
   const amount = Number(goldAmount);
-  if (!Number.isFinite(amount) || amount <= 0) return { grossDiamond: 0, feeDiamond: 0, netDiamond: 0, feePercent: Number(cfg?.fees?.goldToDiamondFeePercent) };
-  const rate = Number(cfg.rates.diamondToGold);
-  const feePercent = Number(cfg.fees.goldToDiamondFeePercent);
+  const feePercent = Number(cfg?.fees?.goldToDiamondFeePercent ?? 10);
+  if (!Number.isFinite(amount) || amount <= 0) return { grossDiamond: 0, feeDiamond: 0, netDiamond: 0, feePercent };
+  const rate = Number(cfg?.rates?.diamondToGold ?? 1000);
   const grossDiamond = amount / rate;
   const feeDiamond = grossDiamond * (feePercent / 100);
   const netDiamond = grossDiamond - feeDiamond;
   return { grossDiamond, feeDiamond, netDiamond, feePercent };
+}
+
+export function convertDiamondToGold(cfg, diamondAmount) {
+  const amount = Number(diamondAmount);
+  const feePercent = Number(cfg?.fees?.diamondToGoldFeePercent ?? 5);
+  if (!Number.isFinite(amount) || amount <= 0) return { grossGold: 0, feeGold: 0, netGold: 0, feePercent };
+  const rate = Number(cfg?.rates?.diamondToGold ?? 1000);
+  const grossGold = amount * rate;
+  const feeGold = grossGold * (feePercent / 100);
+  const netGold = grossGold - feeGold;
+  return { grossGold, feeGold, netGold, feePercent };
+}
+
+export function convertGoldToCurrency(cfg, goldAmount) {
+  const amount = Number(goldAmount);
+  const feePercent = Number(cfg?.fees?.goldToCurrencyFeePercent ?? 5);
+  if (!Number.isFinite(amount) || amount <= 0) return { grossCurrency: 0, feeCurrency: 0, netCurrency: 0, feePercent };
+  const rate = Number(cfg?.rates?.goldToCurrency ?? 1000);
+  const grossCurrency = amount * rate;
+  const feeCurrency = grossCurrency * (feePercent / 100);
+  const netCurrency = grossCurrency - feeCurrency;
+  return { grossCurrency, feeCurrency, netCurrency, feePercent };
 }
 
 export function getWithdrawSummary(cfg, diamondAmount) {
