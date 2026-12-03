@@ -118,7 +118,14 @@
             <div style="margin: 20px 0; display: flex; justify-content: center;">
                 <div id="turnstileContainer" data-sitekey="0x4AAAAAAEsqpET_2vCL9a-h"></div>
             </div>
-            <button type="submit" class="btn-futuristic btn-register">Buat Akun</button>
+            <div class="register-consent-box" id="registerConsentBox">
+                <label class="register-consent-label" for="registerAgreeTerms">
+                    <input type="checkbox" id="registerAgreeTerms" required autocomplete="off">
+                    <span>Saya menyetujui <a href="https://esportbos.com/terms-of-service.html" target="_blank" rel="noopener noreferrer">Terms of Service</a> dan <a href="https://esportbos.com/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a></span>
+                </label>
+                <div id="registerConsentError" class="register-consent-error" role="alert" style="display: none;"></div>
+            </div>
+            <button type="submit" id="registerSubmitBtn" class="btn-futuristic btn-register btn-register-locked" aria-disabled="true">Buat Akun</button>
             <div class="login-link">
                 Sudah punya akun? <a href="#" onclick="showLogin()">Login di sini</a>
             </div>
@@ -186,8 +193,8 @@
     <footer class="footer">
         <ul class="footer-links">
             <li><a href="about.html">Tentang Kami</a></li>
-            <li><a href="privacy.html">Privacy Policy</a></li>
-            <li><a href="terms.html">Terms of Service</a></li>
+            <li><a href="privacy-policy.html">Privacy Policy</a></li>
+            <li><a href="terms-of-service.html">Terms of Service</a></li>
         </ul>
         <div class="copyright">
             Copyright &copy; 2026 EsportBos.com - All Rights Reserved

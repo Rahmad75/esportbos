@@ -15,8 +15,101 @@ import {
 import { apiFetch } from './api-config.js';
 
 const TURNSTILE_ALLOWED_HOSTS = new Set(['esportbos.com', 'www.esportbos.com']);
+const REGISTER_CONSENT_ERROR_MSG = 'Harap centang persetujuan Terms dan Privacy Policy dulu';
 let turnstileScriptPromise = null;
 let turnstileWidgetId = null;
+
+function isRegisterConsentChecked() {
+  const checkbox = document.getElementById('registerAgreeTerms');
+  return Boolean(checkbox && checkbox.checked);
+}
+
+function hideRegisterConsentError() {
+  const errEl = document.getElementById('registerConsentError');
+  if (errEl) {
+    errEl.style.display = 'none';
+    errEl.textContent = '';
+  }
+}
+
+function showRegisterConsentError() {
+  const errEl = document.getElementById('registerConsentError');
+  if (errEl) {
+    errEl.textContent = REGISTER_CONSENT_ERROR_MSG;
+    errEl.style.display = 'block';
+  }
+  const checkbox = document.getElementById('registerAgreeTerms');
+  if (checkbox) {
+    checkbox.focus();
+  }
+  alert(REGISTER_CONSENT_ERROR_MSG);
+}
+
+function syncRegisterConsentState() {
+  const checkbox = document.getElementById('registerAgreeTerms');
+  const submitBtn = document.getElementById('registerSubmitBtn') || document.querySelector('#registerForm button[type="submit"]');
+  const agreed = Boolean(checkbox && checkbox.checked);
+
+  if (submitBtn) {
+    submitBtn.classList.toggle('btn-register-locked', !agreed);
+    submitBtn.setAttribute('aria-disabled', agreed ? 'false' : 'true');
+  }
+
+  if (agreed) {
+    hideRegisterConsentError();
+  }
+}
+
+function initRegisterConsentControls() {
+  const checkbox = document.getElementById('registerAgreeTerms');
+  const submitBtn = document.getElementById('registerSubmitBtn') || document.querySelector('#registerForm button[type="submit"]');
+  const registerForm = document.getElementById('registerForm');
+
+  if (!checkbox || checkbox.dataset.consentBound === 'true') {
+    syncRegisterConsentState();
+    return;
+  }
+
+  checkbox.dataset.consentBound = 'true';
+  checkbox.checked = false;
+  syncRegisterConsentState();
+
+  checkbox.addEventListener('change', () => {
+    syncRegisterConsentState();
+  });
+
+  document.querySelectorAll('.register-consent-label a').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      event.stopPropagation();
+    });
+  });
+
+  if (submitBtn) {
+    submitBtn.addEventListener('click', (event) => {
+      if (!isRegisterConsentChecked()) {
+        event.preventDefault();
+        event.stopPropagation();
+        showRegisterConsentError();
+      }
+    });
+  }
+
+  if (registerForm) {
+    registerForm.addEventListener('submit', (event) => {
+      if (!isRegisterConsentChecked()) {
+        event.preventDefault();
+        event.stopPropagation();
+        showRegisterConsentError();
+      }
+    }, true);
+  }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initRegisterConsentControls);
+} else {
+  initRegisterConsentControls();
+}
 
 function isTurnstileEnabledHost() {
   return TURNSTILE_ALLOWED_HOSTS.has(window.location.hostname.toLowerCase());
@@ -73,6 +166,10 @@ function showRegister() {
   const regEl = document.getElementById('register');
   if (loginEl) loginEl.style.display = 'none';
   if (regEl) regEl.style.display = 'block';
+  const checkbox = document.getElementById('registerAgreeTerms');
+  if (checkbox) checkbox.checked = false;
+  hideRegisterConsentError();
+  syncRegisterConsentState();
   initTurnstileWidget();
 }
 
@@ -81,6 +178,10 @@ function showLogin() {
   const loginEl = document.getElementById('login');
   if (regEl) regEl.style.display = 'none';
   if (loginEl) loginEl.style.display = 'block';
+  const checkbox = document.getElementById('registerAgreeTerms');
+  if (checkbox) checkbox.checked = false;
+  hideRegisterConsentError();
+  syncRegisterConsentState();
 }
 
 async function handleLogin() {
@@ -121,12 +222,17 @@ async function handleLogin() {
 }
 
 async function handleRegister() {
+  if (!isRegisterConsentChecked()) {
+    showRegisterConsentError();
+    return;
+  }
+
   const username = document.getElementById('registerUsername').value.trim();
   const email = document.getElementById('registerEmail').value.trim();
   const password = document.getElementById('registerPassword').value;
   const clubName = document.getElementById('registerClubName').value.trim();
   const referral = document.getElementById('registerReferral').value.trim();
-  const submitBtn = document.querySelector('#registerForm button[type="submit"]');
+  const submitBtn = document.getElementById('registerSubmitBtn') || document.querySelector('#registerForm button[type="submit"]');
   const originalText = submitBtn ? submitBtn.textContent : 'Buat Akun';
 
   if (!username || !email || !password || !clubName) {
@@ -215,6 +321,7 @@ async function handleRegister() {
       submitBtn.disabled = false;
       submitBtn.textContent = originalText;
     }
+    syncRegisterConsentState();
   }
 }
 

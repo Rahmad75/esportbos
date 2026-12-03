@@ -1110,7 +1110,8 @@
     ['Belum ada riwayat pendanaan. Pilih paket & kirim bukti transfer pertama Anda.', 'No funding history yet. Choose a package & submit your first transfer proof.', 'Belum ada sejarah pembiayaan. Pilih pakej & hantar bukti pindahan pertama anda.', 'अभी कोई फंडिंग इतिहास नहीं है। पैकेज चुनें और पहला ट्रांसफर प्रमाण भेजें।', 'Wala pang kasaysayan ng pagpopondo. Pumili ng pakete at magsumite ng resibo.', 'Chưa có lịch sử nạp quỹ. Hãy chọn gói và gửi chứng từ chuyển khoản đầu tiên.'],
     ['Pertandingan Selesai!', 'Match Completed!', 'Perlawanan Selesai!', 'मैच पूरा हुआ!', 'Tapos na ang Laban!', 'Trận đấu Kết thúc!'],
     ['Reward (Validasi Server):', 'Reward (Server Validated):', 'Ganjaran (Disahkan Pelayan):', 'पुरस्कार (सर्वर सत्यापित):', 'Premyo (Beripikado ng Server):', 'Phần thưởng (Máy chủ Xác thực):'],
-    ['Energi Terpakai:', 'Energy Used:', 'Tenaga Digunakan:', 'उपयोग की गई ऊर्जा:', 'Nagamit na Enerhiya:', 'Năng lượng Đã dùng:']
+    ['Energi Terpakai:', 'Energy Used:', 'Tenaga Digunakan:', 'उपयोग की गई ऊर्जा:', 'Nagamit na Enerhiya:', 'Năng lượng Đã dùng:'],
+    ['Harap centang persetujuan Terms dan Privacy Policy dulu', 'Please check the Terms and Privacy Policy agreement first', 'Sila tandakan persetujuan Terma dan Dasar Privasi dahulu', 'कृपया पहले नियम और गोपनीयता नीति की सहमति पर टिक करें', 'Pakilagay muna ang tsek sa pagsang-ayon sa Terms at Privacy Policy', 'Vui lòng đánh dấu đồng ý Điều khoản và Chính sách bảo mật trước']
   ];
 
   // Safe static innerHTML translations for paragraphs/list items with inline tags (strong, em, a, code)
@@ -1715,6 +1716,14 @@
       '<strong>अनिवार्य भोजन समय:</strong> क्लबों के पास सर्वर समय <code>00:00</code> (Snack), <code>06:00</code> (Breakfast), <code>12:00</code> (Lunch), और <code>18:00</code> (Dinner) पर 4 दैनिक भोजन समय होते हैं। भोजन छूटने पर खिलाड़ी की ऊर्जा और कौशल अपने आप कम हो जाते हैं।',
       '<strong>Wajib na Iskedyul ng Pagkain:</strong> May 4 na araw-araw na pagkain ang club sa oras ng server <code>00:00</code> (Snack), <code>06:00</code> (Breakfast), <code>12:00</code> (Lunch), at <code>18:00</code> (Dinner). Ang pagliban ay awtomatikong magbabawas ng enerhiya at skill.',
       '<strong>Lịch Ăn Bắt buộc:</strong> Câu lạc bộ có 4 khung giờ ăn hằng ngày theo giờ máy chủ <code>00:00</code> (Ăn nhẹ), <code>06:00</code> (Ăn sáng), <code>12:00</code> (Ăn trưa) và <code>18:00</code> (Ăn tối). Bỏ bữa sẽ tự động giảm năng lượng và kỹ năng tuyển thủ.'
+    ],
+    [
+      'Saya menyetujui <a href="https://esportbos.com/terms-of-service.html" target="_blank" rel="noopener noreferrer">Terms of Service</a> dan <a href="https://esportbos.com/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>',
+      'I agree to the <a href="https://esportbos.com/terms-of-service.html" target="_blank" rel="noopener noreferrer">Terms of Service</a> and <a href="https://esportbos.com/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>',
+      'Saya bersetuju dengan <a href="https://esportbos.com/terms-of-service.html" target="_blank" rel="noopener noreferrer">Terms of Service</a> dan <a href="https://esportbos.com/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>',
+      'मैं <a href="https://esportbos.com/terms-of-service.html" target="_blank" rel="noopener noreferrer">Terms of Service</a> और <a href="https://esportbos.com/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a> से सहमत हूँ',
+      'Sumasang-ayon ako sa <a href="https://esportbos.com/terms-of-service.html" target="_blank" rel="noopener noreferrer">Terms of Service</a> at <a href="https://esportbos.com/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>',
+      'Tôi đồng ý với <a href="https://esportbos.com/terms-of-service.html" target="_blank" rel="noopener noreferrer">Terms of Service</a> và <a href="https://esportbos.com/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>'
     ]
   ];
 
