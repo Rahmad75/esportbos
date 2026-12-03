@@ -33,6 +33,7 @@ body {
 
 .nav-links {
     display: flex;
+    align-items: center;
     gap: 30px;
     list-style: none;
 }
@@ -7016,4 +7017,127 @@ body.legal-body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ===== MULTI-LANGUAGE SWITCHER (LIGHT THEME, TOP-RIGHT NAVBAR) ===== */
+.lang-switcher-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  z-index: 250;
+}
+
+.lang-switcher-nav-item {
+  list-style: none;
+}
+
+.lang-switcher-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 5px 10px;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 20px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.lang-switcher-btn:hover {
+  background: #f8fafc;
+  border-color: #0284c7;
+  box-shadow: 0 3px 10px rgba(2, 132, 199, 0.15);
+}
+
+.lang-switcher-flag {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.lang-switcher-code {
+  letter-spacing: 0.3px;
+}
+
+.lang-switcher-caret {
+  font-size: 10px;
+  color: #64748b;
+  margin-left: 1px;
+}
+
+.lang-switcher-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 176px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 9999;
+}
+
+.lang-switcher-wrap.open .lang-switcher-menu {
+  display: flex;
+}
+
+.lang-switcher-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  background: transparent;
+  color: #0f172a;
+  border: none;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.lang-switcher-option:hover {
+  background: #f1f5f9;
+}
+
+.lang-switcher-option.active {
+  background: #e0f2fe;
+  color: #0369a1;
+  font-weight: 700;
+}
+
+.lang-opt-flag {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.lang-opt-label {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.lang-opt-check {
+  font-size: 12px;
+  color: #0284c7;
+  opacity: 0;
+}
+
+.lang-switcher-option.active .lang-opt-check {
+  opacity: 1;
+}
+
 
