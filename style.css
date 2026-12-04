@@ -9,8 +9,18 @@ body {
     background: #f5f5f5;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     min-width: 1200px;
-    color: #333;
-} 
+    color: #111111;
+}
+
+::selection {
+    background: #0f4c81;
+    color: #ffffff;
+}
+
+::-moz-selection {
+    background: #0f4c81;
+    color: #ffffff;
+}
 
 /* ===== NAVBAR (Landing Page) ===== */
 .navbar {
@@ -40,14 +50,14 @@ body {
 
 .nav-links a {
     text-decoration: none;
-    color: #333;
+    color: #111111;
     font-weight: 600;
     font-size: 16px;
     transition: color 0.3s;
 }
 
 .nav-links a:hover {
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 /* ===== HERO SECTION ===== */
@@ -102,12 +112,18 @@ body {
     margin: -60px auto 60px;
     position: relative;
     z-index: 10;
+    color: #111111;
 }
 
 .login-panel h2 {
     text-align: center;
     margin-bottom: 30px;
     font-size: 28px;
+    color: #111111;
+}
+
+.login-panel label {
+    color: #111111;
 }
 
 .form-group {
@@ -120,8 +136,13 @@ body {
     border: none;
     border-radius: 8px;
     background: #f0f0f0;
+    color: #111111;
     box-shadow: inset 3px 3px 6px #d1d3d8, inset -3px -3px 6px #ffffff;
     font-size: 16px;
+}
+
+.form-group input::placeholder {
+    color: #4b5563;
 }
 
 .form-group input:focus {
@@ -131,15 +152,15 @@ body {
 
 /* ===== TOMBOL FUTURISTIK ===== */
 .btn-futuristic {
-    background: linear-gradient(135deg, #00d4ff 0%, #0099ff 100%);
-    color: white;
+    background: linear-gradient(135deg, #0369a1 0%, #1d4ed8 100%);
+    color: #ffffff;
     border: none;
     border-radius: 8px;
     padding: 16px 40px;
     font-size: 18px;
     font-weight: bold;
     cursor: pointer;
-    box-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
+    box-shadow: 0 4px 14px rgba(29, 78, 216, 0.32);
     transition: all 0.3s;
     text-transform: uppercase;
     letter-spacing: 1px;
@@ -148,29 +169,31 @@ body {
 }
 
 .btn-futuristic:hover {
-    box-shadow: 0 0 30px rgba(0, 212, 255, 0.7);
+    box-shadow: 0 6px 20px rgba(29, 78, 216, 0.45);
     transform: translateY(-2px);
 }
 
 .btn-register {
-    background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
-    box-shadow: 0 0 20px rgba(255, 107, 107, 0.5);
+    background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+    box-shadow: 0 4px 14px rgba(185, 28, 28, 0.32);
 }
 
 .login-divider {
     text-align: center;
     margin: 20px 0;
-    color: #999;
+    color: #222222;
+    font-weight: 600;
 }
 
 .login-link {
     text-align: center;
     margin-top: 20px;
+    color: #222222;
 }
 
 .login-link a {
-    color: #00d4ff;
-    text-decoration: none;
+    color: #0f4c81;
+    text-decoration: underline;
     font-weight: bold;
 }
 
@@ -227,12 +250,12 @@ body {
 
 .testimonial-author {
     font-weight: bold;
-    color: #00d4ff;
+    color: #0f4c81;
     text-align: right;
 }
 
 .stars {
-    color: #ffd700;
+    color: #b45309;
     margin-bottom: 10px;
     font-size: 20px;
 }
@@ -330,11 +353,13 @@ body {
 
 .dashboard-body {
     background: #e8ecf1;
+    color: #111111;
 }
 
 /* Top Navbar Dashboard */
 .top-navbar {
     background: #ffffff;
+    color: #111111;
     height: 70px;
     display: flex;
     align-items: center;
@@ -361,8 +386,13 @@ body {
     border: none;
     border-radius: 20px;
     background: #f0f0f0;
+    color: #111111;
     width: 300px;
     box-shadow: inset 2px 2px 4px #d1d3d8;
+}
+
+.search-box input::placeholder {
+    color: #4b5563;
 }
 
 .navbar-right {
@@ -371,8 +401,12 @@ body {
     gap: 15px;
 }
 
-.stat-badge {
+.stat-badge,
+a.stat-badge,
+a.stat-badge:visited {
     background: #f0f0f0;
+    color: #111111;
+    text-decoration: none;
     padding: 8px 15px;
     border-radius: 20px;
     font-size: 13px;
@@ -380,15 +414,16 @@ body {
     box-shadow: 3px 3px 6px #d1d3d8, -3px -3px 6px #ffffff;
 }
 
-.stat-badge.notif { background: #fff3cd; }
-.stat-badge.task { background: #d4edda; }
-.stat-badge.message { background: #d1ecf1; }
+.stat-badge.notif { background: #fff3cd; color: #111111; }
+.stat-badge.task { background: #d4edda; color: #111111; }
+.stat-badge.message { background: #d1ecf1; color: #111111; }
 
 .user-profile {
     display: flex;
     align-items: center;
     gap: 10px;
     font-weight: bold;
+    color: #111111;
 }
 
 .user-profile img {
@@ -415,6 +450,7 @@ body {
 
 .team-info-panel {
     background: #f8f9fa;
+    color: #111111;
     border-radius: 10px;
     padding: 15px;
     margin-bottom: 20px;
@@ -430,15 +466,30 @@ body {
 .team-name {
     text-align: center;
     font-size: 18px;
-    color: #00d4ff;
+    font-weight: 800;
+    color: #111111;
     margin-bottom: 5px;
 }
 
 .team-rank {
     text-align: center;
     font-size: 13px;
-    color: #666;
+    font-weight: 600;
+    color: #222222;
     margin-bottom: 15px;
+}
+
+.team-popularity,
+.team-moral {
+    color: #111111;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.team-popularity span,
+.team-moral span {
+    color: #111111;
+    font-weight: 600;
 }
 
 .pop-bar, .moral-bar {
@@ -451,34 +502,43 @@ body {
 
 .pop-fill {
     height: 100%;
-    background: linear-gradient(90deg, #00d4ff, #0099ff);
+    background: linear-gradient(90deg, #0369a1, #1d4ed8);
 }
 
 .moral-fill {
     height: 100%;
-    background: linear-gradient(90deg, #28a745, #20c997);
+    background: linear-gradient(90deg, #16a34a, #15803d);
 }
 
 .team-stats {
     margin: 15px 0;
     font-size: 13px;
+    color: #111111;
+    font-weight: 600;
 }
 
 .stat-row {
     padding: 5px 0;
     border-bottom: 1px solid #e0e0e0;
+    color: #111111;
+    font-weight: 600;
+}
+
+.stat-row strong {
+    color: #111111;
+    font-weight: 800;
 }
 
 .btn-pendanaan {
     width: 100%;
     padding: 10px;
-    background: linear-gradient(135deg, #00d4ff, #0099ff);
-    color: white;
+    background: linear-gradient(135deg, #0369a1, #1d4ed8);
+    color: #ffffff;
     border: none;
     border-radius: 6px;
     cursor: pointer;
     font-weight: bold;
-    box-shadow: 0 0 15px rgba(0, 212, 255, 0.4);
+    box-shadow: 0 4px 12px rgba(29, 78, 216, 0.25);
 }
 
 /* Sidebar Menu */
@@ -491,7 +551,7 @@ body {
 .menu-item {
     padding: 12px 15px;
     text-decoration: none;
-    color: #333;
+    color: #222222;
     border-radius: 8px;
     font-weight: 600;
     transition: all 0.2s;
@@ -499,14 +559,14 @@ body {
 }
 
 .menu-item:hover {
-    background: #f0f0f0;
-    color: #00d4ff;
+    background: #e2e8f0;
+    color: #111111;
 }
 
 .menu-item.active {
-    background: linear-gradient(135deg, #00d4ff, #0099ff);
-    color: white;
-    box-shadow: 0 0 15px rgba(0, 212, 255, 0.4);
+    background: linear-gradient(135deg, #1e3a8a, #1d4ed8);
+    color: #ffffff !important;
+    box-shadow: 0 4px 14px rgba(30, 58, 138, 0.35);
 }
 
 .social-icons {
@@ -537,6 +597,8 @@ body {
 
 .info-bar {
     background: #ffffff;
+    color: #111111;
+    font-weight: 600;
     padding: 10px 20px;
     border-radius: 8px;
     margin-bottom: 20px;
@@ -556,6 +618,7 @@ body {
 
 .panel {
     background: #ffffff;
+    color: #111111;
     border-radius: 10px;
     padding: 20px;
 }
@@ -566,7 +629,7 @@ body {
 
 .panel h4 {
     margin-bottom: 15px;
-    color: #333;
+    color: #111111;
     font-size: 16px;
 }
 
@@ -576,6 +639,7 @@ body {
     align-items: center;
     padding: 15px;
     background: #f8f9fa;
+    color: #111111;
     border-radius: 8px;
     margin-bottom: 10px;
 }
@@ -583,22 +647,23 @@ body {
 .match-result .score {
     font-weight: bold;
     font-size: 20px;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .match-info {
     font-size: 12px;
-    color: #666;
+    color: #222222;
     text-align: center;
 }
 
 .competition-info {
     font-size: 14px;
+    color: #111111;
 }
 
 .badge {
-    background: #00d4ff;
-    color: white;
+    background: #0f4c81;
+    color: #ffffff;
     padding: 2px 8px;
     border-radius: 10px;
     font-size: 12px;
@@ -615,6 +680,7 @@ body {
     padding: 10px 25px;
     border: none;
     background: #ffffff;
+    color: #222222;
     border-radius: 8px;
     cursor: pointer;
     font-weight: 600;
@@ -622,9 +688,9 @@ body {
 }
 
 .tab-btn.active {
-    background: linear-gradient(135deg, #00d4ff, #0099ff);
-    color: white;
-    box-shadow: 0 0 15px rgba(0, 212, 255, 0.4);
+    background: linear-gradient(135deg, #1e3a8a, #1d4ed8);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(30, 58, 138, 0.3);
 }
 
 /* Content Grid */
@@ -638,7 +704,7 @@ body {
 .panel h3 {
     margin-bottom: 15px;
     font-size: 18px;
-    color: #333;
+    color: #111111;
 }
 
 /* Tables */
@@ -653,6 +719,7 @@ body {
     grid-template-columns: 1fr 1fr 1fr;
     padding: 10px;
     background: #f0f0f0;
+    color: #111111;
     border-radius: 6px;
     font-weight: bold;
     font-size: 13px;
@@ -672,6 +739,7 @@ body {
     padding: 10px;
     border-radius: 6px;
     font-size: 13px;
+    color: #111111;
     transition: background 0.2s;
 }
 
@@ -721,7 +789,7 @@ body {
 }
 
 .forum-time {
-    color: #999;
+    color: #222222;
     font-size: 12px;
     margin-left: 10px;
 }
@@ -790,8 +858,8 @@ body {
 .btn-logout {
     margin-left: 10px;
     padding: 5px 12px;
-    background: #ff6b6b;
-    color: white;
+    background: #dc2626;
+    color: #ffffff;
     border: none;
     border-radius: 5px;
     cursor: pointer;
@@ -799,7 +867,7 @@ body {
 }
 
 .btn-logout:hover {
-    background: #ee5a6f;
+    background: #b91c1c;
 }
 
 /* Roster Grid */
@@ -861,11 +929,11 @@ body {
 .player-name {
     font-size: 20px;
     margin-bottom: 5px;
-    color: #333;
+    color: #111111;
 }
 
 .player-position {
-    color: #00d4ff;
+    color: #0f4c81;
     font-weight: bold;
     font-size: 14px;
     margin-bottom: 10px;
@@ -876,7 +944,7 @@ body {
     justify-content: center;
     gap: 15px;
     font-size: 13px;
-    color: #666;
+    color: #222222;
     margin-bottom: 15px;
 }
 
@@ -897,7 +965,7 @@ body {
 
 .stat-label {
     font-weight: bold;
-    color: #666;
+    color: #222222;
 }
 
 .stat-bar {
@@ -909,13 +977,13 @@ body {
 
 .stat-fill {
     height: 100%;
-    background: linear-gradient(90deg, #00d4ff, #0099ff);
+    background: linear-gradient(90deg, #0369a1, #1d4ed8);
     border-radius: 3px;
 }
 
 .stat-value {
     font-weight: bold;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .player-footer {
@@ -928,13 +996,13 @@ body {
 
 .player-rating {
     font-weight: bold;
-    color: #ffd700;
+    color: #b45309;
 }
 
 .btn-detail {
     padding: 5px 15px;
-    background: linear-gradient(135deg, #00d4ff, #0099ff);
-    color: white;
+    background: linear-gradient(135deg, #0369a1, #1d4ed8);
+    color: #ffffff;
     border: none;
     border-radius: 5px;
     cursor: pointer;
@@ -943,7 +1011,7 @@ body {
 }
 
 .btn-detail:hover {
-    box-shadow: 0 0 15px rgba(0, 212, 255, 0.6);
+    box-shadow: 0 4px 12px rgba(29, 78, 216, 0.35);
 }
 
 /* Modal */
@@ -960,13 +1028,14 @@ body {
 }
 
 .modal-content {
-    background: white;
+    background: #ffffff;
+    color: #111111;
     margin: 50px auto;
     padding: 30px;
     border-radius: 12px;
     max-width: 600px;
     position: relative;
-    box-shadow: 0 0 30px rgba(0, 212, 255, 0.5);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.25);
 }
 
 .modal-close {
@@ -975,11 +1044,11 @@ body {
     right: 20px;
     font-size: 30px;
     cursor: pointer;
-    color: #999;
+    color: #222222;
 }
 
 .modal-close:hover {
-    color: #ff6b6b;
+    color: #dc2626;
 }
 
 .player-detail-header {
@@ -995,17 +1064,17 @@ body {
     width: 120px;
     height: 120px;
     border-radius: 50%;
-    border: 4px solid #00d4ff;
-    box-shadow: 0 0 25px rgba(0, 212, 255, 0.5);
+    border: 4px solid #0f4c81;
+    box-shadow: 0 0 20px rgba(15, 76, 129, 0.25);
 }
 
 .player-detail-header h2 {
     margin-bottom: 5px;
-    color: #333;
+    color: #111111;
 }
 
 .player-position-large {
-    color: #00d4ff;
+    color: #0f4c81;
     font-weight: bold;
     margin-bottom: 5px;
 }
@@ -1016,7 +1085,7 @@ body {
 
 .player-stats-detail h3, .player-contract-info h3 {
     margin-bottom: 15px;
-    color: #333;
+    color: #111111;
 }
 
 .stat-detail-row {
@@ -1036,7 +1105,7 @@ body {
 
 .stat-bar-large .stat-fill {
     height: 100%;
-    background: linear-gradient(90deg, #00d4ff, #0099ff);
+    background: linear-gradient(90deg, #0369a1, #1d4ed8);
 }
 
 .contract-grid {
@@ -1055,7 +1124,7 @@ body {
 .contract-label {
     display: block;
     font-size: 12px;
-    color: #666;
+    color: #222222;
     margin-bottom: 5px;
 }
 
@@ -1063,7 +1132,7 @@ body {
     display: block;
     font-size: 18px;
     font-weight: bold;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .player-actions {
@@ -1119,15 +1188,14 @@ body {
 .vs-text {
     font-size: 48px;
     font-weight: 900;
-    color: #00d4ff;
-    text-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
+    color: #0f4c81;
     margin-bottom: 10px;
 }
 
 .match-timer {
     font-size: 24px;
     font-weight: bold;
-    color: #ff6b6b;
+    color: #b91c1c;
     margin-bottom: 15px;
 }
 
@@ -1144,7 +1212,7 @@ body {
 
 .tactic-option label {
     display: block;
-    color: white;
+    color: #111111;
     font-weight: bold;
     margin-bottom: 8px;
     font-size: 14px;
@@ -1154,9 +1222,10 @@ body {
     width: 100%;
     padding: 10px;
     border-radius: 6px;
-    border: none;
+    border: 1px solid #cbd5e1;
     font-size: 14px;
-    background: white;
+    background: #ffffff;
+    color: #111111;
     cursor: pointer;
 }
 
@@ -1173,26 +1242,27 @@ body {
     padding: 15px;
     background: #f8f9fa;
     border-radius: 8px;
-    border-left: 4px solid #00d4ff;
+    border-left: 4px solid #0f4c81;
     align-items: center;
 }
 
 .schedule-item.away {
-    border-left-color: #ff6b6b;
+    border-left-color: #dc2626;
 }
 
 .schedule-day {
     font-weight: bold;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .schedule-opponent {
     font-size: 16px;
+    color: #111111;
 }
 
 .schedule-time {
     text-align: right;
-    color: #666;
+    color: #222222;
 }
 
 /* Standings Table */
@@ -1200,6 +1270,7 @@ body {
     width: 100%;
     border-collapse: collapse;
     margin-top: 15px;
+    color: #111111;
 }
 
 .standings-table th,
@@ -1211,6 +1282,7 @@ body {
 
 .standings-table th {
     background: #f0f0f0;
+    color: #111111;
     font-weight: bold;
 }
 
@@ -1256,13 +1328,13 @@ body {
 .score-number {
     font-size: 48px;
     font-weight: 900;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .score-vs {
     font-size: 36px;
     font-weight: bold;
-    color: #999;
+    color: #222222;
 }
 
 .maps-result, .match-highlights {
@@ -1311,7 +1383,7 @@ body {
 
 .highlight-map {
     font-weight: bold;
-    color: #00d4ff;
+    color: #0f4c81;
     min-width: 60px;
 }
 
@@ -1358,7 +1430,7 @@ body {
 
 .history-date {
     text-align: right;
-    color: #666;
+    color: #222222;
     font-size: 13px;
 }
 /* ===== LIVE MATCH SIMULATION ===== */
@@ -1368,10 +1440,10 @@ body {
     justify-content: space-between;
     align-items: center;
     padding: 15px;
-    background: linear-gradient(135deg, #00d4ff, #0099ff);
+    background: linear-gradient(135deg, #0369a1, #1d4ed8);
     border-radius: 8px;
     margin-bottom: 20px;
-    color: white;
+    color: #ffffff;
 }
 
 .map-indicator {
@@ -1388,7 +1460,7 @@ body {
     text-align: center;
     font-size: 28px;
     font-weight: bold;
-    color: #00d4ff;
+    color: #0f4c81;
     margin: 20px 0;
     font-family: 'Courier New', monospace;
 }
@@ -1404,7 +1476,7 @@ body {
 
 .progress-bar {
     height: 100%;
-    background: linear-gradient(90deg, #00d4ff, #0099ff);
+    background: linear-gradient(90deg, #0369a1, #1d4ed8);
     width: 0%;
     transition: width 0.1s;
 }
@@ -1435,12 +1507,12 @@ body {
 .live-score-item .score-value {
     font-size: 36px;
     font-weight: 900;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .live-score-item .score-label {
     font-size: 12px;
-    color: #666;
+    color: #222222;
     font-weight: bold;
 }
 
@@ -1552,7 +1624,7 @@ body {
 .map-score .score {
     font-size: 36px;
     font-weight: 900;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .map-stats {
@@ -1570,7 +1642,7 @@ body {
 }
 
 .map-score-update p {
-    color: #00d4ff;
+    color: #0f4c81;
 }
 /* ===== MLBB STYLE MINI MAP ===== */
 .mlbb-minimap {
@@ -1650,7 +1722,7 @@ body {
 /* ===== HALAMAN TAKTIK ===== */
 
 .info-text {
-    color: #666;
+    color: #222222;
     font-size: 14px;
     margin-bottom: 20px;
 }
@@ -1784,7 +1856,7 @@ body {
 
 .formation-info h4 {
     margin-bottom: 15px;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .roster-list {
@@ -1802,16 +1874,17 @@ body {
     padding: 10px;
     background: white;
     border-radius: 8px;
-    border-left: 4px solid #00d4ff;
+    border-left: 4px solid #0f4c81;
 }
 
 .roster-pos {
     font-weight: bold;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .roster-player {
     font-weight: 600;
+    color: #111111;
 }
 
 /* Sliders */
@@ -1824,6 +1897,7 @@ body {
     font-weight: bold;
     margin-bottom: 10px;
     font-size: 16px;
+    color: #111111;
 }
 
 .slider-container {
@@ -1837,7 +1911,7 @@ body {
     width: 100%;
     height: 8px;
     -webkit-appearance: none;
-    background: linear-gradient(90deg, #00d4ff, #0099ff);
+    background: linear-gradient(90deg, #0369a1, #1d4ed8);
     border-radius: 4px;
     outline: none;
 }
@@ -1847,7 +1921,7 @@ body {
     width: 20px;
     height: 20px;
     background: white;
-    border: 3px solid #00d4ff;
+    border: 3px solid #0f4c81;
     border-radius: 50%;
     cursor: pointer;
 }
@@ -1856,7 +1930,7 @@ body {
     margin-top: 8px;
     text-align: center;
     font-weight: bold;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 /* Objectives */
@@ -1961,8 +2035,8 @@ body {
 }
 
 .preset-card.custom {
-    background: linear-gradient(135deg, #00d4ff, #0099ff);
-    color: white;
+    background: linear-gradient(135deg, #0369a1, #1d4ed8);
+    color: #ffffff;
 }
 
 .preset-icon {
@@ -1979,12 +2053,12 @@ body {
 .preset-card p {
     text-align: center;
     font-size: 13px;
-    color: #666;
+    color: #222222;
     margin-bottom: 15px;
 }
 
 .preset-card.custom p {
-    color: rgba(255,255,255,0.9);
+    color: #ffffff;
 }
 
 .preset-stats {
@@ -1992,11 +2066,11 @@ body {
     justify-content: space-around;
     font-size: 12px;
     font-weight: bold;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .preset-card.custom .preset-stats {
-    color: white;
+    color: #ffffff;
 }
 
 /* Synergy Panel */
@@ -2029,7 +2103,7 @@ body {
 .synergy-value {
     font-size: 24px;
     font-weight: 900;
-    color: #00d4ff;
+    color: #0f4c81;
     min-width: 80px;
     text-align: right;
 }
@@ -2110,7 +2184,7 @@ body {
 
 .picker-info p {
     font-size: 12px;
-    color: #666;
+    color: #222222;
     margin: 2px 0;
 }
 
@@ -2142,7 +2216,7 @@ body {
     background: #f8f9fa;
     border-radius: 12px;
     padding: 20px;
-    border-left: 4px solid #00d4ff;
+    border-left: 4px solid #0f4c81;
 }
 
 .player-training-header {
@@ -2156,18 +2230,19 @@ body {
     width: 60px;
     height: 60px;
     border-radius: 50%;
-    border: 3px solid #00d4ff;
+    border: 3px solid #0f4c81;
     object-fit: cover;
 }
 
 .player-training-info h4 {
     margin-bottom: 3px;
     font-size: 18px;
+    color: #111111;
 }
 
 .player-training-info p {
     font-size: 12px;
-    color: #666;
+    color: #222222;
     margin-bottom: 8px;
 }
 
@@ -2189,7 +2264,7 @@ body {
 .energy-text {
     font-size: 11px;
     font-weight: bold;
-    color: #666;
+    color: #222222;
 }
 
 .training-actions {
@@ -2201,8 +2276,8 @@ body {
 
 .btn-training {
     padding: 10px;
-    background: linear-gradient(135deg, #00d4ff, #0099ff);
-    color: white;
+    background: linear-gradient(135deg, #0369a1, #1d4ed8);
+    color: #ffffff;
     border: none;
     border-radius: 6px;
     cursor: pointer;
@@ -2213,7 +2288,7 @@ body {
 
 .btn-training:hover:not(:disabled) {
     transform: translateY(-2px);
-    box-shadow: 0 5px 15px rgba(0, 212, 255, 0.4);
+    box-shadow: 0 5px 15px rgba(29, 78, 216, 0.35);
 }
 
 .btn-training:disabled {
@@ -2222,7 +2297,7 @@ body {
 }
 
 .btn-training.restore {
-    background: linear-gradient(135deg, #28a745, #20c997);
+    background: linear-gradient(135deg, #16a34a, #15803d);
 }
 
 .player-stats-mini {
@@ -2240,7 +2315,7 @@ body {
 .stat-label {
     display: block;
     font-size: 10px;
-    color: #999;
+    color: #222222;
     margin-bottom: 3px;
 }
 
@@ -2248,7 +2323,7 @@ body {
     display: block;
     font-size: 16px;
     font-weight: bold;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 /* Team Training */
@@ -2270,8 +2345,8 @@ body {
 
 .training-program-card:hover {
     transform: translateY(-5px);
-    border-color: #00d4ff;
-    box-shadow: 0 10px 20px rgba(0, 212, 255, 0.3);
+    border-color: #0f4c81;
+    box-shadow: 0 10px 20px rgba(15, 76, 129, 0.2);
 }
 
 .program-icon {
@@ -2283,12 +2358,13 @@ body {
 .training-program-card h4 {
     text-align: center;
     margin-bottom: 10px;
+    color: #111111;
 }
 
 .training-program-card p {
     text-align: center;
     font-size: 13px;
-    color: #666;
+    color: #222222;
     margin-bottom: 15px;
 }
 
@@ -2297,7 +2373,7 @@ body {
     justify-content: space-around;
     font-size: 12px;
     font-weight: bold;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 /* Schedule */
@@ -2318,7 +2394,7 @@ body {
 
 .day-card h4 {
     margin-bottom: 10px;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .day-card select {
@@ -2327,6 +2403,8 @@ body {
     border-radius: 6px;
     border: 1px solid #ddd;
     font-size: 13px;
+    color: #111111;
+    background: #ffffff;
 }
 
 /* Training Modal */
@@ -2357,7 +2435,7 @@ body {
     width: 100px;
     height: 100px;
     border-radius: 50%;
-    border: 4px solid #00d4ff;
+    border: 4px solid #0f4c81;
     margin-bottom: 15px;
 }
 
@@ -2367,7 +2445,7 @@ body {
 
 .result-message {
     font-size: 16px;
-    color: #666;
+    color: #222222;
     margin-bottom: 20px;
 }
 
@@ -2389,13 +2467,13 @@ body {
 
 .stat-change span:first-child {
     font-size: 12px;
-    color: #999;
+    color: #222222;
 }
 
 .stat-change span:last-child {
     font-size: 24px;
     font-weight: 900;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .energy-update {
@@ -2409,7 +2487,7 @@ body {
 
 .energy-value {
     font-weight: bold;
-    color: #28a745;
+    color: #15803d;
 }
 
 /* Team Results */
@@ -2432,12 +2510,12 @@ body {
 .summary-value {
     font-size: 36px;
     font-weight: 900;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .summary-label {
     font-size: 14px;
-    color: #666;
+    color: #222222;
 }
 
 .team-results-list {
@@ -2481,7 +2559,7 @@ body {
 
 .day-name {
     font-weight: bold;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .day-program {
@@ -2491,7 +2569,7 @@ body {
 .day-success {
     text-align: right;
     font-weight: bold;
-    color: #28a745;
+    color: #15803d;
 }
 /* ===== HALAMAN TRANSFER MARKET ===== */
 
@@ -2556,13 +2634,13 @@ body {
 
 .transfer-pos {
     font-size: 12px;
-    color: #666;
+    color: #222222;
     margin-bottom: 5px;
 }
 
 .transfer-rating {
     font-weight: bold;
-    color: #ffd700;
+    color: #b45309;
     font-size: 14px;
 }
 
@@ -2583,12 +2661,12 @@ body {
 
 .transfer-stats-mini span {
     display: block;
-    color: #999;
+    color: #222222;
     font-size: 10px;
 }
 
 .transfer-stats-mini strong {
-    color: #00d4ff;
+    color: #0f4c81;
     font-size: 14px;
 }
 
@@ -2596,12 +2674,12 @@ body {
     text-align: center;
     font-weight: bold;
     font-size: 18px;
-    color: #333;
+    color: #111111;
     margin-bottom: 15px;
 }
 
 .transfer-price.sell-price {
-    color: #28a745;
+    color: #15803d;
 }
 
 .btn-buy, .btn-sell {
@@ -2616,21 +2694,21 @@ body {
 }
 
 .btn-buy {
-    background: linear-gradient(135deg, #00d4ff, #0099ff);
-    color: white;
+    background: linear-gradient(135deg, #0369a1, #1d4ed8);
+    color: #ffffff;
 }
 
 .btn-buy:hover {
-    box-shadow: 0 5px 15px rgba(0, 212, 255, 0.4);
+    box-shadow: 0 5px 15px rgba(29, 78, 216, 0.35);
 }
 
 .btn-sell {
-    background: linear-gradient(135deg, #28a745, #20c997);
-    color: white;
+    background: linear-gradient(135deg, #16a34a, #15803d);
+    color: #ffffff;
 }
 
 .btn-sell:hover {
-    box-shadow: 0 5px 15px rgba(40, 167, 69, 0.4);
+    box-shadow: 0 5px 15px rgba(22, 163, 74, 0.35);
 }
 
 /* Modal Konfirmasi */
@@ -2641,7 +2719,7 @@ body {
 
 .transfer-confirm h3 {
     margin-bottom: 20px;
-    color: #333;
+    color: #111111;
 }
 
 .confirm-player {
@@ -2656,7 +2734,7 @@ body {
     width: 80px;
     height: 80px;
     border-radius: 50%;
-    border: 3px solid #00d4ff;
+    border: 3px solid #0f4c81;
     object-fit: cover;
 }
 
@@ -2676,15 +2754,16 @@ body {
 
 .detail-row .price {
     font-weight: bold;
-    color: #dc3545;
+    color: #dc2626;
 }
 
 .detail-row .price.positive {
-    color: #28a745;
+    color: #15803d;
 }
 
 .warning-text {
-    color: #ffc107;
+    color: #b45309;
+    font-weight: 700;
     font-size: 13px;
     margin-top: 15px;
 }
@@ -2698,7 +2777,7 @@ body {
     flex: 1;
     padding: 12px;
     background: #e0e0e0;
-    color: #333;
+    color: #111111;
     border: none;
     border-radius: 8px;
     font-weight: bold;
@@ -2719,11 +2798,11 @@ body {
     background: #f8f9fa;
     border-radius: 8px;
     margin-bottom: 10px;
-    border-left: 4px solid #00d4ff;
+    border-left: 4px solid #0f4c81;
 }
 
 .history-item-transfer.sell {
-    border-left-color: #28a745;
+    border-left-color: #16a34a;
 }
 
 .history-icon {
@@ -2738,7 +2817,7 @@ body {
 
 .history-date {
     font-size: 12px;
-    color: #999;
+    color: #222222;
 }
 
 .history-amount {
@@ -2748,11 +2827,11 @@ body {
 }
 
 .history-amount.positive {
-    color: #28a745;
+    color: #15803d;
 }
 
 .history-amount.negative {
-    color: #dc3545;
+    color: #dc2626;
 }
 /* ===== HALAMAN AKADEMI MUDA ===== */
 
@@ -2781,7 +2860,7 @@ body {
 .scout-stat .stat-label {
     display: block;
     font-size: 12px;
-    color: #666;
+    color: #222222;
     margin-bottom: 5px;
 }
 
@@ -2789,7 +2868,7 @@ body {
     display: block;
     font-size: 20px;
     font-weight: 900;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .btn-large {
@@ -2815,8 +2894,8 @@ body {
 
 .young-player-card:hover {
     transform: translateY(-5px);
-    border-color: #00d4ff;
-    box-shadow: 0 8px 25px rgba(0, 212, 255, 0.2);
+    border-color: #0f4c81;
+    box-shadow: 0 8px 25px rgba(15, 76, 129, 0.2);
 }
 
 .player-header {
@@ -2829,18 +2908,19 @@ body {
     width: 60px;
     height: 60px;
     border-radius: 50%;
-    border: 2px solid #00d4ff;
+    border: 2px solid #0f4c81;
     object-fit: cover;
 }
 
 .player-info h4 {
     margin-bottom: 3px;
     font-size: 16px;
+    color: #111111;
 }
 
 .player-age {
     font-size: 12px;
-    color: #666;
+    color: #222222;
     margin-bottom: 8px;
 }
 
@@ -2870,13 +2950,13 @@ body {
 .player-stats .stat-item span {
     display: block;
     font-size: 10px;
-    color: #999;
+    color: #222222;
 }
 
 .player-stats .stat-item strong {
     display: block;
     font-size: 14px;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .player-price {
@@ -2889,7 +2969,7 @@ body {
 .btn-recruit {
     width: 100%;
     padding: 12px;
-    background: linear-gradient(135deg, #28a745, #20c997);
+    background: linear-gradient(135deg, #16a34a, #15803d);
     color: white;
     border: none;
     border-radius: 8px;
@@ -2900,7 +2980,7 @@ body {
 }
 
 .btn-recruit:hover {
-    box-shadow: 0 5px 15px rgba(40, 167, 69, 0.4);
+    box-shadow: 0 5px 15px rgba(22, 163, 74, 0.35);
 }
 
 /* Academy Upgrade */
@@ -2919,7 +2999,7 @@ body {
 }
 
 .upgrade-next {
-    background: linear-gradient(135deg, #00d4ff, #0099ff);
+    background: linear-gradient(135deg, #0369a1, #1d4ed8);
     color: white;
 }
 
@@ -2936,7 +3016,7 @@ body {
     display: block;
     font-size: 72px;
     font-weight: 900;
-    color: #00d4ff;
+    color: #0f4c81;
     line-height: 1;
 }
 
@@ -2947,12 +3027,12 @@ body {
 .level-label {
     display: block;
     font-size: 14px;
-    color: #666;
+    color: #222222;
     margin-top: 5px;
 }
 
 .upgrade-next .level-label {
-    color: rgba(255,255,255,0.9);
+    color: #ffffff;
 }
 
 .level-benefits {
@@ -2971,7 +3051,7 @@ body {
 
 .upgrade-next .btn-futuristic {
     background: white;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 /* Recruit Modal */
@@ -3003,7 +3083,7 @@ body {
     background: #f8f9fa;
     border-radius: 8px;
     margin-bottom: 10px;
-    border-left: 4px solid #00d4ff;
+    border-left: 4px solid #0f4c81;
 }
 
 .history-info strong {
@@ -3013,13 +3093,13 @@ body {
 
 .history-pos {
     font-size: 12px;
-    color: #666;
+    color: #222222;
     margin-right: 10px;
 }
 
 .history-date {
     font-size: 12px;
-    color: #999;
+    color: #222222;
 }
 
 .history-potential {
@@ -3035,7 +3115,7 @@ body {
 .history-price {
     text-align: right;
     font-weight: bold;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 /* ===== HALAMAN KANTOR ===== */
 
@@ -3057,7 +3137,7 @@ body {
     border-left: 5px solid #ccc;
 }
 
-.finance-card.balance { border-left-color: #00d4ff; }
+.finance-card.balance { border-left-color: #0f4c81; }
 .finance-card.income { border-left-color: #28a745; }
 .finance-card.expense { border-left-color: #dc3545; }
 .finance-card.profit { border-left-color: #6f42c1; }
@@ -3073,14 +3153,14 @@ body {
 
 .finance-label {
     font-size: 12px;
-    color: #666;
+    color: #222222;
     margin-bottom: 5px;
 }
 
 .finance-value {
     font-size: 20px;
     font-weight: 900;
-    color: #333;
+    color: #111111;
 }
 
 .finance-actions {
@@ -3137,14 +3217,14 @@ body {
 
 .sponsor-desc {
     font-size: 12px;
-    color: #666;
+    color: #222222;
     margin-bottom: 15px;
     min-height: 32px;
 }
 
 .sponsor-income {
     font-weight: bold;
-    color: #28a745;
+    color: #15803d;
     margin-bottom: 15px;
     font-size: 14px;
 }
@@ -3168,16 +3248,17 @@ body {
 }
 
 .btn-sign {
-    background: linear-gradient(135deg, #28a745, #20c997);
+    background: linear-gradient(135deg, #16a34a, #15803d);
     color: white;
 }
 
 .btn-sign:hover:not(:disabled) {
-    box-shadow: 0 5px 15px rgba(40, 167, 69, 0.4);
+    box-shadow: 0 5px 15px rgba(22, 163, 74, 0.35);
 }
 
 .btn-sign:disabled {
     background: #ccc;
+    color: #222222;
     cursor: not-allowed;
 }
 
@@ -3206,7 +3287,7 @@ body {
 
 .facility-current h2 {
     margin-bottom: 5px;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .facility-stats {
@@ -3224,7 +3305,7 @@ body {
 
 .facility-upgrade-box {
     background: white;
-    border: 2px solid #00d4ff;
+    border: 2px solid #0f4c81;
     border-radius: 12px;
     padding: 30px;
     text-align: center;
@@ -3232,7 +3313,7 @@ body {
 
 .facility-upgrade-box h3 {
     margin-bottom: 20px;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .upgrade-details {
@@ -3251,12 +3332,12 @@ body {
 
 .upgrade-item span {
     font-size: 12px;
-    color: #666;
+    color: #222222;
 }
 
 .upgrade-item strong {
     font-size: 18px;
-    color: #333;
+    color: #111111;
 }
 
 .upgrade-item .price {
@@ -3311,13 +3392,13 @@ body {
 
 .staff-role {
     font-size: 12px;
-    color: #666;
+    color: #222222;
     margin-bottom: 0;
 }
 
 .staff-desc {
     font-size: 13px;
-    color: #555;
+    color: #222222;
     margin-bottom: 20px;
     flex-grow: 1;
     min-height: 40px;
@@ -3330,7 +3411,7 @@ body {
     margin-bottom: 20px;
     font-size: 14px;
     font-weight: bold;
-    color: #666;
+    color: #222222;
 }
 
 .level-dots {
@@ -3346,8 +3427,8 @@ body {
 }
 
 .level-dots .dot.active {
-    background: #00d4ff;
-    box-shadow: 0 0 5px #00d4ff;
+    background: #0f4c81;
+    box-shadow: 0 0 5px #0f4c81;
 }
 
 .staff-action {
@@ -3366,17 +3447,17 @@ body {
 }
 
 .btn-hire {
-    background: linear-gradient(135deg, #00d4ff, #0099ff);
+    background: linear-gradient(135deg, #0369a1, #1d4ed8);
     color: white;
 }
 
 .btn-hire:hover {
-    box-shadow: 0 5px 15px rgba(0, 212, 255, 0.4);
+    box-shadow: 0 5px 15px rgba(29, 78, 216, 0.35);
 }
 
 .btn-maxed {
     background: #e0e0e0;
-    color: #666;
+    color: #222222;
     cursor: not-allowed;
 }
 
@@ -3395,17 +3476,17 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border-left: 4px solid #00d4ff;
+    border-left: 4px solid #0f4c81;
 }
 
 .bonus-item span:first-child {
     font-weight: bold;
-    color: #333;
+    color: #111111;
 }
 
 .bonus-val {
     font-weight: 900;
-    color: #28a745;
+    color: #15803d;
 }
 
 /* Modal Staff */
@@ -3486,7 +3567,7 @@ body {
 .stadion-info-panel h2 {
     font-size: 32px;
     margin-bottom: 10px;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .stadion-stats {
@@ -3513,12 +3594,12 @@ body {
 .stat-value {
     font-size: 24px;
     font-weight: 900;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .stat-label {
     font-size: 12px;
-    color: #666;
+    color: #222222;
 }
 
 /* Upgrade Stages */
@@ -3545,13 +3626,13 @@ body {
 }
 
 .stage-card.current {
-    border-color: #00d4ff;
+    border-color: #0f4c81;
     background: #f0f9ff;
     transform: scale(1.05);
 }
 
 .stage-card.locked {
-    opacity: 0.6;
+    opacity: 0.75;
     background: #f8f9fa;
 }
 
@@ -3559,7 +3640,7 @@ body {
     width: 50px;
     height: 50px;
     border-radius: 50%;
-    background: #00d4ff;
+    background: #0f4c81;
     color: white;
     font-size: 24px;
     font-weight: 900;
@@ -3570,21 +3651,23 @@ body {
 }
 
 .stage-card.completed .stage-number {
-    background: #28a745;
+    background: #15803d;
 }
 
 .stage-card.locked .stage-number {
-    background: #999;
+    background: #475569;
+    color: #ffffff;
 }
 
 .stage-card h4 {
     margin-bottom: 10px;
     font-size: 18px;
+    color: #111111;
 }
 
 .stage-card p {
     font-size: 14px;
-    color: #666;
+    color: #222222;
     margin-bottom: 5px;
 }
 
@@ -3592,12 +3675,13 @@ body {
     margin: 15px 0;
     font-weight: bold;
     font-size: 14px;
+    color: #111111;
 }
 
 .btn-upgrade {
     width: 100%;
     padding: 12px;
-    background: linear-gradient(135deg, #00d4ff, #0099ff);
+    background: linear-gradient(135deg, #0369a1, #1d4ed8);
     color: white;
     border: none;
     border-radius: 8px;
@@ -3608,11 +3692,12 @@ body {
 }
 
 .btn-upgrade:hover:not(:disabled) {
-    box-shadow: 0 5px 15px rgba(0, 212, 255, 0.4);
+    box-shadow: 0 5px 15px rgba(29, 78, 216, 0.35);
 }
 
 .btn-upgrade:disabled {
     background: #ccc;
+    color: #222222;
     cursor: not-allowed;
 }
 
@@ -3632,7 +3717,7 @@ body {
     align-items: center;
     gap: 15px;
     box-shadow: 0 4px 10px rgba(0,0,0,0.05);
-    border-left: 5px solid #00d4ff;
+    border-left: 5px solid #0f4c81;
 }
 
 .income-icon {
@@ -3646,14 +3731,14 @@ body {
 
 .income-label {
     font-size: 12px;
-    color: #666;
+    color: #222222;
     margin-bottom: 5px;
 }
 
 .income-value {
     font-size: 20px;
     font-weight: 900;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .income-actions {
@@ -3687,12 +3772,12 @@ body {
 }
 
 .admin-sidebar .menu-item {
-    color: #cbd5e1;
+    color: #f1f5f9;
 }
 
 .admin-sidebar .menu-item:hover, .admin-sidebar .menu-item.active {
-    background: rgba(251, 191, 36, 0.1);
-    color: #fbbf24;
+    background: #1e3a8a;
+    color: #ffffff;
     border-left-color: #fbbf24;
 }
 
@@ -3731,7 +3816,7 @@ body {
 
 .admin-stat-card .stat-label {
     font-size: 12px;
-    color: #94a3b8;
+    color: #e2e8f0;
 }
 
 .admin-stat-card .stat-value {
@@ -3740,23 +3825,42 @@ body {
     color: #fbbf24;
 }
 
-/* Admin Table */
+/* Admin Table (default white panel high-contrast; overridden inside dark .admin-panel) */
 .admin-table {
     width: 100%;
     border-collapse: collapse;
-    color: #cbd5e1;
+    background: #ffffff;
+    color: #111111;
 }
 
 .admin-table th, .admin-table td {
     padding: 15px;
     text-align: left;
-    border-bottom: 1px solid #334155;
+    color: #111111;
+    border-bottom: 1px solid #e2e8f0;
 }
 
 .admin-table th {
+    background: #f1f5f9;
+    color: #111111;
+    font-weight: bold;
+    border-bottom: 2px solid #cbd5e1;
+}
+
+.admin-panel .admin-table {
+    background: transparent;
+    color: #ffffff;
+}
+
+.admin-panel .admin-table th {
     background: #0f172a;
     color: #fbbf24;
-    font-weight: bold;
+    border-bottom: 1px solid #334155;
+}
+
+.admin-panel .admin-table td {
+    color: #f8fafc;
+    border-bottom: 1px solid #334155;
 }
 
 .role-badge {
@@ -3767,23 +3871,26 @@ body {
 }
 
 .role-badge.admin {
-    background: rgba(251, 191, 36, 0.2);
-    color: #fbbf24;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #f59e0b;
 }
 
 .role-badge.user {
-    background: rgba(56, 189, 248, 0.2);
-    color: #38bdf8;
+    background: #dbeafe;
+    color: #1e3a8a;
+    border: 1px solid #93c5fd;
 }
 
 .btn-small-danger {
     padding: 5px 10px;
-    background: #ef4444;
-    color: white;
+    background: #dc2626;
+    color: #ffffff;
     border: none;
     border-radius: 6px;
     cursor: pointer;
     font-size: 12px;
+    font-weight: 700;
 }
 
 /* Admin Forms & Danger Zone */
@@ -3799,7 +3906,7 @@ body {
     border-radius: 6px;
     border: 1px solid #334155;
     background: #0f172a;
-    color: white;
+    color: #ffffff;
 }
 
 .danger-actions {
@@ -3810,27 +3917,27 @@ body {
 }
 
 .danger-card {
-    background: rgba(239, 68, 68, 0.05);
+    background: #fef2f2;
     border: 1px solid #ef4444;
     border-radius: 12px;
     padding: 20px;
 }
 
 .danger-card h4 {
-    color: #ef4444;
+    color: #b91c1c;
     margin-bottom: 10px;
 }
 
 .danger-card p {
-    color: #94a3b8;
+    color: #222222;
     font-size: 13px;
     margin-bottom: 15px;
 }
 
 .btn-danger {
     padding: 10px 20px;
-    background: #ef4444;
-    color: white;
+    background: #dc2626;
+    color: #ffffff;
     border: none;
     border-radius: 6px;
     cursor: pointer;
@@ -3845,7 +3952,7 @@ body {
 }
 
 .btn-danger.nuke:hover {
-    background: #ef4444;
+    background: #dc2626;
 }
 
 .system-logs {
@@ -3860,11 +3967,11 @@ body {
     border-radius: 6px;
     margin-bottom: 8px;
     font-size: 14px;
-    color: #cbd5e1;
+    color: #ffffff;
 }
 
 .log-time {
-    color: #94a3b8;
+    color: #e2e8f0;
     font-family: monospace;
 }
 /* ===== HALAMAN AKUN ===== */
@@ -3884,7 +3991,7 @@ body {
     width: 200px;
     height: 200px;
     border-radius: 50%;
-    border: 4px solid #00d4ff;
+    border: 4px solid #0f4c81;
     object-fit: cover;
     margin-bottom: 20px;
 }
@@ -3892,8 +3999,8 @@ body {
 .btn-upload {
     display: inline-block;
     padding: 10px 20px;
-    background: linear-gradient(135deg, #00d4ff, #0099ff);
-    color: white;
+    background: linear-gradient(135deg, #0369a1, #1d4ed8);
+    color: #ffffff;
     border-radius: 8px;
     cursor: pointer;
     font-weight: bold;
@@ -3901,7 +4008,7 @@ body {
 }
 
 .btn-upload:hover {
-    box-shadow: 0 5px 15px rgba(0, 212, 255, 0.4);
+    box-shadow: 0 5px 15px rgba(29, 78, 216, 0.35);
 }
 
 .profile-info-section {
@@ -3922,11 +4029,12 @@ body {
 
 .info-row label {
     font-weight: bold;
-    color: #666;
+    color: #222222;
 }
 
 .info-row span {
     font-size: 16px;
+    color: #111111;
 }
 
 /* Referral */
@@ -3935,11 +4043,11 @@ body {
 }
 
 .referral-code-display {
-    background: linear-gradient(135deg, #00d4ff, #0099ff);
+    background: linear-gradient(135deg, #0369a1, #1d4ed8);
     padding: 30px;
     border-radius: 12px;
     text-align: center;
-    color: white;
+    color: #ffffff;
     margin-bottom: 30px;
 }
 
@@ -3947,6 +4055,7 @@ body {
     display: block;
     font-size: 14px;
     margin-bottom: 15px;
+    color: #ffffff;
 }
 
 .code-box {
@@ -3963,12 +4072,13 @@ body {
     font-size: 24px;
     font-weight: 900;
     font-family: monospace;
+    color: #ffffff;
 }
 
 .btn-copy {
     padding: 8px 15px;
-    background: white;
-    color: #00d4ff;
+    background: #ffffff;
+    color: #0f4c81;
     border: none;
     border-radius: 6px;
     cursor: pointer;
@@ -4002,17 +4112,18 @@ body {
 
 .stat-card .stat-label {
     font-size: 12px;
-    color: #666;
+    color: #222222;
 }
 
 .stat-card .stat-value {
     font-size: 24px;
     font-weight: 900;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .referral-list h4 {
     margin-bottom: 15px;
+    color: #111111;
 }
 
 .referral-item {
@@ -4024,16 +4135,17 @@ body {
     border-radius: 8px;
     margin-bottom: 10px;
     align-items: center;
+    color: #111111;
 }
 
 .referral-date {
     font-size: 12px;
-    color: #999;
+    color: #222222;
 }
 
 .referral-bonus {
     font-weight: bold;
-    color: #28a745;
+    color: #15803d;
     text-align: right;
 }
 
@@ -4059,11 +4171,12 @@ body {
 
 .reset-card h4 {
     margin-bottom: 10px;
+    color: #111111;
 }
 
 .reset-card p {
     font-size: 13px;
-    color: #666;
+    color: #222222;
     margin-bottom: 15px;
 }
 
@@ -4143,7 +4256,7 @@ body {
 
 .bid-input-group label {
     font-size: 14px;
-    color: #666;
+    color: #222222;
 }
 
 .bid-input-group input {
@@ -4152,13 +4265,14 @@ body {
     border-radius: 8px;
     font-size: 16px;
     font-weight: bold;
+    color: #111111;
 }
 
 .btn-claim {
     width: 100%;
     padding: 15px;
     background: linear-gradient(135deg, #ffd700, #ffaa00);
-    color: #333;
+    color: #111111;
     border: none;
     border-radius: 8px;
     font-weight: 900;
@@ -4190,19 +4304,20 @@ body {
 
 .pool-email {
     font-weight: bold;
-    color: #333;
+    color: #111111;
 }
 
 .pool-date {
     font-size: 12px;
-    color: #999;
+    color: #222222;
     text-align: right;
 }
 
 .referral-type {
     font-size: 12px;
     padding: 3px 8px;
-    background: #e0e0e0;
+    background: #e2e8f0;
+    color: #111111;
     border-radius: 10px;
     text-align: center;
 }
@@ -4223,7 +4338,7 @@ body {
     align-items: center;
     gap: 15px;
     box-shadow: 0 4px 10px rgba(0,0,0,0.05);
-    border-left: 5px solid #00d4ff;
+    border-left: 5px solid #0f4c81;
 }
 
 .prediction-stats .stat-icon {
@@ -4237,13 +4352,13 @@ body {
 
 .prediction-stats .stat-label {
     font-size: 12px;
-    color: #666;
+    color: #222222;
 }
 
 .prediction-stats .stat-value {
     font-size: 24px;
     font-weight: 900;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 /* Match Prediction Cards */
@@ -4261,10 +4376,11 @@ body {
     box-shadow: 0 4px 15px rgba(0,0,0,0.05);
     border: 2px solid transparent;
     transition: all 0.3s;
+    color: #111111;
 }
 
 .match-prediction-card.predicted {
-    border-color: #28a745;
+    border-color: #15803d;
     background: #f0fff4;
 }
 
@@ -4281,13 +4397,13 @@ body {
 
 .match-time {
     font-size: 14px;
-    color: #666;
+    color: #222222;
     font-weight: bold;
 }
 
 .predicted-badge {
-    background: #28a745;
-    color: white;
+    background: #15803d;
+    color: #ffffff;
     padding: 5px 12px;
     border-radius: 12px;
     font-size: 12px;
@@ -4320,11 +4436,12 @@ body {
 .team-info h4 {
     margin-bottom: 5px;
     font-size: 18px;
+    color: #111111;
 }
 
 .team-elo {
     font-size: 12px;
-    color: #999;
+    color: #222222;
 }
 
 .vs-section {
@@ -4334,13 +4451,13 @@ body {
 .vs-text {
     font-size: 24px;
     font-weight: 900;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .prediction-score {
     font-size: 36px;
     font-weight: 900;
-    color: #28a745;
+    color: #15803d;
 }
 
 .match-actions {
@@ -4358,17 +4475,17 @@ body {
 }
 
 .btn-predict {
-    background: linear-gradient(135deg, #00d4ff, #0099ff);
-    color: white;
+    background: linear-gradient(135deg, #0369a1, #1d4ed8);
+    color: #ffffff;
 }
 
 .btn-predict:hover {
-    box-shadow: 0 5px 15px rgba(0, 212, 255, 0.4);
+    box-shadow: 0 5px 15px rgba(29, 78, 216, 0.35);
 }
 
 .btn-predicted {
-    background: #28a745;
-    color: white;
+    background: #15803d;
+    color: #ffffff;
     cursor: not-allowed;
 }
 
@@ -4397,6 +4514,7 @@ body {
 .team-name-small {
     font-size: 14px;
     font-weight: bold;
+    color: #111111;
 }
 
 .vs-compact {
@@ -4405,34 +4523,35 @@ body {
 
 .vs-small {
     font-size: 12px;
-    color: #999;
+    color: #222222;
 }
 
 .score-compact {
     font-size: 18px;
     font-weight: 900;
-    color: #28a745;
+    color: #15803d;
 }
 
 .match-time-compact {
     font-size: 12px;
-    color: #999;
+    color: #222222;
     text-align: center;
     margin-top: 5px;
 }
 
 .btn-predict-small {
     padding: 8px 12px;
-    background: #00d4ff;
-    color: white;
+    background: #0369a1;
+    color: #ffffff;
     border: none;
     border-radius: 6px;
     cursor: pointer;
     font-size: 12px;
+    font-weight: 700;
 }
 
 .btn-predict-small:disabled {
-    background: #28a745;
+    background: #15803d;
     cursor: not-allowed;
 }
 
@@ -4444,6 +4563,7 @@ body {
 .prediction-form h3 {
     text-align: center;
     margin-bottom: 25px;
+    color: #111111;
 }
 
 .prediction-match {
@@ -4466,12 +4586,13 @@ body {
 .team-prediction h4 {
     margin-bottom: 5px;
     font-size: 16px;
+    color: #111111;
 }
 
 .vs-large {
     font-size: 32px;
     font-weight: 900;
-    color: #00d4ff;
+    color: #0f4c81;
 }
 
 .score-inputs {
@@ -4489,7 +4610,7 @@ body {
 .score-input-group label {
     display: block;
     font-size: 12px;
-    color: #666;
+    color: #222222;
     margin-bottom: 8px;
 }
 
@@ -4499,19 +4620,20 @@ body {
     font-size: 24px;
     font-weight: 900;
     text-align: center;
-    border: 2px solid #e0e0e0;
+    border: 2px solid #cbd5e1;
     border-radius: 8px;
+    color: #111111;
 }
 
 .score-input-group input:focus {
     outline: none;
-    border-color: #00d4ff;
+    border-color: #1d4ed8;
 }
 
 .score-separator {
     font-size: 32px;
     font-weight: 900;
-    color: #999;
+    color: #222222;
 }
 
 .prediction-info {
@@ -4519,6 +4641,7 @@ body {
     padding: 20px;
     border-radius: 8px;
     margin-bottom: 25px;
+    color: #111111;
 }
 
 .prediction-info p {
@@ -4551,8 +4674,8 @@ body {
 }
 
 .btn-cancel {
-    background: #e0e0e0;
-    color: #333;
+    background: #e2e8f0;
+    color: #111111;
 }
 
 /* Leaderboard */
@@ -4560,25 +4683,29 @@ body {
     width: 100%;
     border-collapse: collapse;
     margin-top: 20px;
+    background: #ffffff;
+    color: #111111;
 }
 
 .leaderboard-table th, .leaderboard-table td {
     padding: 15px;
     text-align: left;
-    border-bottom: 1px solid #e0e0e0;
+    color: #111111;
+    border-bottom: 1px solid #e2e8f0;
 }
 
 .leaderboard-table th {
-    background: #f8f9fa;
+    background: #f1f5f9;
     font-weight: bold;
-    color: #666;
+    color: #111111;
+    border-bottom: 2px solid #cbd5e1;
     font-size: 12px;
     text-transform: uppercase;
 }
 
 .leaderboard-table tr.highlight {
-    background: #e8f5e9;
-    border-left: 4px solid #28a745;
+    background: #dbeafe;
+    border-left: 4px solid #1d4ed8;
 }
 
 .manager-info {
@@ -4591,28 +4718,29 @@ body {
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    border: 2px solid #00d4ff;
+    border: 2px solid #0f4c81;
 }
 
 .manager-info strong {
     display: block;
     font-size: 14px;
+    color: #111111;
 }
 
 .country {
     font-size: 12px;
-    color: #999;
+    color: #222222;
 }
 
 .delta {
     font-size: 16px;
-    color: #28a745;
+    color: #15803d;
 }
 /* ===== FINANCIAL MARKET ===== */
 
 .market-badge {
-    background: linear-gradient(135deg, #667eea, #764ba2);
-    color: white;
+    background: linear-gradient(135deg, #1e3a8a, #1d4ed8);
+    color: #ffffff;
     padding: 8px 15px;
     border-radius: 20px;
     text-decoration: none;
@@ -4622,11 +4750,12 @@ body {
 
 .market-badge:hover {
     transform: translateY(-2px);
-    box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+    box-shadow: 0 5px 15px rgba(29, 78, 216, 0.35);
 }
 
 .market-badge.active {
-    background: linear-gradient(135deg, #f093fb, #f5576c);
+    background: linear-gradient(135deg, #be185d, #9d174d);
+    color: #ffffff;
 }
 
 .balance-overview {
@@ -4647,9 +4776,9 @@ body {
     border-left: 5px solid;
 }
 
-.balance-card.diamond { border-left-color: #667eea; }
-.balance-card.gold { border-left-color: #fbbf24; }
-.balance-card.currency { border-left-color: #28a745; }
+.balance-card.diamond { border-left-color: #1d4ed8; }
+.balance-card.gold { border-left-color: #b45309; }
+.balance-card.currency { border-left-color: #15803d; }
 
 .balance-icon {
     font-size: 40px;
@@ -4662,18 +4791,18 @@ body {
 
 .balance-label {
     font-size: 12px;
-    color: #666;
+    color: #222222;
 }
 
 .balance-value {
     font-size: 28px;
     font-weight: 900;
-    color: #333;
+    color: #111111;
 }
 
 .balance-sub {
     font-size: 11px;
-    color: #999;
+    color: #222222;
 }
 
 /* Exchange */
@@ -4686,23 +4815,25 @@ body {
 .exchange-tab {
     padding: 10px 20px;
     background: #f8f9fa;
-    border: 2px solid #e0e0e0;
+    border: 2px solid #cbd5e1;
     border-radius: 8px;
     cursor: pointer;
     font-weight: bold;
+    color: #222222;
     transition: all 0.2s;
 }
 
 .exchange-tab.active {
-    background: #667eea;
-    color: white;
-    border-color: #667eea;
+    background: #1d4ed8;
+    color: #ffffff;
+    border-color: #1d4ed8;
 }
 
 .exchange-box {
     background: #f8f9fa;
     padding: 30px;
     border-radius: 12px;
+    color: #111111;
 }
 
 .exchange-form {
@@ -4721,35 +4852,39 @@ body {
     display: block;
     font-weight: bold;
     margin-bottom: 8px;
+    color: #111111;
 }
 
 .exchange-input-group input {
     width: 100%;
     padding: 12px;
-    border: 2px solid #e0e0e0;
+    border: 2px solid #cbd5e1;
     border-radius: 8px;
     font-size: 16px;
+    color: #111111;
+    background: #ffffff;
 }
 
 .exchange-input-group input:focus {
     outline: none;
-    border-color: #667eea;
+    border-color: #1d4ed8;
 }
 
 .balance-hint, .rate-info, .fee-info {
     display: block;
     font-size: 12px;
-    color: #666;
+    color: #222222;
     margin-top: 5px;
 }
 
 .fee-info {
-    color: #dc3545;
+    color: #b91c1c;
+    font-weight: 600;
 }
 
 .exchange-arrow {
     font-size: 32px;
-    color: #667eea;
+    color: #1d4ed8;
     font-weight: bold;
 }
 
@@ -4774,6 +4909,7 @@ body {
     align-items: center;
     gap: 8px;
     font-size: 14px;
+    color: #111111;
 }
 
 .legend-color {
@@ -4782,8 +4918,8 @@ body {
     border-radius: 2px;
 }
 
-.legend-color.diamond { background: #667eea; }
-.legend-color.gold { background: #fbbf24; }
+.legend-color.diamond { background: #1d4ed8; }
+.legend-color.gold { background: #b45309; }
 
 /* Transactions */
 .transaction-list {
@@ -4799,31 +4935,45 @@ body {
     border-radius: 8px;
     margin-bottom: 8px;
     align-items: center;
+    color: #111111;
 }
 
 .transaction-type {
     font-weight: bold;
     font-size: 14px;
+    color: #111111;
 }
 
 .transaction-amount {
     font-family: monospace;
     font-size: 14px;
+    color: #111111;
 }
 
 .transaction-time {
     font-size: 12px;
-    color: #999;
+    color: #222222;
     text-align: right;
 }
 
 /* Withdraw */
 .withdraw-box {
-    background: linear-gradient(135deg, #667eea, #764ba2);
-    color: white;
+    background: linear-gradient(135deg, #1e3a8a, #3730a3);
+    color: #ffffff;
     padding: 30px;
     border-radius: 12px;
     margin-top: 20px;
+}
+
+.withdraw-box .info-row {
+    background: transparent;
+    color: #ffffff;
+}
+
+.withdraw-box .info-row label,
+.withdraw-box .info-row span,
+.withdraw-box .info-row strong {
+    color: #ffffff;
 }
 
 .withdraw-info {
@@ -4842,14 +4992,15 @@ body {
 }
 
 .withdraw-box .btn-futuristic {
-    background: white;
-    color: #667eea;
+    background: #ffffff;
+    color: #1e3a8a;
     width: 100%;
 }
 /* Seragamkan tombol di navbar */
 .navbar-right .stat-badge {
     background: white;
-    border: 2px solid #e0e0e0;
+    border: 2px solid #cbd5e1;
+    color: #111111;
     padding: 10px 20px;
     border-radius: 25px;
     font-weight: bold;
@@ -4859,12 +5010,12 @@ body {
 }
 
 .navbar-right .stat-badge.market-badge {
-    background: linear-gradient(135deg, #00d4ff, #0099ff);
-    color: white;
+    background: linear-gradient(135deg, #0369a1, #1d4ed8);
+    color: #ffffff;
     border: none;
 }
 .navbar-right .stat-badge.offers-nav-badge {
-    background: linear-gradient(135deg, #10b981, #059669);
+    background: linear-gradient(135deg, #047857, #065f46);
     color: #ffffff;
     border: none;
     padding: 7px 13px;
@@ -4890,24 +5041,25 @@ body {
     border-radius: 12px;
     padding: 20px;
     border-left: 5px solid;
+    color: #111111;
 }
 
 .summary-card.income {
-    border-left-color: #28a745;
+    border-left-color: #15803d;
 }
 
 .summary-card.expense {
-    border-left-color: #dc3545;
+    border-left-color: #b91c1c;
 }
 
 .summary-card.net {
-    border-left-color: #007bff;
+    border-left-color: #1d4ed8;
 }
 
 .summary-card h4 {
     margin: 0 0 10px 0;
     font-size: 14px;
-    color: #666;
+    color: #222222;
 }
 
 .summary-amount {
@@ -4917,15 +5069,15 @@ body {
 }
 
 .summary-card.income .summary-amount {
-    color: #28a745;
+    color: #15803d;
 }
 
 .summary-card.expense .summary-amount {
-    color: #dc3545;
+    color: #b91c1c;
 }
 
 .summary-card.net .summary-amount {
-    color: #007bff;
+    color: #1d4ed8;
 }
 
 .income-breakdown, .expense-breakdown {
@@ -4937,7 +5089,7 @@ body {
 .income-breakdown li, .expense-breakdown li {
     padding: 5px 0;
     font-size: 13px;
-    color: #666;
+    color: #222222;
     border-bottom: 1px solid #e0e0e0;
 }
 
@@ -4954,6 +5106,7 @@ body {
     padding: 15px;
     border-radius: 8px;
     transition: all 0.2s;
+    color: #111111;
 }
 
 .source-card:hover {
@@ -4968,17 +5121,18 @@ body {
 .source-info h4 {
     margin: 0 0 5px 0;
     font-size: 16px;
+    color: #111111;
 }
 
 .source-info p {
     margin: 0 0 5px 0;
     font-size: 13px;
-    color: #666;
+    color: #222222;
 }
 
 .source-total {
     font-weight: bold;
-    color: #28a745;
+    color: #15803d;
 }
 
 .expense-breakdown-container {
@@ -4994,11 +5148,12 @@ body {
     padding: 15px;
     background: #f8f9fa;
     border-radius: 8px;
+    color: #111111;
 }
 
 .expense-item.total {
     background: #fff3cd;
-    border: 2px solid #ffc107;
+    border: 2px solid #b45309;
     font-weight: bold;
 }
 
@@ -5006,16 +5161,17 @@ body {
     display: flex;
     flex-direction: column;
     gap: 3px;
+    color: #111111;
 }
 
 .expense-detail {
     font-size: 12px;
-    color: #666;
+    color: #222222;
 }
 
 .expense-amount {
     font-weight: bold;
-    color: #dc3545;
+    color: #b91c1c;
 }
 
 .expense-amount.total {
@@ -5031,17 +5187,18 @@ body {
 .filter-btn {
     padding: 8px 16px;
     background: #f8f9fa;
-    border: 2px solid #e0e0e0;
+    border: 2px solid #cbd5e1;
     border-radius: 20px;
     cursor: pointer;
     font-weight: bold;
+    color: #222222;
     transition: all 0.2s;
 }
 
 .filter-btn.active {
-    background: #00d4ff;
-    color: white;
-    border-color: #00d4ff;
+    background: #1d4ed8;
+    color: #ffffff;
+    border-color: #1d4ed8;
 }
 
 .filter-btn:hover:not(.active) {
@@ -5057,6 +5214,7 @@ body {
     border-radius: 8px;
     margin-bottom: 10px;
     transition: all 0.2s;
+    color: #111111;
 }
 
 .transaction-item:hover {
@@ -5075,11 +5233,12 @@ body {
 .transaction-title {
     font-weight: bold;
     margin-bottom: 3px;
+    color: #111111;
 }
 
 .transaction-date {
     font-size: 12px;
-    color: #999;
+    color: #222222;
 }
 
 .transaction-amount {
@@ -5088,16 +5247,16 @@ body {
 }
 
 .transaction-amount.income {
-    color: #28a745;
+    color: #15803d;
 }
 
 .transaction-amount.expense {
-    color: #dc3545;
+    color: #b91c1c;
 }
 
 .projection-box {
-    background: linear-gradient(135deg, #667eea, #764ba2);
-    color: white;
+    background: linear-gradient(135deg, #1e3a8a, #3730a3);
+    color: #ffffff;
     padding: 25px;
     border-radius: 12px;
 }
@@ -5115,26 +5274,29 @@ body {
 
 .projection-label {
     font-size: 14px;
+    color: #ffffff;
 }
 
 .projection-value {
     font-weight: bold;
     font-size: 18px;
+    color: #ffffff;
 }
 
 .projection-value.expense {
-    color: #ffc107;
+    color: #fde047;
 }
 
 .projection-item.net .projection-value {
     font-size: 24px;
-    color: #00ff88;
+    color: #4ade80;
 }
 
 .projection-note {
     margin-top: 15px;
     font-size: 12px;
-    opacity: 0.8;
+    opacity: 0.95;
+    color: #f8fafc;
     text-align: center;
 }
 .panel-header {
@@ -5211,7 +5373,7 @@ body {
 }
 
 .econ-subtext {
-  color: #94a3b8;
+  color: #cbd5e1;
   font-size: 13px;
   margin: 0;
 }
@@ -5257,7 +5419,7 @@ body {
 
 .econ-stat-sub {
   font-size: 12px;
-  color: #94a3b8;
+  color: #cbd5e1;
   margin-top: 4px;
 }
 
@@ -5624,8 +5786,9 @@ body {
 .sidebar-energy-widget {
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-top: 1px solid #cbd5e1;
   text-align: left;
+  color: #111111;
 }
 
 .sidebar-energy-head {
@@ -5633,15 +5796,45 @@ body {
   justify-content: space-between;
   align-items: center;
   font-size: 12px;
-  color: #e2e8f0;
+  color: #111111;
+  font-weight: 600;
   margin-bottom: 5px;
+}
+
+.sidebar-energy-head strong {
+  color: #111111;
+  font-weight: 800;
+}
+
+.sidebar-energy-widget .daily-energy-track {
+  background: #e2e8f0;
+  border-color: #94a3b8;
 }
 
 .sidebar-buff-note {
   margin-top: 5px;
   font-size: 11px;
-  color: #4ade80;
-  font-weight: 600;
+  color: #15803d;
+  font-weight: 700;
+}
+
+/* Sidebar Server Time Box (light sidebar high-contrast override) */
+.sidebar .jam-sidebar-box {
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #111111 !important;
+}
+
+.sidebar .jam-sidebar-box > div {
+  color: #111111 !important;
+}
+
+.sidebar #jamServerFinal {
+  color: #0f4c81 !important;
+}
+
+.sidebar #jamResetInfo {
+  color: #222222 !important;
 }
 
 /* Semantic Status Badges (Explicit text + semantic color, zero pill fluff) */
@@ -6538,7 +6731,7 @@ body.legal-body {
   border-radius: 12px;
   padding: 22px 24px;
   box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
-  color: #1e293b;
+  color: #111111;
 }
 
 .offers-header-row {
@@ -6554,7 +6747,7 @@ body.legal-body {
   margin: 0;
   font-size: 24px;
   font-weight: 800;
-  color: #0f172a;
+  color: #111111;
   letter-spacing: -0.01em;
 }
 
@@ -6564,8 +6757,8 @@ body.legal-body {
   gap: 6px;
   padding: 8px 14px;
   background: #eff6ff;
-  color: #0369a1;
-  border: 1px solid #bae6fd;
+  color: #0f4c81;
+  border: 1px solid #93c5fd;
   border-radius: 8px;
   font-size: 13px;
   font-weight: 700;
@@ -6575,21 +6768,21 @@ body.legal-body {
 }
 
 .offers-sublink-btn:hover {
-  background: #e0f2fe;
-  border-color: #7dd3fc;
+  background: #dbeafe;
+  border-color: #60a5fa;
 }
 
 .offers-lead-text {
   margin: 0 0 16px 0;
   font-size: 15px;
   line-height: 1.6;
-  color: #334155;
+  color: #222222;
 }
 
 .offers-conversion-box {
   background: #f0f9ff;
   border: 1px solid #bae6fd;
-  border-left: 4px solid #0284c7;
+  border-left: 4px solid #0369a1;
   border-radius: 8px;
   padding: 14px 16px;
   margin-bottom: 14px;
@@ -6604,7 +6797,7 @@ body.legal-body {
   border-left: 4px solid #dc2626;
   border-radius: 8px;
   padding: 12px 16px;
-  color: #b91c1c;
+  color: #991b1b;
   font-size: 13.5px;
   font-weight: 600;
   line-height: 1.6;
@@ -6636,7 +6829,7 @@ body.legal-body {
 .offers-inline-notice.error {
   background: #fef2f2;
   border: 1px solid #fecaca;
-  color: #b91c1c;
+  color: #991b1b;
 }
 
 .offers-section-head {
@@ -6652,13 +6845,13 @@ body.legal-body {
   margin: 0;
   font-size: 18px;
   font-weight: 800;
-  color: #0f172a;
+  color: #111111;
 }
 
 .offers-table-scroll {
   width: 100%;
   overflow-x: auto;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #cbd5e1;
   border-radius: 10px;
 }
 
@@ -6668,6 +6861,7 @@ body.legal-body {
   min-width: 580px;
   font-size: 14px;
   background: #ffffff;
+  color: #111111;
   font-variant-numeric: tabular-nums;
 }
 
@@ -6675,13 +6869,14 @@ body.legal-body {
 .offers-table td {
   padding: 13px 16px;
   text-align: left;
+  color: #111111;
   border-bottom: 1px solid #e2e8f0;
   vertical-align: middle;
 }
 
 .offers-table th {
-  background: #f8fafc;
-  color: #475569;
+  background: #f1f5f9;
+  color: #111111;
   font-size: 12px;
   font-weight: 800;
   text-transform: uppercase;
@@ -6699,12 +6894,12 @@ body.legal-body {
 .offers-num-col {
   text-align: right !important;
   font-weight: 700;
-  color: #0f172a;
+  color: #111111;
 }
 
 .offers-network-name {
   font-weight: 700;
-  color: #0f172a;
+  color: #111111;
 }
 
 .offers-action-cell {
@@ -6728,13 +6923,13 @@ body.legal-body {
 .offers-status-badge.active {
   background: #dcfce7;
   color: #166534;
-  border: 1px solid #bbf7d0;
+  border: 1px solid #86efac;
 }
 
 .offers-status-badge.soon {
-  background: #f1f5f9;
-  color: #64748b;
-  border: 1px solid #e2e8f0;
+  background: #e2e8f0;
+  color: #222222;
+  border: 1px solid #cbd5e1;
 }
 
 .offers-btn-primary {
@@ -6742,7 +6937,7 @@ body.legal-body {
   align-items: center;
   justify-content: center;
   padding: 8px 16px;
-  background: linear-gradient(135deg, #0284c7, #0ea5e9);
+  background: linear-gradient(135deg, #0369a1, #1d4ed8);
   color: #ffffff;
   border: none;
   border-radius: 8px;
@@ -6751,7 +6946,7 @@ body.legal-body {
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25);
+  box-shadow: 0 2px 8px rgba(29, 78, 216, 0.25);
   transition: opacity 0.2s ease, transform 0.15s ease;
 }
 
@@ -6762,7 +6957,7 @@ body.legal-body {
 
 .offers-btn-primary.is-disabled {
   background: #cbd5e1;
-  color: #475569;
+  color: #222222;
   box-shadow: none;
   cursor: not-allowed;
   transform: none;
@@ -6774,7 +6969,7 @@ body.legal-body {
   justify-content: center;
   padding: 8px 14px;
   background: #e2e8f0;
-  color: #64748b;
+  color: #222222;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   font-size: 13px;
@@ -6795,14 +6990,14 @@ body.legal-body {
   height: 34px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid #bae6fd;
+  border: 2px solid #93c5fd;
   flex-shrink: 0;
   background: #f1f5f9;
 }
 
 .offers-player-name {
   font-weight: 700;
-  color: #0f172a;
+  color: #111111;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -6817,7 +7012,7 @@ body.legal-body {
 .offers-empty-state {
   text-align: center !important;
   padding: 28px 16px !important;
-  color: #64748b;
+  color: #222222;
   font-weight: 500;
 }
 
@@ -6832,12 +7027,12 @@ body.legal-body {
 .offers-contest-copy {
   font-size: 15px;
   line-height: 1.7;
-  color: #334155;
+  color: #222222;
   margin: 0;
 }
 
 .offers-contest-copy a {
-  color: #0284c7;
+  color: #0369a1;
   font-weight: 700;
   text-decoration: underline;
 }
@@ -6846,10 +7041,10 @@ body.legal-body {
   margin-top: 16px;
   padding: 12px 14px;
   background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #cbd5e1;
   border-radius: 8px;
   font-size: 13px;
-  color: #475569;
+  color: #222222;
   font-variant-numeric: tabular-nums;
 }
 
@@ -6864,7 +7059,7 @@ body.legal-body {
   margin: 0 0 14px 0;
   font-size: 16px;
   font-weight: 800;
-  color: #0f172a;
+  color: #111111;
 }
 
 .offers-stat-pair {
@@ -6876,7 +7071,7 @@ body.legal-body {
 
 .offers-stat-tile {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #cbd5e1;
   border-radius: 8px;
   padding: 12px 14px;
 }
@@ -6884,14 +7079,14 @@ body.legal-body {
 .offers-stat-label {
   font-size: 12px;
   font-weight: 700;
-  color: #64748b;
+  color: #222222;
   margin-bottom: 4px;
 }
 
 .offers-stat-value {
   font-size: 19px;
   font-weight: 800;
-  color: #0284c7;
+  color: #0369a1;
   font-variant-numeric: tabular-nums;
 }
 
@@ -6899,22 +7094,24 @@ body.legal-body {
   width: 100%;
   border-collapse: collapse;
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #cbd5e1;
   border-radius: 8px;
   overflow: hidden;
   font-size: 13.5px;
+  color: #111111;
   font-variant-numeric: tabular-nums;
 }
 
 .offers-prize-table th,
 .offers-prize-table td {
   padding: 9px 12px;
+  color: #111111;
   border-bottom: 1px solid #e2e8f0;
 }
 
 .offers-prize-table th {
   background: #f1f5f9;
-  color: #475569;
+  color: #111111;
   font-size: 12px;
   font-weight: 800;
   text-align: left;
@@ -6927,7 +7124,7 @@ body.legal-body {
 .offers-prize-amount {
   text-align: right;
   font-weight: 800;
-  color: #0f172a;
+  color: #111111;
 }
 
 .offers-rank-badge {
@@ -7068,7 +7265,7 @@ body.legal-body {
 
 .lang-switcher-caret {
   font-size: 10px;
-  color: #64748b;
+  color: #222222;
   margin-left: 1px;
 }
 
@@ -7099,7 +7296,7 @@ body.legal-body {
   width: 100%;
   padding: 8px 10px;
   background: transparent;
-  color: #0f172a;
+  color: #111111;
   border: none;
   border-radius: 8px;
   font-family: inherit;
@@ -7115,8 +7312,8 @@ body.legal-body {
 }
 
 .lang-switcher-option.active {
-  background: #e0f2fe;
-  color: #0369a1;
+  background: #dbeafe;
+  color: #1e3a8a;
   font-weight: 700;
 }
 
@@ -7132,7 +7329,7 @@ body.legal-body {
 
 .lang-opt-check {
   font-size: 12px;
-  color: #0284c7;
+  color: #1d4ed8;
   opacity: 0;
 }
 
@@ -7156,7 +7353,7 @@ body.legal-body {
   gap: 10px;
   font-size: 13.5px;
   line-height: 1.5;
-  color: #1e293b;
+  color: #111111;
   font-weight: 500;
   cursor: pointer;
   margin: 0;
@@ -7168,20 +7365,20 @@ body.legal-body {
   height: 18px;
   min-width: 18px;
   margin: 2px 0 0;
-  accent-color: #0284c7;
+  accent-color: #1d4ed8;
   cursor: pointer;
   box-shadow: none;
 }
 
 .register-consent-label a {
-  color: #0284c7;
+  color: #0369a1;
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
 .register-consent-label a:hover {
-  color: #0369a1;
+  color: #1e3a8a;
 }
 
 .register-consent-error {
@@ -7190,7 +7387,7 @@ body.legal-body {
   border-radius: 7px;
   background: #fef2f2;
   border: 1px solid #fecaca;
-  color: #dc2626;
+  color: #b91c1c;
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1.4;
@@ -7198,10 +7395,10 @@ body.legal-body {
 
 .btn-futuristic.btn-register.btn-register-locked {
   background: linear-gradient(135deg, #cbd5e1 0%, #94a3b8 100%);
-  color: #475569;
+  color: #1e293b;
   box-shadow: none;
   cursor: not-allowed;
-  opacity: 0.78;
+  opacity: 0.9;
 }
 
 .btn-futuristic.btn-register.btn-register-locked:hover {

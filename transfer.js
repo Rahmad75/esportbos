@@ -138,7 +138,7 @@ async function renderMarket() {
 
   const grid = document.getElementById('marketGrid');
   if (filtered.length === 0) {
-    grid.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #999;">Tidak ada pemain yang sesuai filter.</p>';
+    grid.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #222222;">Tidak ada pemain yang sesuai filter.</p>';
     return;
   }
 
@@ -149,8 +149,8 @@ async function renderMarket() {
     <div style="background: #16213e; padding: 15px; border-radius: 8px; border: 1px solid #333; text-align: center; color: white;">
       <img src="${avatarUrl}" alt="${p.name}" onerror="this.onerror=null;this.src='${FALLBACK_AVATAR_URL}';" style="width: 96px; height: 96px; border-radius: 50%; object-fit: cover; border: 3px solid #FFD700; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55); margin-bottom: 10px;">
       <h4 style="margin: 5px 0; color: #00d4ff;">${p.name}</h4>
-      <p style="font-size: 12px; color: #aaa;">${p.position} • Rating: <strong style="color: #ffd700;">${p.overall_rating}</strong></p>
-      <p style="font-size: 14px; color: #28a745; font-weight: bold; margin: 10px 0;">💰 ${p.market_value.toLocaleString('id-ID')} Gold</p>
+      <p style="font-size: 12px; color: #cbd5e1;">${p.position} • Rating: <strong style="color: #ffd700;">${p.overall_rating}</strong></p>
+      <p style="font-size: 14px; color: #4ade80; font-weight: bold; margin: 10px 0;">💰 ${p.market_value.toLocaleString('id-ID')} Gold</p>
       <button onclick="buyPlayer('${p.id}', '${safeName}', ${p.market_value}, '${p.position}', ${p.overall_rating})" style="width: 100%; padding: 8px; background: #00d4ff; color: #000; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">Beli Pemain</button>
     </div>
   `;
@@ -174,7 +174,7 @@ async function renderMyTeam() {
 
   const grid = document.getElementById('myTeamGrid');
   if (!players || players.length === 0) {
-    grid.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #999;">Tim Anda belum memiliki pemain. Beli di Market terlebih dahulu!</p>';
+    grid.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #222222;">Tim Anda belum memiliki pemain. Beli di Market terlebih dahulu!</p>';
     return;
   }
 
@@ -187,7 +187,7 @@ async function renderMyTeam() {
     <div style="background: #16213e; padding: 15px; border-radius: 8px; border: 1px solid #333; text-align: center; color: white;">
       <img src="${avatarUrl}" alt="${p.name}" onerror="this.onerror=null;this.src='${FALLBACK_AVATAR_URL}';" style="width: 96px; height: 96px; border-radius: 50%; object-fit: cover; border: 3px solid #FFD700; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55); margin-bottom: 10px;">
       <h4 style="margin: 5px 0; color: #00d4ff;">${p.name}</h4>
-      <p style="font-size: 12px; color: #aaa;">${p.position} • Rating: <strong style="color: #ffd700;">${p.overall_rating}</strong></p>
+      <p style="font-size: 12px; color: #cbd5e1;">${p.position} • Rating: <strong style="color: #ffd700;">${p.overall_rating}</strong></p>
       <p style="font-size: 14px; color: #ffd700; font-weight: bold; margin: 10px 0;">Nilai Jual: 💰 ${estSellPrice.toLocaleString('id-ID')} Gold</p>
       <button onclick="sellPlayer('${p.id}', '${safeName}', ${p.market_value || 0}, '${p.position}')" style="width: 100%; padding: 8px; background: #ff6b6b; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">Jual Pemain</button>
     </div>
@@ -306,8 +306,8 @@ async function renderHistory() {
     if (items.length === 0) {
       container.innerHTML = `
         <div style="padding: 15px; background: #16213e; border-radius: 8px; color: white; text-align: center;">
-          <p style="color: #aaa;">📜 Belum ada riwayat transfer resmi di musim ini.</p>
-          <p style="font-size: 12px; color: #666;">Riwayat akan muncul otomatis setelah Anda membeli atau menjual pemain.</p>
+          <p style="color: #e2e8f0;">📜 Belum ada riwayat transfer resmi di musim ini.</p>
+          <p style="font-size: 12px; color: #cbd5e1;">Riwayat akan muncul otomatis setelah Anda membeli atau menjual pemain.</p>
         </div>
       `;
       return;
@@ -316,12 +316,12 @@ async function renderHistory() {
     container.innerHTML = items.map(t => `
       <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 15px;background:#16213e;border-radius:8px;margin-bottom:8px;color:white;border-left:4px solid #00d4ff;">
         <div>
-          <strong style="color:#00d4ff;">${t.player_name}</strong> <span style="color:#aaa;font-size:12px;">(${t.player_position || 'P'})</span>
-          <div style="font-size:12px;color:#aaa;">Ke: ${t.to_team_name}</div>
+          <strong style="color:#00d4ff;">${t.player_name}</strong> <span style="color:#cbd5e1;font-size:12px;">(${t.player_position || 'P'})</span>
+          <div style="font-size:12px;color:#cbd5e1;">Ke: ${t.to_team_name}</div>
         </div>
         <div style="text-align:right;">
-          <div style="color:#28a745;font-weight:bold;">💰 ${(t.bid_amount || 0).toLocaleString('id-ID')} Gold</div>
-          <div style="font-size:11px;color:#888;">${new Date(t.created_at).toLocaleDateString('id-ID')}</div>
+          <div style="color:#4ade80;font-weight:bold;">💰 ${(t.bid_amount || 0).toLocaleString('id-ID')} Gold</div>
+          <div style="font-size:11px;color:#cbd5e1;">${new Date(t.created_at).toLocaleDateString('id-ID')}</div>
         </div>
       </div>
     `).join('');

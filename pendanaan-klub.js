@@ -34,9 +34,9 @@ function showTopupFeedback(message, isError = false) {
   if (!el) return;
   el.textContent = message;
   el.style.display = 'block';
-  el.style.background = isError ? 'rgba(220, 38, 38, 0.2)' : 'rgba(22, 163, 74, 0.2)';
-  el.style.border = isError ? '1px solid #ef4444' : '1px solid #22c55e';
-  el.style.color = isError ? '#fecaca' : '#bbf7d0';
+  el.style.background = isError ? '#fef2f2' : '#dcfce7';
+  el.style.border = isError ? '1px solid #dc2626' : '1px solid #16a34a';
+  el.style.color = isError ? '#991b1b' : '#166534';
 }
 
 function clearTopupFeedback() {
@@ -307,7 +307,7 @@ async function loadRiwayatPendanaan() {
     const data = res.requests || [];
 
     if (!data.length) {
-      container.innerHTML = '<p style="color: #999;">Belum ada riwayat pendanaan. Pilih paket &amp; kirim bukti transfer pertama Anda.</p>';
+      container.innerHTML = '<p style="color: #222222;">Belum ada riwayat pendanaan. Pilih paket &amp; kirim bukti transfer pertama Anda.</p>';
       return;
     }
 
@@ -323,9 +323,9 @@ async function loadRiwayatPendanaan() {
 
     container.innerHTML = `
       <div style="overflow-x: auto;">
-        <table style="width: 100%; border-collapse: collapse; color: white; text-align: left;">
+        <table style="width: 100%; border-collapse: collapse; background: #ffffff; color: #111111; text-align: left;">
           <thead>
-            <tr style="background: #16213e; border-bottom: 2px solid #334155;">
+            <tr style="background: #f1f5f9; color: #111111; border-bottom: 2px solid #cbd5e1;">
               <th style="padding: 12px;">ID &amp; Tanggal</th>
               <th style="padding: 12px;">Paket &amp; Reward</th>
               <th style="padding: 12px;">Metode &amp; Bukti</th>
@@ -343,24 +343,24 @@ async function loadRiwayatPendanaan() {
                 ? `TXID: ${escapeHtml(tx.txid)}`
                 : (tx.reference_number ? `Ref: ${escapeHtml(tx.reference_number)}` : (tx.receipt_image ? 'Foto Struk terlampir' : '-'));
               const rejectNote = tx.status === 'REJECTED' && tx.reject_reason
-                ? `<div style="font-size: 12px; color: #fca5a5; margin-top: 4px;">Alasan: ${escapeHtml(tx.reject_reason)}</div>`
+                ? `<div style="font-size: 12px; color: #b91c1c; margin-top: 4px; font-weight: 600;">Alasan: ${escapeHtml(tx.reject_reason)}</div>`
                 : '';
 
               return `
-                <tr style="border-bottom: 1px solid #334155;">
+                <tr style="background: #ffffff; border-bottom: 1px solid #e2e8f0; color: #111111;">
                   <td style="padding: 12px;">
-                    <strong style="color: #38bdf8;">${escapeHtml(tx.id)}</strong>
-                    <div style="font-size: 12px; color: #94a3b8;">${escapeHtml(dateStr)}</div>
+                    <strong style="color: #0f4c81;">${escapeHtml(tx.id)}</strong>
+                    <div style="font-size: 12px; color: #222222;">${escapeHtml(dateStr)}</div>
                   </td>
                   <td style="padding: 12px;">
-                    <strong>${escapeHtml(tx.package_name || tx.package_id)}</strong>
-                    <div style="font-size: 12px; color: #cbd5e1;">💎 ${Number(tx.diamonds || 0)} D + 🟡 ${Number(tx.bonus_gold || 0)} G</div>
+                    <strong style="color: #111111;">${escapeHtml(tx.package_name || tx.package_id)}</strong>
+                    <div style="font-size: 12px; color: #222222;">💎 ${Number(tx.diamonds || 0)} D + 🟡 ${Number(tx.bonus_gold || 0)} G</div>
                   </td>
                   <td style="padding: 12px;">
-                    <div>${escapeHtml(tx.payment_method_label || tx.payment_method)}</div>
-                    <div style="font-size: 12px; color: #94a3b8; word-break: break-all;">${proofStr}</div>
+                    <div style="color: #111111;">${escapeHtml(tx.payment_method_label || tx.payment_method)}</div>
+                    <div style="font-size: 12px; color: #222222; word-break: break-all;">${proofStr}</div>
                   </td>
-                  <td style="padding: 12px; font-weight: bold;">${escapeHtml(nominal)}</td>
+                  <td style="padding: 12px; font-weight: bold; color: #111111;">${escapeHtml(nominal)}</td>
                   <td style="padding: 12px;">
                     ${statusBadge(tx.status)}
                     ${rejectNote}
@@ -374,7 +374,7 @@ async function loadRiwayatPendanaan() {
     `;
   } catch (err) {
     console.error('Error loading riwayat:', err);
-    container.innerHTML = `<p style="color: #f87171;">Gagal memuat riwayat: ${escapeHtml(err.message)}</p>`;
+    container.innerHTML = `<p style="color: #b91c1c; font-weight: 600;">Gagal memuat riwayat: ${escapeHtml(err.message)}</p>`;
   }
 }
 

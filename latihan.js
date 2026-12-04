@@ -55,7 +55,7 @@ function updateTrainingBanner(payload) {
 async function loadPlayers() {
   try {
     if (!currentUserId || !currentTeamId) {
-      document.getElementById('individualTrainingGrid').innerHTML = '<p style="grid-column:1/-1;text-align:center;color:#999;">Belum ada tim. Buat tim dulu!</p>';
+      document.getElementById('individualTrainingGrid').innerHTML = '<p style="grid-column:1/-1;text-align:center;color:#222222;">Belum ada tim. Buat tim dulu!</p>';
       return;
     }
 
@@ -68,7 +68,7 @@ async function loadPlayers() {
 
     const grid = document.getElementById('individualTrainingGrid');
     if (!players || players.length === 0) {
-      grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:#999;">Belum ada pemain di tim.</p>';
+      grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:#222222;">Belum ada pemain di tim.</p>';
       return;
     }
 
@@ -87,7 +87,7 @@ async function loadPlayers() {
       <div style="background:#16213e;padding:15px;border-radius:8px;border:1px solid #334155;text-align:center;color:white;">
         <img src="${avatarUrl}" alt="${p.name}" onerror="this.onerror=null;this.src='${FALLBACK_AVATAR_URL}';" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid #FFD700;box-shadow:0 4px 14px rgba(0,0,0,0.55);margin-bottom:10px;">
         <h4 style="margin:5px 0;color:#00d4ff;">${p.name}</h4>
-        <p style="font-size:12px;color:#aaa;">${p.position} • Rating: <strong style="color:#ffd700;">${p.overall_rating}</strong></p>
+        <p style="font-size:12px;color:#cbd5e1;">${p.position} • Rating: <strong style="color:#ffd700;">${p.overall_rating}</strong></p>
         <button ${disabled ? 'disabled' : ''} onclick="trainPlayer('${p.id}', '${safeName}', ${p.overall_rating})" style="margin-top:10px;width:100%;padding:8px;background:${btnBg};color:white;border:none;border-radius:5px;cursor:${disabled ? 'not-allowed' : 'pointer'};font-weight:700;">${btnText}</button>
       </div>
     `;

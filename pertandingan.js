@@ -137,8 +137,8 @@ async function simulateMatch() {
       <div style="font-size:48px; font-weight:bold; color:white; margin:10px 0;">
         ${homeScore} - ${awayScore}
       </div>
-      <p style="color:#999;">${currentTeamName} vs ${randomOpponent}</p>
-      <p style="color:#999;font-size:14px;">Durasi: 30 menit • ID: ${serverMatch.matchId}</p>
+      <p style="color:#e2e8f0;">${currentTeamName} vs ${randomOpponent}</p>
+      <p style="color:#cbd5e1;font-size:14px;">Durasi: 30 menit • ID: ${serverMatch.matchId}</p>
     </div>
   `;
 
@@ -235,7 +235,7 @@ async function loadMatchHistory() {
     const list = document.getElementById('matchHistoryList');
 
     if (!matches || matches.length === 0) {
-      list.innerHTML = '<p style="text-align:center;color:#999;">Belum ada riwayat pertandingan. Ayo main di tab Simulasi!</p>';
+      list.innerHTML = '<p style="text-align:center;color:#222222;">Belum ada riwayat pertandingan. Ayo main di tab Simulasi!</p>';
       return;
     }
 
@@ -250,7 +250,7 @@ async function loadMatchHistory() {
         <div style="background:#16213e;padding:15px;border-radius:8px;border-left:5px solid ${statusColor};display:flex;justify-content:space-between;align-items:center;color:white;">
           <div>
             <div style="font-weight:bold;color:#00d4ff;">${currentTeamName} vs ${m.away_team_name || 'Lawan'}</div>
-            <div style="font-size:12px;color:#999;">${date}</div>
+            <div style="font-size:12px;color:#cbd5e1;">${date}</div>
           </div>
           <div style="text-align:right;">
             <div style="font-size:20px;font-weight:bold;">${m.home_score} - ${m.away_score}</div>

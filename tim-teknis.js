@@ -61,10 +61,10 @@ function setLoadingState() {
   const grid = document.getElementById('staffGrid');
   const summary = document.getElementById('bonusSummary');
   if (grid) {
-    grid.innerHTML = '<p style="grid-column: 1 / -1; color: #aaa; text-align: center; padding: 20px 0;">Memuat staff...</p>';
+    grid.innerHTML = '<p style="grid-column: 1 / -1; color: #222222; text-align: center; padding: 20px 0;">Memuat staff...</p>';
   }
   if (summary) {
-    summary.innerHTML = '<p style="color: #aaa; text-align: center;">Memuat staff...</p>';
+    summary.innerHTML = '<p style="color: #222222; text-align: center;">Memuat staff...</p>';
   }
 }
 
@@ -180,9 +180,9 @@ function renderStaffGrid() {
 
   const offlineBanner = isOfflineFallback
     ? `
-      <div style="grid-column: 1 / -1; background: rgba(255, 107, 107, 0.12); border: 1px solid #ff6b6b; border-radius: 8px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #fff;">
-        <span style="font-size: 13px; color: #ffd6d6;">⚠️ Gagal terhubung ke server, buka di tab baru. Menampilkan daftar staff default sementara.</span>
-        <button type="button" onclick="retryLoadStaff()" style="padding: 8px 14px; background: #00d4ff; color: #000; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; white-space: nowrap;">Coba Lagi</button>
+      <div style="grid-column: 1 / -1; background: #fef2f2; border: 1px solid #dc2626; border-radius: 8px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #991b1b;">
+        <span style="font-size: 13px; color: #991b1b; font-weight: 600;">⚠️ Gagal terhubung ke server, buka di tab baru. Menampilkan daftar staff default sementara.</span>
+        <button type="button" onclick="retryLoadStaff()" style="padding: 8px 14px; background: #0369a1; color: #ffffff; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; white-space: nowrap;">Coba Lagi</button>
       </div>
     `
     : '';
@@ -197,12 +197,12 @@ function renderStaffGrid() {
       <div style="background: #16213e; padding: 20px; border-radius: 10px; border: 1px solid ${isHired ? '#28a745' : '#333'}; text-align: center; color: white;">
         <div style="font-size: 40px; margin-bottom: 10px;">${staff.icon}</div>
         <h4 style="color: #00d4ff; margin: 5px 0;">${staff.name}</h4>
-        <p style="font-size: 12px; color: #aaa; margin: 5px 0;">${staff.desc}</p>
+        <p style="font-size: 12px; color: #cbd5e1; margin: 5px 0;">${staff.desc}</p>
         <p style="font-size: 14px; color: #ffd700; font-weight: bold; margin: 10px 0;">
           ${isHired ? `Level ${level}` : 'Belum Direkrut'}
         </p>
-        <p style="font-size: 12px; color: #28a745; margin: 5px 0;">Bonus: ${staff.bonus}</p>
-        <button onclick="handleStaffAction('${staff.id}')" style="width: 100%; margin-top: 15px; padding: 10px; background: ${isHired ? '#00d4ff' : '#28a745'}; color: #000; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">
+        <p style="font-size: 12px; color: #4ade80; margin: 5px 0;">Bonus: ${staff.bonus}</p>
+        <button onclick="handleStaffAction('${staff.id}')" style="width: 100%; margin-top: 15px; padding: 10px; background: ${isHired ? '#00d4ff' : '#16a34a'}; color: ${isHired ? '#111111' : '#ffffff'}; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">
           ${isHired ? `Upgrade (💰 ${cost.toLocaleString('id-ID')})` : `Rekrut (💰 ${cost.toLocaleString('id-ID')})`}
         </button>
       </div>
@@ -219,7 +219,7 @@ function renderBonusSummary() {
   const listToRender = isOfflineFallback && hiredStaff.length === 0 ? defaultOfflineBonusPreview : hiredStaff;
 
   if (listToRender.length === 0) {
-    summaryDiv.innerHTML = '<p style="color: #999; text-align: center;">Belum ada staff yang direkrut. Rekrut staff untuk mendapatkan bonus!</p>';
+    summaryDiv.innerHTML = '<p style="color: #222222; text-align: center;">Belum ada staff yang direkrut. Rekrut staff untuk mendapatkan bonus!</p>';
     return;
   }
 
@@ -230,14 +230,14 @@ function renderBonusSummary() {
       <div style="display: flex; justify-content: space-between; align-items: center; padding: 15px; background: #16213e; border-radius: 8px; margin-bottom: 10px; color: white; border-left: 4px solid #00d4ff;">
         <div>
           <strong style="color: #00d4ff;">${staff.name}</strong> (Level ${h.level})${isOfflineFallback ? ' <span style="font-size:11px;color:#ffd700;">(Default Offline)</span>' : ''}
-          <p style="font-size: 12px; color: #aaa; margin: 5px 0 0 0;">${staff.bonus}</p>
+          <p style="font-size: 12px; color: #cbd5e1; margin: 5px 0 0 0;">${staff.bonus}</p>
         </div>
         <div style="font-size: 24px;">${staff.icon}</div>
       </div>
     `;
   }).join('');
 
-  summaryDiv.innerHTML = itemsHtml || '<p style="color: #999; text-align: center;">Belum ada staff yang direkrut. Rekrut staff untuk mendapatkan bonus!</p>';
+  summaryDiv.innerHTML = itemsHtml || '<p style="color: #222222; text-align: center;">Belum ada staff yang direkrut. Rekrut staff untuk mendapatkan bonus!</p>';
 }
 
 async function handleStaffAction(staffId) {

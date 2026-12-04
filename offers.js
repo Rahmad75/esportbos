@@ -222,7 +222,7 @@ function renderLatestPayouts(rows) {
         </td>
         <td>${escapeHtml(row.network || 'TheoremReach')}</td>
         <td class="offers-num-col">+${formatNumber(row.currency)} Currency</td>
-        <td style="text-align:right;color:#64748b;">${escapeHtml(formatRelativeTime(row.createdAtMs))}</td>
+        <td style="text-align:right;color:#222222;">${escapeHtml(formatRelativeTime(row.createdAtMs))}</td>
       </tr>
     `;
   }).join('');

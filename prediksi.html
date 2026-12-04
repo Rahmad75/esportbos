@@ -58,9 +58,9 @@
         <!-- ===== SIDEBAR KIRI ===== -->
         <aside class="sidebar">
             <div class="jam-sidebar-box" style="text-align:center;">
-                <div style="font-size:11px; color:#9db2d9; font-weight:700; letter-spacing:0.4px; margin-bottom:2px;">🕒 Server Time (London)</div>
-                <div id="jamServerFinal" style="font-family:monospace; font-size:20px; color:#00d9ff; font-weight:bold;">--:--:--</div>
-                <div id="jamResetInfo" style="font-size:10px; color:#7f98c7; margin-top:2px;">Reset harian: 00:00 London</div>
+                <div style="font-size:11px; color:#111111; font-weight:700; letter-spacing:0.4px; margin-bottom:2px;">🕒 Server Time (London)</div>
+                <div id="jamServerFinal" style="font-family:monospace; font-size:20px; color:#0f4c81; font-weight:bold;">--:--:--</div>
+                <div id="jamResetInfo" style="font-size:10px; color:#222222; margin-top:2px;">Reset harian: 00:00 London</div>
             </div>
 
             <script>
@@ -156,28 +156,28 @@
                 <div class="stat-card" style="background: #16213e; padding: 20px; border-radius: 10px; text-align: center; color: white;">
                     <div class="stat-icon" style="font-size: 32px;">🏆</div>
                     <div class="stat-info">
-                        <span class="stat-label" style="display: block; color: #aaa; font-size: 12px;">Peringkatmu</span>
+                        <span class="stat-label" style="display: block; color: #cbd5e1; font-size: 12px;">Peringkatmu</span>
                         <span class="stat-value" id="myRank" style="display: block; font-size: 24px; font-weight: bold; color: #ffd700; margin-top: 5px;">#--</span>
                     </div>
                 </div>
                 <div class="stat-card" style="background: #16213e; padding: 20px; border-radius: 10px; text-align: center; color: white;">
                     <div class="stat-icon" style="font-size: 32px;">🎯</div>
                     <div class="stat-info">
-                        <span class="stat-label" style="display: block; color: #aaa; font-size: 12px;">Skormu</span>
+                        <span class="stat-label" style="display: block; color: #cbd5e1; font-size: 12px;">Skormu</span>
                         <span class="stat-value" id="myScore" style="display: block; font-size: 24px; font-weight: bold; color: #00d4ff; margin-top: 5px;">0</span>
                     </div>
                 </div>
                 <div class="stat-card" style="background: #16213e; padding: 20px; border-radius: 10px; text-align: center; color: white;">
                     <div class="stat-icon" style="font-size: 32px;">🔮</div>
                     <div class="stat-info">
-                        <span class="stat-label" style="display: block; color: #aaa; font-size: 12px;">Pilihan Dibuat</span>
+                        <span class="stat-label" style="display: block; color: #cbd5e1; font-size: 12px;">Pilihan Dibuat</span>
                         <span class="stat-value" id="myPredictions" style="display: block; font-size: 24px; font-weight: bold; color: #fff; margin-top: 5px;">0</span>
                     </div>
                 </div>
                 <div class="stat-card" style="background: #16213e; padding: 20px; border-radius: 10px; text-align: center; color: white;">
                     <div class="stat-icon" style="font-size: 32px;">✅</div>
                     <div class="stat-info">
-                        <span class="stat-label" style="display: block; color: #aaa; font-size: 12px;">Benar</span>
+                        <span class="stat-label" style="display: block; color: #cbd5e1; font-size: 12px;">Benar</span>
                         <span class="stat-value" id="myCorrect" style="display: block; font-size: 24px; font-weight: bold; color: #28a745; margin-top: 5px;">0 (0%)</span>
                     </div>
                 </div>
@@ -196,7 +196,7 @@
                     <h3>⭐ Laga Unggulan Hari Ini</h3>
                     <p class="info-text">Prediksi skor pertandingan untuk dapat poin!</p>
                     <div class="matches-list" id="todayMatches" style="margin-top: 20px;">
-                        <p style="text-align: center; color: #999;">Memuat pertandingan...</p>
+                        <p style="text-align: center; color: #222222;">Memuat pertandingan...</p>
                     </div>
                 </div>
             </div>
@@ -206,7 +206,7 @@
                 <div class="panel raised">
                     <h3>📋 Semua Pertandingan Musim Ini</h3>
                     <div class="matches-list" id="allMatches" style="margin-top: 20px;">
-                        <p style="text-align: center; color: #999;">Memuat pertandingan...</p>
+                        <p style="text-align: center; color: #222222;">Memuat pertandingan...</p>
                     </div>
                 </div>
             </div>
@@ -215,9 +215,9 @@
             <div id="tab-leaderboard" class="tab-content" style="display:none;">
                 <div class="panel raised">
                     <h3>🏆 Papan Peringkat Musim (Top 50)</h3>
-                    <table class="leaderboard-table" style="width: 100%; border-collapse: collapse; color: white; margin-top: 20px;">
+                    <table class="leaderboard-table" style="width: 100%; border-collapse: collapse; color: #111111; background: #ffffff; margin-top: 20px;">
                         <thead>
-                            <tr style="background: #16213e; text-align: left;">
+                            <tr style="background: #16213e; color: #ffffff; text-align: left;">
                                 <th style="padding: 12px;">Peringkat</th>
                                 <th style="padding: 12px;">Manager</th>
                                 <th style="padding: 12px;">Pilihan</th>
@@ -226,7 +226,7 @@
                             </tr>
                         </thead>
                         <tbody id="leaderboardBody">
-                            <tr><td colspan="5" style="padding: 20px; text-align: center; color: #999;">Memuat leaderboard...</td></tr>
+                            <tr><td colspan="5" style="padding: 20px; text-align: center; color: #222222;">Memuat leaderboard...</td></tr>
                         </tbody>
                     </table>
                 </div>

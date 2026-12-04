@@ -71,7 +71,7 @@ function renderAuctions(data) {
   if (openContainer) {
     if (openList.length === 0) {
       openContainer.innerHTML = `
-        <div style="padding:24px;background:#0f172a;border-radius:10px;text-align:center;color:#94a3b8;">
+        <div style="padding:24px;background:#0f172a;border-radius:10px;text-align:center;color:#e2e8f0;">
           Belum ada downline berstatus <strong>FREE</strong> yang sedang dilelang saat ini. Downline otomatis masuk ke sini setelah masa bakti 90 hari berakhir tanpa perpanjangan Gold.
         </div>
       `;
@@ -89,7 +89,7 @@ function renderAuctions(data) {
 
             let actionBlock = '';
             if (a.isSelf) {
-              actionBlock = '<div style="font-size:12px;color:#94a3b8;padding:8px 0;">Akun Anda sendiri tidak bisa ditawar.</div>';
+              actionBlock = '<div style="font-size:12px;color:#cbd5e1;padding:8px 0;">Akun Anda sendiri tidak bisa ditawar.</div>';
             } else if (a.isHighestBidder) {
               actionBlock = '<div style="font-size:12px;color:#4ade80;font-weight:700;padding:8px 0;">✅ Anda sedang memimpin lelang ini!</div>';
             } else if (isConfirming) {
@@ -117,9 +117,9 @@ function renderAuctions(data) {
                   <strong style="color:#fff;font-size:15px;">👤 ${escapeHtml(a.downlineAkun)}</strong>
                   <span style="background:rgba(251,191,36,0.18);color:#fbbf24;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;">FREE</span>
                 </div>
-                <div style="font-size:12px;color:#94a3b8;">Total Match Dimainkan: <strong style="color:#38bdf8;">${Number(a.downlineTotalMatches || 0)}</strong> • Hak Menang: <strong style="color:#4ade80;">${Number(a.tenureDaysOnWin || 90)} hari</strong></div>
-                <div style="font-size:13px;color:#cbd5e1;">Bid Saat Ini: <strong style="color:#fde047;">${escapeHtml(currentBidText)}</strong></div>
-                <div style="font-size:12px;color:#94a3b8;">Penawar Tertinggi: <strong>${escapeHtml(a.highestBidderAkun || '-')}</strong> (${Number(a.bidCount || 0)} bid)</div>
+                <div style="font-size:12px;color:#cbd5e1;">Total Match Dimainkan: <strong style="color:#38bdf8;">${Number(a.downlineTotalMatches || 0)}</strong> • Hak Menang: <strong style="color:#4ade80;">${Number(a.tenureDaysOnWin || 90)} hari</strong></div>
+                <div style="font-size:13px;color:#e2e8f0;">Bid Saat Ini: <strong style="color:#fde047;">${escapeHtml(currentBidText)}</strong></div>
+                <div style="font-size:12px;color:#cbd5e1;">Penawar Tertinggi: <strong>${escapeHtml(a.highestBidderAkun || '-')}</strong> (${Number(a.bidCount || 0)} bid)</div>
                 <div style="font-size:12px;color:#38bdf8;">⏳ Sisa Waktu: <strong>${escapeHtml(formatRemaining(a.remainingMs))}</strong> (berakhir ${escapeHtml(new Date(a.endsAt).toLocaleString('id-ID'))})</div>
                 ${actionBlock}
               </div>
@@ -134,13 +134,13 @@ function renderAuctions(data) {
   const settledContainer = document.getElementById('settledAuctionsContainer');
   if (settledContainer) {
     if (settledList.length === 0) {
-      settledContainer.innerHTML = '<div style="padding:16px;background:#0f172a;border-radius:8px;text-align:center;color:#94a3b8;">Belum ada lelang referral yang selesai.</div>';
+      settledContainer.innerHTML = '<div style="padding:16px;background:#0f172a;border-radius:8px;text-align:center;color:#e2e8f0;">Belum ada lelang referral yang selesai.</div>';
     } else {
       settledContainer.innerHTML = `
         <div style="overflow-x:auto;">
-          <table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <table style="width:100%;border-collapse:collapse;font-size:13px;background:#ffffff;color:#111111;">
             <thead>
-              <tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left;">
+              <tr style="background:#f1f5f9;border-bottom:2px solid #cbd5e1;color:#111111;text-align:left;">
                 <th style="padding:8px;">Waktu Selesai</th>
                 <th style="padding:8px;">Downline</th>
                 <th style="padding:8px;">Pemenang</th>
@@ -150,12 +150,12 @@ function renderAuctions(data) {
             </thead>
             <tbody>
               ${settledList.map((s) => `
-                <tr style="border-bottom:1px solid rgba(51,65,85,0.45);">
-                  <td style="padding:8px;color:#cbd5e1;">${escapeHtml(new Date(s.settledAt).toLocaleString('id-ID'))}</td>
-                  <td style="padding:8px;color:#fff;">${escapeHtml(s.downlineAkun)}</td>
-                  <td style="padding:8px;color:${s.isWinner ? '#4ade80' : '#38bdf8'};font-weight:700;">${escapeHtml(s.winnerAkun)} ${s.isWinner ? '(Anda)' : ''}</td>
-                  <td style="padding:8px;color:#fde047;font-weight:700;">${Number(s.winningBidGold || 0).toLocaleString('id-ID')} Gold</td>
-                  <td style="padding:8px;color:#4ade80;">${Number(s.tenureDaysOnWin || 90)} hari</td>
+                <tr style="background:#ffffff;border-bottom:1px solid #e2e8f0;color:#111111;">
+                  <td style="padding:8px;color:#222222;">${escapeHtml(new Date(s.settledAt).toLocaleString('id-ID'))}</td>
+                  <td style="padding:8px;color:#111111;font-weight:600;">${escapeHtml(s.downlineAkun)}</td>
+                  <td style="padding:8px;color:${s.isWinner ? '#15803d' : '#0f4c81'};font-weight:700;">${escapeHtml(s.winnerAkun)} ${s.isWinner ? '(Anda)' : ''}</td>
+                  <td style="padding:8px;color:#b45309;font-weight:700;">${Number(s.winningBidGold || 0).toLocaleString('id-ID')} Gold</td>
+                  <td style="padding:8px;color:#15803d;font-weight:600;">${Number(s.tenureDaysOnWin || 90)} hari</td>
                 </tr>
               `).join('')}
             </tbody>

@@ -138,7 +138,7 @@ async function initTurnstileWidget() {
 
   if (!isTurnstileEnabledHost()) {
     container.textContent = '🔒 Verifikasi Turnstile aktif otomatis di esportbos.com';
-    container.style.cssText = 'font-size:12px;color:#999;padding:8px 12px;border:1px solid #333;border-radius:6px;background:rgba(255,255,255,0.03);';
+    container.style.cssText = 'font-size:12px;color:#222222;padding:8px 12px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;';
     return;
   }
 

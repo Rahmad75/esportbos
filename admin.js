@@ -64,7 +64,7 @@ function renderUserTable(profiles, teams) {
   if (!tbody) return;
 
   if (!profiles.length) {
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#999;">Belum ada user terdaftar.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#222222;">Belum ada user terdaftar.</td></tr>';
     return;
   }
 
@@ -90,7 +90,7 @@ function renderSystemLogs(matches) {
   if (!container) return;
 
   if (!matches || matches.length === 0) {
-    container.innerHTML = '<p style="color:#999;">Belum ada aktivitas match.</p>';
+    container.innerHTML = '<p style="color:#222222;">Belum ada aktivitas match.</p>';
     return;
   }
 
@@ -212,7 +212,7 @@ function renderWithdrawQueueTable(queue = []) {
   }
 
   if (!queue.length) {
-    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">Belum ada permintaan withdraw di antrean server.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#cbd5e1;">Belum ada permintaan withdraw di antrean server.</td></tr>';
     return;
   }
 
@@ -314,7 +314,7 @@ function renderTop1PercentTable(top1) {
   }
 
   if (!users.length) {
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#94a3b8;">Belum ada data dompet pemain.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#cbd5e1;">Belum ada data dompet pemain.</td></tr>';
     return;
   }
 
@@ -350,7 +350,7 @@ function renderSecurityMonitorTable(securitySummary = {}) {
   }
 
   if (!flaggedAccounts.length) {
-    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">Belum ada akun mencurigakan yang ditandai.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#cbd5e1;">Belum ada akun mencurigakan yang ditandai.</td></tr>';
     return;
   }
 
@@ -493,7 +493,7 @@ function renderTopupQueueTable(requests = []) {
     const emptyMsg = selectedTopupFilter === 'PENDING_VERIFICATION'
       ? 'Tidak ada permintaan top-up berstatus PENDING_VERIFICATION saat ini.'
       : 'Belum ada permintaan top-up manual di tabel topup_requests.';
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#94a3b8;">${emptyMsg}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#cbd5e1;">${emptyMsg}</td></tr>`;
     return;
   }
 

@@ -74,12 +74,12 @@ function renderTransactions() {
   }
 
   if (filtered.length === 0) {
-    container.innerHTML = '<p style="text-align:center; color:#999; padding:20px;">Belum ada catatan Ledger.</p>';
+    container.innerHTML = '<p style="text-align:center; color:#222222; padding:20px;">Belum ada catatan Ledger.</p>';
     return;
   }
 
   container.innerHTML = `
-    <div style="margin-bottom:10px; font-size:12px; color:#28a745; font-weight:600;">🔒 Ledger Keuangan Permanen (Validasi Server — tidak dapat diubah atau dihapus)</div>
+    <div style="margin-bottom:10px; font-size:12px; color:#15803d; font-weight:700;">🔒 Ledger Keuangan Permanen (Validasi Server — tidak dapat diubah atau dihapus)</div>
     ${filtered.slice(0, 50).map(item => {
       const date = item.waktu ? new Date(item.waktu).toLocaleString('id-ID') : '-';
       const isMasuk = item.jenis_transaksi === 'masuk';
@@ -209,9 +209,9 @@ function renderSummaryAndProjection(profile, team, matches, players) {
   `;
 
   const statusEl = document.getElementById('netStatus');
-  if (netBalance > 0) statusEl.innerHTML = '<span style="color:#28a745">✅ Profit</span>';
-  else if (netBalance < 0) statusEl.innerHTML = '<span style="color:#dc3545">⚠️ Defisit</span>';
-  else statusEl.innerHTML = '<span style="color:#ffc107">➖ Impas</span>';
+  if (netBalance > 0) statusEl.innerHTML = '<span style="color:#15803d;font-weight:700;">✅ Profit</span>';
+  else if (netBalance < 0) statusEl.innerHTML = '<span style="color:#b91c1c;font-weight:700;">⚠️ Defisit</span>';
+  else statusEl.innerHTML = '<span style="color:#b45309;font-weight:700;">➖ Impas</span>';
 
   document.getElementById('matchIncome').textContent = `Total: ${matchIncomeTotal.toLocaleString('id-ID')} Currency`;
   document.getElementById('sponsorIncome').textContent = `Total: ${weeklySponsorIncome.toLocaleString('id-ID')} Currency`;

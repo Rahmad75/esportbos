@@ -111,20 +111,20 @@
             <div class="panel raised">
                 <h3>💰 Saldo Klub Anda</h3>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;">
-                    <div style="background: linear-gradient(135deg, #667eea, #764ba2); color: white; padding: 25px; border-radius: 12px; text-align: center;">
-                        <div style="font-size: 14px; opacity: 0.9;">Diamond</div>
+                    <div style="background: linear-gradient(135deg, #4338ca, #6d28d9); color: #ffffff; padding: 25px; border-radius: 12px; text-align: center;">
+                        <div style="font-size: 14px; opacity: 0.95;">Diamond</div>
                         <div id="saldoDiamond" style="font-size: 36px; font-weight: bold;">0</div>
-                        <div style="font-size: 12px; opacity: 0.8;">Premium Currency</div>
+                        <div style="font-size: 12px; opacity: 0.92;">Premium Currency</div>
                     </div>
-                    <div style="background: linear-gradient(135deg, #f093fb, #f5576c); color: white; padding: 25px; border-radius: 12px; text-align: center;">
-                        <div style="font-size: 14px; opacity: 0.9;">Gold</div>
+                    <div style="background: linear-gradient(135deg, #b45309, #d97706); color: #ffffff; padding: 25px; border-radius: 12px; text-align: center;">
+                        <div style="font-size: 14px; opacity: 0.95;">Gold</div>
                         <div id="saldoGold" style="font-size: 36px; font-weight: bold;">0</div>
-                        <div style="font-size: 12px; opacity: 0.8;">Global Currency</div>
+                        <div style="font-size: 12px; opacity: 0.92;">Global Currency</div>
                     </div>
-                    <div style="background: linear-gradient(135deg, #4facfe, #00f2fe); color: white; padding: 25px; border-radius: 12px; text-align: center;">
-                        <div style="font-size: 14px; opacity: 0.9;">Currency</div>
+                    <div style="background: linear-gradient(135deg, #0369a1, #0f766e); color: #ffffff; padding: 25px; border-radius: 12px; text-align: center;">
+                        <div style="font-size: 14px; opacity: 0.95;">Currency</div>
                         <div id="saldoCurrency" style="font-size: 36px; font-weight: bold;">0</div>
-                        <div style="font-size: 12px; opacity: 0.8;">Local Currency</div>
+                        <div style="font-size: 12px; opacity: 0.92;">Local Currency</div>
                     </div>
                 </div>
             </div>
@@ -132,7 +132,7 @@
             <!-- Paket Top-Up -->
             <div class="panel raised">
                 <h3>📦 1. Pilih Paket Pendanaan</h3>
-                <p style="color: #aaa; margin-bottom: 20px;">Pilih paket Diamond &amp; Bonus Gold untuk klub Anda (verifikasi manual oleh Admin, saldo masuk setelah disetujui)</p>
+                <p style="color: #222222; margin-bottom: 20px;">Pilih paket Diamond &amp; Bonus Gold untuk klub Anda (verifikasi manual oleh Admin, saldo masuk setelah disetujui)</p>
                 
                 <div id="packageGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px;">
                     <!-- Paket Starter -->
@@ -184,19 +184,19 @@
             <!-- Metode Pembayaran Manual -->
             <div class="panel raised" id="paymentMethodSection">
                 <h3>💳 2. Metode Pembayaran Manual</h3>
-                <p style="color: #94a3b8; margin-bottom: 16px;">
-                    Paket terpilih: <strong id="selectedPackageSummary" style="color: #fbbf24;">Starter (100 Diamond + 50 Bonus Gold — Rp 50.000 / 3.25 USDT)</strong>
+                <p style="color: #222222; margin-bottom: 16px;">
+                    Paket terpilih: <strong id="selectedPackageSummary" style="color: #b45309;">Starter (100 Diamond + 50 Bonus Gold — Rp 50.000 / 3.25 USDT)</strong>
                 </p>
 
                 <!-- 2 Pilihan Metode Pembayaran -->
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 15px; margin-bottom: 20px;">
                     <button type="button" id="methodBtn-dana_qris" onclick="selectPaymentMethod('dana_qris')" style="padding: 18px 20px; background: #0f172a; border-radius: 10px; border: 2px solid #38bdf8; color: white; cursor: pointer; text-align: left; transition: all 0.2s;">
                         <div style="font-size: 18px; font-weight: bold;">📱 QRIS DANA Bisnis</div>
-                        <div style="font-size: 13px; color: #94a3b8; margin-top: 4px;">Scan QRIS DANA Bisnis &amp; upload struk / nomor referensi</div>
+                        <div style="font-size: 13px; color: #cbd5e1; margin-top: 4px;">Scan QRIS DANA Bisnis &amp; upload struk / nomor referensi</div>
                     </button>
                     <button type="button" id="methodBtn-usdt_solana" onclick="selectPaymentMethod('usdt_solana')" style="padding: 18px 20px; background: #16213e; border-radius: 10px; border: 2px solid #334155; color: white; cursor: pointer; text-align: left; transition: all 0.2s;">
                         <div style="font-size: 18px; font-weight: bold;">◎ Crypto (USDT Solana)</div>
-                        <div style="font-size: 13px; color: #94a3b8; margin-top: 4px;">Transfer USDT jaringan Solana (SPL) &amp; masukkan TXID</div>
+                        <div style="font-size: 13px; color: #cbd5e1; margin-top: 4px;">Transfer USDT jaringan Solana (SPL) &amp; masukkan TXID</div>
                     </button>
                 </div>
 
@@ -286,7 +286,7 @@
                 <div id="topupSubmitFeedback" style="display: none; margin-top: 16px; padding: 13px 16px; border-radius: 8px; font-size: 14px; font-weight: 600;"></div>
 
                 <div style="margin-top: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-                    <div style="font-size: 13px; color: #94a3b8;">
+                    <div style="font-size: 13px; color: #222222;">
                         ⚠️ Saldo <strong>tidak langsung bertambah</strong> saat tombol diklik. Transaksi akan berstatus <strong>PENDING_VERIFICATION</strong> sampai Admin memverifikasi bukti transfer.
                     </div>
                     <button type="button" id="btnSubmitTopup" onclick="submitTopupOrder()" style="padding: 14px 32px; background: linear-gradient(135deg, #22c55e, #16a34a); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; font-size: 16px;">
@@ -298,7 +298,7 @@
             <!-- Riwayat Transaksi -->
             <div class="panel raised">
                 <h3>📜 Riwayat Pendanaan (Server Top-Up Queue)</h3>
-                <div id="riwayatPendanaan" style="padding: 20px; text-align: center; color: #999;">
+                <div id="riwayatPendanaan" style="padding: 20px; text-align: center; color: #222222;">
                     Memuat riwayat...
                 </div>
             </div>

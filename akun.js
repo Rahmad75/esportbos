@@ -117,15 +117,15 @@ function renderReferralSection(data) {
   if (downlineListEl) {
     const downlines = Array.isArray(data.downlines) ? data.downlines : [];
     if (downlines.length === 0) {
-      downlineListEl.innerHTML = '<div style="padding:18px;background:#0f172a;border-radius:8px;text-align:center;color:#94a3b8;">Belum ada downline. Bagikan link referral Anda untuk mulai mendapatkan komisi 5%!</div>';
+      downlineListEl.innerHTML = '<div style="padding:18px;background:#0f172a;border-radius:8px;text-align:center;color:#e2e8f0;">Belum ada downline. Bagikan link referral Anda untuk mulai mendapatkan komisi 5%!</div>';
     } else {
       const lockCost = Number(cfg.lockCostGold || 20);
       const lockDays = Number(cfg.lockExtendDays || 30);
       downlineListEl.innerHTML = `
         <div style="overflow-x:auto;">
-          <table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <table style="width:100%;border-collapse:collapse;font-size:13px;background:#ffffff;color:#111111;">
             <thead>
-              <tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left;">
+              <tr style="background:#f1f5f9;border-bottom:2px solid #cbd5e1;color:#111111;text-align:left;">
                 <th style="padding:10px;">Downline</th>
                 <th style="padding:10px;">Status</th>
                 <th style="padding:10px;">Masa Bakti</th>
@@ -138,8 +138,8 @@ function renderReferralSection(data) {
               ${downlines.map((d) => {
                 const isBound = d.isCurrentlyBoundToMe && d.status === 'BOUND';
                 const statusBadge = isBound
-                  ? '<span style="background:rgba(34,197,94,0.18);color:#4ade80;padding:3px 8px;border-radius:6px;font-weight:700;font-size:11px;">TERIKAT</span>'
-                  : '<span style="background:rgba(245,158,11,0.18);color:#fbbf24;padding:3px 8px;border-radius:6px;font-weight:700;font-size:11px;">FREE (LELANG)</span>';
+                  ? '<span style="background:#dcfce7;color:#166534;padding:3px 8px;border-radius:6px;font-weight:700;font-size:11px;">TERIKAT</span>'
+                  : '<span style="background:#fef3c7;color:#92400e;padding:3px 8px;border-radius:6px;font-weight:700;font-size:11px;">FREE (LELANG)</span>';
                 const expText = isBound && d.expiresAt
                   ? `${d.daysRemaining} hari lagi (${new Date(d.expiresAt).toLocaleDateString('id-ID')})`
                   : 'Masa bakti berakhir';
@@ -148,20 +148,20 @@ function renderReferralSection(data) {
                 const actionHtml = isBound
                   ? (isConfirming
                       ? `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                           <span style="font-size:11px;color:#fde047;">Bayar ${lockCost} Gold (+${lockDays} hari)?</span>
+                           <span style="font-size:11px;color:#b45309;font-weight:700;">Bayar ${lockCost} Gold (+${lockDays} hari)?</span>
                            <button type="button" onclick="confirmExtendReferralLock('${safeUid}')" style="padding:6px 10px;background:#16a34a;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;font-size:12px;">Ya, Bayar</button>
                            <button type="button" onclick="cancelExtendReferralLock()" style="padding:6px 10px;background:#475569;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:12px;">Batal</button>
                          </div>`
-                      : `<button type="button" onclick="requestExtendReferralLock('${safeUid}')" style="padding:7px 12px;background:#f59e0b;color:#0f172a;border:none;border-radius:6px;font-weight:800;cursor:pointer;font-size:12px;">🔒 +${lockDays} Hari (${lockCost} Gold)</button>`)
-                  : `<a href="lelang-referral.html" style="color:#c084fc;font-weight:700;text-decoration:none;font-size:12px;">🔨 Lihat di Lelang</a>`;
+                      : `<button type="button" onclick="requestExtendReferralLock('${safeUid}')" style="padding:7px 12px;background:#f59e0b;color:#111111;border:none;border-radius:6px;font-weight:800;cursor:pointer;font-size:12px;">🔒 +${lockDays} Hari (${lockCost} Gold)</button>`)
+                  : `<a href="lelang-referral.html" style="color:#6d28d9;font-weight:700;text-decoration:none;font-size:12px;">🔨 Lihat di Lelang</a>`;
 
                 return `
-                  <tr style="border-bottom:1px solid rgba(51,65,85,0.5);">
-                    <td style="padding:10px;color:#fff;font-weight:600;">${escapeHtml(d.akun)}</td>
+                  <tr style="background:#ffffff;border-bottom:1px solid #e2e8f0;color:#111111;">
+                    <td style="padding:10px;color:#111111;font-weight:600;">${escapeHtml(d.akun)}</td>
                     <td style="padding:10px;">${statusBadge}</td>
-                    <td style="padding:10px;color:#cbd5e1;">${escapeHtml(expText)}</td>
-                    <td style="padding:10px;color:#38bdf8;">${Number(d.commissionMatches || 0)} / ${Number(d.maxCommissionMatches || 100)}</td>
-                    <td style="padding:10px;color:#4ade80;font-weight:700;">+${Number(d.totalEarnedCurrency || 0).toLocaleString('id-ID')} C</td>
+                    <td style="padding:10px;color:#222222;">${escapeHtml(expText)}</td>
+                    <td style="padding:10px;color:#0f4c81;font-weight:600;">${Number(d.commissionMatches || 0)} / ${Number(d.maxCommissionMatches || 100)}</td>
+                    <td style="padding:10px;color:#15803d;font-weight:700;">+${Number(d.totalEarnedCurrency || 0).toLocaleString('id-ID')} C</td>
                     <td style="padding:10px;">${actionHtml}</td>
                   </tr>
                 `;
@@ -177,13 +177,13 @@ function renderReferralSection(data) {
   if (earningsEl) {
     const earnings = Array.isArray(data.earnings) ? data.earnings : [];
     if (earnings.length === 0) {
-      earningsEl.innerHTML = '<div style="padding:16px;background:#0f172a;border-radius:8px;text-align:center;color:#94a3b8;">Belum ada riwayat komisi match dari downline.</div>';
+      earningsEl.innerHTML = '<div style="padding:16px;background:#0f172a;border-radius:8px;text-align:center;color:#e2e8f0;">Belum ada riwayat komisi match dari downline.</div>';
     } else {
       earningsEl.innerHTML = `
         <div style="overflow-x:auto;">
-          <table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <table style="width:100%;border-collapse:collapse;font-size:13px;background:#ffffff;color:#111111;">
             <thead>
-              <tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left;">
+              <tr style="background:#f1f5f9;border-bottom:2px solid #cbd5e1;color:#111111;text-align:left;">
                 <th style="padding:8px;">Waktu</th>
                 <th style="padding:8px;">Downline</th>
                 <th style="padding:8px;">Match ID</th>
@@ -193,12 +193,12 @@ function renderReferralSection(data) {
             </thead>
             <tbody>
               ${earnings.slice(0, 30).map((e) => `
-                <tr style="border-bottom:1px solid rgba(51,65,85,0.45);">
-                  <td style="padding:8px;color:#cbd5e1;">${escapeHtml(new Date(e.waktu).toLocaleString('id-ID'))}</td>
-                  <td style="padding:8px;color:#fff;">${escapeHtml(e.downlineAkun)} (#${Number(e.downlineMatchNumber || 1)})</td>
-                  <td style="padding:8px;font-family:monospace;color:#93c5fd;">${escapeHtml(e.matchId)}</td>
-                  <td style="padding:8px;color:#cbd5e1;">${Number(e.matchRewardCurrency || 0).toLocaleString('id-ID')} C</td>
-                  <td style="padding:8px;color:#4ade80;font-weight:700;">+${Number(e.commissionAmount || 0).toLocaleString('id-ID')} C</td>
+                <tr style="background:#ffffff;border-bottom:1px solid #e2e8f0;color:#111111;">
+                  <td style="padding:8px;color:#222222;">${escapeHtml(new Date(e.waktu).toLocaleString('id-ID'))}</td>
+                  <td style="padding:8px;color:#111111;font-weight:600;">${escapeHtml(e.downlineAkun)} (#${Number(e.downlineMatchNumber || 1)})</td>
+                  <td style="padding:8px;font-family:monospace;color:#0f4c81;">${escapeHtml(e.matchId)}</td>
+                  <td style="padding:8px;color:#222222;">${Number(e.matchRewardCurrency || 0).toLocaleString('id-ID')} C</td>
+                  <td style="padding:8px;color:#15803d;font-weight:700;">+${Number(e.commissionAmount || 0).toLocaleString('id-ID')} C</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -299,7 +299,7 @@ async function uploadAvatar(input) {
 
   try {
     statusEl.textContent = '⏳ Mengupload foto...';
-    statusEl.style.color = '#ffc107';
+    statusEl.style.color = '#b45309';
 
     const fileExt = file.name.split('.').pop() || 'png';
     const storageRef = ref(storage, `avatars/${currentUserId}/avatar_${Date.now()}.${fileExt}`);
@@ -315,11 +315,11 @@ async function uploadAvatar(input) {
     document.getElementById('navAvatar').src = avatarUrl;
 
     statusEl.textContent = '✅ Upload berhasil!';
-    statusEl.style.color = '#28a745';
+    statusEl.style.color = '#15803d';
   } catch (err) {
     console.error('Error upload avatar:', err);
     statusEl.textContent = '❌ Gagal upload. Pastikan Firebase Storage aktif.';
-    statusEl.style.color = '#ff6b6b';
+    statusEl.style.color = '#b91c1c';
     alert('Gagal upload foto: ' + err.message);
   }
 

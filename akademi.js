@@ -159,11 +159,11 @@ function renderAcademyLevels() {
     const isCurrent = i === academyLevel;
     const status = isCurrent
       ? '<span style="background:#00d4ff;color:#1a1a2e;padding:3px 10px;border-radius:4px;font-size:12px;font-weight:bold;">LEVEL SEKARANG</span>'
-      : (i < academyLevel ? '<span style="color:#28a745;">✓ Selesai</span>' : '<span style="color:#999;">Terkunci</span>');
+      : (i < academyLevel ? '<span style="color:#4ade80;font-weight:700;">✓ Selesai</span>' : '<span style="color:#cbd5e1;">Terkunci</span>');
 
-    html += '<div style="background:#16213e;padding:15px;border-radius:8px;border:' + (isCurrent ? '2px solid #00d4ff' : '1px solid #333') + ';">';
+    html += '<div style="background:#16213e;padding:15px;border-radius:8px;border:' + (isCurrent ? '2px solid #00d4ff' : '1px solid #334155') + ';color:#f8fafc;">';
     html += '<div style="display:flex;justify-content:space-between;align-items:center;">';
-    html += '<div><strong style="color:#00d4ff;">Level ' + i + ': ' + data.quality + '</strong><br><small style="color:#999;">Max Potential: ' + data.maxPotential + '</small></div>';
+    html += '<div><strong style="color:#00d4ff;">Level ' + i + ': ' + data.quality + '</strong><br><small style="color:#cbd5e1;">Max Potential: ' + data.maxPotential + '</small></div>';
     html += '<div>' + status + '</div>';
     html += '</div></div>';
   }
@@ -201,7 +201,7 @@ async function loadScoutedPlayers() {
     const grid = document.getElementById('scoutedPlayersGrid');
 
     if (!players || players.length === 0) {
-      grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:#999;">Belum ada pemain yang di-scout. Klik tombol di atas untuk mulai!</p>';
+      grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:#222222;">Belum ada pemain yang di-scout. Klik tombol di atas untuk mulai!</p>';
       return;
     }
 
@@ -211,10 +211,10 @@ async function loadScoutedPlayers() {
       return '<div style="background:#16213e;padding:15px;border-radius:8px;border:1px solid #333;color:white;text-align:center;">' +
         '<img src="' + avatarUrl + '" alt="' + p.name + '" onerror="this.onerror=null;this.src=\'' + FALLBACK_AVATAR_URL + '\';" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid #FFD700;box-shadow:0 4px 14px rgba(0,0,0,0.55);margin-bottom:10px;">' +
         '<h4 style="margin:10px 0 5px;color:#00d4ff;">' + p.name + '</h4>' +
-        '<p style="font-size:12px;color:#aaa;margin:2px 0;">' + p.position + ' • Usia: ' + p.age + '</p>' +
-        '<p style="font-size:12px;color:#aaa;margin:2px 0;">Overall: <strong style="color:#ffd700;">' + p.overall_rating + '</strong></p>' +
-        '<p style="font-size:12px;color:#aaa;margin:2px 0;">Potensi: <strong style="color:#28a745;">' + p.potential + '</strong></p>' +
-        '<p style="font-size:10px;color:#666;margin-top:8px;">Di-scout: ' + date + '</p>' +
+        '<p style="font-size:12px;color:#cbd5e1;margin:2px 0;">' + p.position + ' • Usia: ' + p.age + '</p>' +
+        '<p style="font-size:12px;color:#cbd5e1;margin:2px 0;">Overall: <strong style="color:#ffd700;">' + p.overall_rating + '</strong></p>' +
+        '<p style="font-size:12px;color:#cbd5e1;margin:2px 0;">Potensi: <strong style="color:#4ade80;">' + p.potential + '</strong></p>' +
+        '<p style="font-size:10px;color:#cbd5e1;margin-top:8px;">Di-scout: ' + date + '</p>' +
         '</div>';
     }).join('');
   } catch (err) {

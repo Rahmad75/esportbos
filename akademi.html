@@ -53,7 +53,7 @@
 
     <div class="dashboard-wrapper">
         <aside class="sidebar">
-            <div class="jam-sidebar-box" style="text-align:center;"><div style="font-size:11px;color:#9db2d9;font-weight:700;letter-spacing:0.4px;margin-bottom:2px;">🕒 Server Time (London)</div><div id="jamServerFinal" style="font-family:monospace;font-size:20px;color:#00d9ff;font-weight:bold;">--:--:--</div><div id="jamResetInfo" style="font-size:10px;color:#7f98c7;margin-top:2px;">Reset harian: 00:00 London</div></div>
+            <div class="jam-sidebar-box" style="text-align:center;"><div style="font-size:11px;color:#111111;font-weight:700;letter-spacing:0.4px;margin-bottom:2px;">🕒 Server Time (London)</div><div id="jamServerFinal" style="font-family:monospace;font-size:20px;color:#0f4c81;font-weight:bold;">--:--:--</div><div id="jamResetInfo" style="font-size:10px;color:#222222;margin-top:2px;">Reset harian: 00:00 London</div></div>
             <script>let serverEpochMs=null,syncPerfMs=null;function tampilJam(){const el=document.getElementById('jamServerFinal');if(!el)return;if(serverEpochMs===null||syncPerfMs===null){el.innerText=window.__SERVER_TIME_SYNCED__===false?'SYNC ERROR':'--:--:--';return;}const waktu=new Date(serverEpochMs+(performance.now()-syncPerfMs));el.innerText=waktu.toLocaleTimeString('en-GB',{timeZone:'Europe/London',hour12:false,timeZoneName:'short'});}setInterval(tampilJam,1000);async function sync(){try{const h=location.hostname.toLowerCase();const isLocal=h==='localhost'||h==='127.0.0.1'||h.endsWith('.run.app')||h.endsWith('.aistudio.google.com');const base=typeof window.__ESPORTBOS_API_BASE__==='string'?window.__ESPORTBOS_API_BASE__.replace(/\/+$/,''):(isLocal?'':'https://esportbos-i2du.vercel.app');const url=base?(base.endsWith('/api')?base+'/server-time':base+'/api/server-time'):'/api/server-time';const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const data=await r.json();const server=Number(data.nowMs)||new Date(data.dateTime).getTime();if(!data?.success||!Number.isFinite(server)||server<=0)throw new Error('Invalid server time');serverEpochMs=server;syncPerfMs=performance.now();window.__SERVER_TIME_SYNCED__=true;const infoEl=document.getElementById('jamResetInfo');if(infoEl&&data.wibResetTime)infoEl.innerText='Reset: 00:00 London ('+data.wibResetTime+')';console.log('[Server Time]',data.timeZone,data.londonDate,data.londonTime,data.londonZoneAbbr,'| UTC:',data.utcIso);tampilJam();}catch(e){serverEpochMs=null;syncPerfMs=null;window.__SERVER_TIME_SYNCED__=false;const el=document.getElementById('jamServerFinal');if(el)el.innerText='SYNC ERROR';console.error('Gagal sync waktu server. Transaksi ditolak:',e.message);}}sync();</script>
             
             <div class="team-info-panel">
@@ -100,16 +100,16 @@
             <div id="tab-scout" class="tab-content" style="display:block;">
                 <div class="panel raised">
                     <h3>🔍 Scout Pemain Muda</h3>
-                    <p style="color:#999;margin-bottom:20px;">Cari bakat tersembunyi dengan potensi tinggi. Semakin tinggi level akademi, semakin bagus pemain yang ditemukan.</p>
+                    <p style="color:#222222;margin-bottom:20px;">Cari bakat tersembunyi dengan potensi tinggi. Semakin tinggi level akademi, semakin bagus pemain yang ditemukan.</p>
                     
                     <div id="scoutSection" style="background:linear-gradient(135deg,#1a1a2e 0%,#16213e 100%);padding:30px;border-radius:12px;text-align:center;color:white;margin-bottom:20px;">
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px;">
                             <div>
-                                <div style="color:#999;font-size:14px;">Level Akademi</div>
+                                <div style="color:#cbd5e1;font-size:14px;">Level Akademi</div>
                                 <div id="academyLevelDisplay" style="font-size:32px;font-weight:bold;color:#00d4ff;">1</div>
                             </div>
                             <div>
-                                <div style="color:#999;font-size:14px;">Biaya Scout</div>
+                                <div style="color:#cbd5e1;font-size:14px;">Biaya Scout</div>
                                 <div id="scoutCostDisplay" style="font-size:28px;font-weight:bold;color:#ffd700;">500 Gold</div>
                             </div>
                         </div>
@@ -123,14 +123,14 @@
             <div id="tab-upgrade" class="tab-content" style="display:none;">
                 <div class="panel raised">
                     <h3>⚡ Upgrade Akademi</h3>
-                    <p style="color:#999;margin-bottom:20px;">Tingkatkan level akademi untuk mendapatkan pemain dengan potensi lebih tinggi.</p>
+                    <p style="color:#222222;margin-bottom:20px;">Tingkatkan level akademi untuk mendapatkan pemain dengan potensi lebih tinggi.</p>
                     
                     <div id="upgradeAcademyContent">
                         <div style="background:#16213e;padding:25px;border-radius:12px;border:2px solid #00d4ff;margin-bottom:20px;">
                             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;">
                                 <div>
                                     <h4 style="margin:0;color:#00d4ff;">Level <span id="currentAcademyLevel">1</span>: <span id="currentAcademyQuality">Basic</span></h4>
-                                    <p style="margin:5px 0;color:#999;font-size:14px;">Max Potential: <span id="currentMaxPotential">75</span></p>
+                                    <p style="margin:5px 0;color:#cbd5e1;font-size:14px;">Max Potential: <span id="currentMaxPotential">75</span></p>
                                 </div>
                                 <div style="text-align:right;">
                                     <div style="color:#ffd700;font-weight:bold;">Upgrade Cost: <span id="upgradeCost">-</span> Gold</div>
@@ -147,8 +147,8 @@
             <div id="tab-riwayat" class="tab-content" style="display:none;">
                 <div class="panel raised">
                     <h3>📜 Riwayat Rekrut</h3>
-                    <p style="color:#999;margin-bottom:20px;">Daftar pemain yang pernah di-recruit dari akademi.</p>
-                    <div id="recruitmentHistory" style="text-align:center;padding:40px;color:#999;">
+                    <p style="color:#222222;margin-bottom:20px;">Daftar pemain yang pernah di-recruit dari akademi.</p>
+                    <div id="recruitmentHistory" style="text-align:center;padding:40px;color:#222222;">
                         <div style="font-size:48px;margin-bottom:15px;">📜</div>
                         <p>Belum ada riwayat rekrutmen.</p>
                     </div>

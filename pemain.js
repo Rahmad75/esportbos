@@ -97,7 +97,7 @@ document.addEventListener('DOMContentLoaded', async function() {
           </div>
           <img src="${avatarUrl}" alt="${player.name}" onerror="this.onerror=null;this.src='${FALLBACK_AVATAR_URL}';" style="width: 96px; height: 96px; border-radius: 50%; object-fit: cover; border: 3px solid #FFD700; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55); margin-bottom: 10px;">
           <h4 style="margin: 5px 0; color: #fff;">${player.name}</h4>
-          <p style="font-size: 12px; color: #aaa; margin: 0;">${player.nationality || 'ID'} • ${player.age || 18} Thn</p>
+          <p style="font-size: 12px; color: #cbd5e1; margin: 0;">${player.nationality || 'ID'} • ${player.age || 18} Thn</p>
           <div style="margin-top: 10px; color: #28a745; font-weight: bold;">
             💰 ${(player.market_value || 0).toLocaleString('id-ID')}
           </div>
@@ -110,7 +110,7 @@ document.addEventListener('DOMContentLoaded', async function() {
         <div style="grid-column: 1/-1; text-align: center; padding: 60px 20px; background: #16213e; border-radius: 10px; border: 1px dashed #00d4ff;">
           <div style="font-size: 64px; margin-bottom: 15px;">👥</div>
           <h3 style="color: #fff; margin-bottom: 10px;">Belum Ada Pemain</h3>
-          <p style="color: #aaa; margin-bottom: 20px;">Tim Anda masih kosong. Segera rekrut pemain di menu Transfer!</p>
+          <p style="color: #cbd5e1; margin-bottom: 20px;">Tim Anda masih kosong. Segera rekrut pemain di menu Transfer!</p>
           <button class="btn-futuristic" onclick="window.location.href='transfer.html'" style="padding: 10px 20px; background: #00d4ff; color: #000; border: none; border-radius: 5px; font-weight: bold; cursor: pointer;">Rekrut Pemain</button>
         </div>
       `;
@@ -134,16 +134,16 @@ function showPlayerDetail(id, name, position, rating, value, gender = '') {
   body.innerHTML = `
     <div style="text-align: center; padding: 20px;">
       <img src="${avatarUrl}" alt="${safeNameHtml}" onerror="this.onerror=null;this.src='${FALLBACK_AVATAR_URL}';" style="width: 96px; height: 96px; border-radius: 50%; object-fit: cover; border: 3px solid #FFD700; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55); margin-bottom: 15px;">
-      <h2 style="color: #00d4ff; margin: 0;">${safeNameHtml}</h2>
-      <p style="color: #aaa; margin-top: 5px;">${safePosHtml} • Rating: <strong style="color: #ffd700;">${Number(rating || 0)}</strong></p>
-      <hr style="border-color: #333; margin: 20px 0;">
+      <h2 style="color: #0f4c81; margin: 0;">${safeNameHtml}</h2>
+      <p style="color: #222222; margin-top: 5px;">${safePosHtml} • Rating: <strong style="color: #b45309;">${Number(rating || 0)}</strong></p>
+      <hr style="border-color: #cbd5e1; margin: 20px 0;">
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; text-align: left;">
         <div style="background: #1a1a2e; padding: 10px; border-radius: 8px;">
-          <div style="font-size: 12px; color: #aaa;">Nilai Pasar</div>
+          <div style="font-size: 12px; color: #cbd5e1;">Nilai Pasar</div>
           <div style="font-size: 18px; color: #28a745; font-weight: bold;">💰 ${Number(value || 0).toLocaleString('id-ID')}</div>
         </div>
         <div style="background: #1a1a2e; padding: 10px; border-radius: 8px;">
-          <div style="font-size: 12px; color: #aaa;">Status</div>
+          <div style="font-size: 12px; color: #cbd5e1;">Status</div>
           <div style="font-size: 18px; color: #fff; font-weight: bold;">Aktif</div>
         </div>
       </div>

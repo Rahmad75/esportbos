@@ -43,11 +43,11 @@ async function loadTransferData() {
 
     const tTable = document.getElementById('latestTransfersTable');
     if (!transfers || transfers.length === 0) {
-      tTable.innerHTML = '<div class="table-header"><span>Pos</span><span>Dari</span><span>Ke</span><span>Nilai Bid</span></div><div class="table-row" style="justify-content:center;color:#999;padding:15px;">Belum ada transfer</div>';
+      tTable.innerHTML = '<div class="table-header"><span>Pos</span><span>Dari</span><span>Ke</span><span>Nilai Bid</span></div><div class="table-row" style="justify-content:center;color:#222222;padding:15px;">Belum ada transfer</div>';
     } else {
       tTable.innerHTML = '<div class="table-header"><span>Pos</span><span>Dari</span><span>Ke</span><span>Nilai Bid</span></div>' + transfers.map(t => {
         const posCode = t.player_position?.substring(0, 2).toUpperCase() || 'P';
-        return '<div class="table-row"><span class="pos" style="background:#28a745;color:white;padding:2px 8px;border-radius:4px;font-size:12px;">' + posCode + '</span><span>' + (t.player_name || '-') + '</span><span>' + (t.to_team_name || '-') + '</span><span class="bid" style="color:#28a745;">💰 ' + parseFloat(t.bid_amount || 0).toFixed(2) + '</span></div>';
+        return '<div class="table-row"><span class="pos" style="background:#28a745;color:white;padding:2px 8px;border-radius:4px;font-size:12px;">' + posCode + '</span><span>' + (t.player_name || '-') + '</span><span>' + (t.to_team_name || '-') + '</span><span class="bid" style="color:#15803d;font-weight:600;">💰 ' + parseFloat(t.bid_amount || 0).toFixed(2) + '</span></div>';
       }).join('');
     }
 
@@ -61,13 +61,13 @@ async function loadTransferData() {
 
     const bTable = document.getElementById('latestBidsTable');
     if (!bids || bids.length === 0) {
-      bTable.innerHTML = '<div class="table-header"><span>Pos</span><span>Oleh Tim</span><span>Nilai Bid</span><span>Waktu Lalu</span></div><div class="table-row" style="justify-content:center;color:#999;padding:15px;">Belum ada bid</div>';
+      bTable.innerHTML = '<div class="table-header"><span>Pos</span><span>Oleh Tim</span><span>Nilai Bid</span><span>Waktu Lalu</span></div><div class="table-row" style="justify-content:center;color:#222222;padding:15px;">Belum ada bid</div>';
     } else {
       bTable.innerHTML = '<div class="table-header"><span>Pos</span><span>Oleh Tim</span><span>Nilai Bid</span><span>Waktu Lalu</span></div>' + bids.map(b => {
         const mins = Math.floor((new Date() - new Date(b.created_at)) / (1000 * 60));
         const timeText = mins < 60 ? mins + ' Menit' : Math.floor(mins / 60) + ' Jam';
         const posCode = b.player_position?.substring(0, 2).toUpperCase() || 'P';
-        return '<div class="table-row"><span class="pos" style="background:#3498db;color:white;padding:2px 8px;border-radius:4px;font-size:12px;">' + posCode + '</span><span>' + (b.to_team_name || '-') + '</span><span class="bid" style="color:#28a745;">💰 ' + parseFloat(b.bid_amount || 0).toFixed(2) + '</span><span style="color:#999;font-size:12px;">' + timeText + '</span></div>';
+        return '<div class="table-row"><span class="pos" style="background:#3498db;color:white;padding:2px 8px;border-radius:4px;font-size:12px;">' + posCode + '</span><span>' + (b.to_team_name || '-') + '</span><span class="bid" style="color:#15803d;font-weight:600;">💰 ' + parseFloat(b.bid_amount || 0).toFixed(2) + '</span><span style="color:#222222;font-size:12px;">' + timeText + '</span></div>';
       }).join('');
     }
   } catch (err) {
@@ -152,9 +152,9 @@ document.addEventListener('DOMContentLoaded', async function() {
           const timeText = diffHours > 0 ? 'dalam ' + diffHours + ' Jam' : date.toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
           const homeName = m.home_team?.team_name || m.home_team_name || 'TBD';
           const awayName = m.away_team?.team_name || m.away_team_name || 'TBD';
-          return '<div class="table-row"><span>🏠 ' + homeName + '</span><span>✈️ ' + awayName + '</span><span style="color:#00d4ff;">' + timeText + '</span></div>';
+          return '<div class="table-row"><span>🏠 ' + homeName + '</span><span>✈️ ' + awayName + '</span><span style="color:#0f4c81;font-weight:600;">' + timeText + '</span></div>';
         }).join('');
-        upcomingTable.innerHTML = '<div class="table-header"><span>Kandang</span><span>Tandang</span><span>Waktu</span></div>' + (upcomingHtml || '<div class="table-row" style="justify-content:center;color:#999;padding:20px;">Belum ada pertandingan yang dijadwalkan.</div>');
+        upcomingTable.innerHTML = '<div class="table-header"><span>Kandang</span><span>Tandang</span><span>Waktu</span></div>' + (upcomingHtml || '<div class="table-row" style="justify-content:center;color:#222222;padding:20px;">Belum ada pertandingan yang dijadwalkan.</div>');
 
         const calendarTable = document.getElementById('calendarMatchesTable');
         const calendarMatches = [...allMatches].sort((a, b) => new Date(a.match_date) - new Date(b.match_date));
@@ -165,7 +165,7 @@ document.addEventListener('DOMContentLoaded', async function() {
           const awayName = m.away_team?.team_name || m.away_team_name || 'TBD';
           return '<div class="table-row"><span>🏠 ' + homeName + '</span><span>✈️ ' + awayName + '</span><span>' + timeText + '</span><span>' + badge + '</span></div>';
         }).join('');
-        calendarTable.innerHTML = '<div class="table-header"><span>Kandang</span><span>Tandang</span><span>Waktu</span><span>Status</span></div>' + (calendarHtml || '<div class="table-row" style="justify-content:center;color:#999;padding:20px;">Belum ada jadwal pertandingan.</div>');
+        calendarTable.innerHTML = '<div class="table-header"><span>Kandang</span><span>Tandang</span><span>Waktu</span><span>Status</span></div>' + (calendarHtml || '<div class="table-row" style="justify-content:center;color:#222222;padding:20px;">Belum ada jadwal pertandingan.</div>');
       }
     }
 

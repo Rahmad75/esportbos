@@ -119,13 +119,13 @@ function renderUpgradeStages() {
       statusClass = 'completed';
       statusText = '✅ Selesai';
       btnText = 'Sudah Dimiliki';
-      btnDisabled = 'disabled style="opacity: 0.5; cursor: not-allowed;"';
+      btnDisabled = 'disabled';
     } else if (i === stadiumData.level) {
       statusClass = 'current';
       statusText = '📍 Saat Ini';
       if (levelData.upgradeCost === null) {
         btnText = 'Level Maksimum';
-        btnDisabled = 'disabled style="opacity: 0.5; cursor: not-allowed;"';
+        btnDisabled = 'disabled';
       } else {
         btnText = `Upgrade (${levelData.upgradeCost.toLocaleString('id-ID')} G)`;
       }
@@ -133,17 +133,17 @@ function renderUpgradeStages() {
       statusClass = 'locked';
       statusText = '🔒 Terkunci';
       btnText = levelData.upgradeCost ? `Upgrade (${levelData.upgradeCost.toLocaleString('id-ID')} G)` : 'Maksimum';
-      btnDisabled = 'disabled style="opacity: 0.5; cursor: not-allowed;"';
+      btnDisabled = 'disabled';
     }
 
     html += `
       <div class="stage-card ${statusClass}" style="background: #16213e; padding: 20px; border-radius: 10px; text-align: center; color: white; border: 1px solid ${i === stadiumData.level ? '#00d4ff' : '#333'};">
         <div class="stage-number" style="font-size: 24px; font-weight: bold; color: #ffd700; margin-bottom: 10px;">${i}</div>
         <h4 style="margin: 5px 0; color: #00d4ff;">${levelData.name}</h4>
-        <p style="font-size: 12px; color: #aaa; margin: 5px 0;">Kapasitas: ${levelData.capacity.toLocaleString('id-ID')}</p>
-        <p style="font-size: 12px; color: #aaa; margin: 5px 0;">Income: ${levelData.income.toLocaleString('id-ID')}/match</p>
-        <div class="stage-status" style="margin: 10px 0; font-weight: bold; color: ${i < stadiumData.level ? '#28a745' : (i === stadiumData.level ? '#00d4ff' : '#ff6b6b')}">${statusText}</div>
-        <button class="btn-upgrade" onclick="upgradeStadion(${i + 1})" ${btnDisabled} style="width: 100%; padding: 10px; background: ${i === stadiumData.level && levelData.upgradeCost ? '#28a745' : '#666'}; color: white; border: none; border-radius: 5px; cursor: ${i === stadiumData.level && levelData.upgradeCost ? 'pointer' : 'not-allowed'}; font-weight: bold; margin-top: 10px;">
+        <p style="font-size: 12px; color: #cbd5e1; margin: 5px 0;">Kapasitas: ${levelData.capacity.toLocaleString('id-ID')}</p>
+        <p style="font-size: 12px; color: #cbd5e1; margin: 5px 0;">Income: ${levelData.income.toLocaleString('id-ID')}/match</p>
+        <div class="stage-status" style="margin: 10px 0; font-weight: bold; color: ${i < stadiumData.level ? '#4ade80' : (i === stadiumData.level ? '#00d4ff' : '#fca5a5')}">${statusText}</div>
+        <button class="btn-upgrade" onclick="upgradeStadion(${i + 1})" ${btnDisabled} style="width: 100%; padding: 10px; background: ${i === stadiumData.level && levelData.upgradeCost ? '#16a34a' : '#475569'}; color: #ffffff; border: none; border-radius: 5px; cursor: ${i === stadiumData.level && levelData.upgradeCost ? 'pointer' : 'not-allowed'}; font-weight: bold; margin-top: 10px;">
           ${btnText}
         </button>
       </div>
@@ -208,7 +208,7 @@ function showStadionModal(title, message) {
   body.innerHTML = `
     <div style="font-size: 48px; margin-bottom: 15px;">🎉</div>
     <h3 style="color: #00d4ff; margin-bottom: 10px;">${title}</h3>
-    <p style="color: #aaa; margin-bottom: 20px;">${message}</p>
+    <p style="color: #e2e8f0; margin-bottom: 20px;">${message}</p>
     <button onclick="closeStadionModal()" style="padding: 10px 30px; background: #00d4ff; color: #000; border: none; border-radius: 5px; font-weight: bold; cursor: pointer;">Tutup</button>
   `;
   modal.style.display = 'flex';

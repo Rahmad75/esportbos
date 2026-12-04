@@ -89,16 +89,16 @@ async function loadMatches() {
       .slice(0, 10);
 
     if (!matches || matches.length === 0) {
-      document.getElementById('todayMatches').innerHTML = '<p style="text-align:center; color:#999;">Belum ada data pertandingan.</p>';
-      document.getElementById('allMatches').innerHTML = '<p style="text-align:center; color:#999;">Belum ada data pertandingan.</p>';
+      document.getElementById('todayMatches').innerHTML = '<p style="text-align:center; color:#222222;">Belum ada data pertandingan.</p>';
+      document.getElementById('allMatches').innerHTML = '<p style="text-align:center; color:#222222;">Belum ada data pertandingan.</p>';
       return;
     }
 
     const todayHTML = matches.slice(0, 5).map(m => renderMatchCard(m)).join('');
-    document.getElementById('todayMatches').innerHTML = todayHTML || '<p style="text-align:center; color:#999;">Tidak ada laga unggulan hari ini.</p>';
+    document.getElementById('todayMatches').innerHTML = todayHTML || '<p style="text-align:center; color:#222222;">Tidak ada laga unggulan hari ini.</p>';
 
     const allHTML = matches.map(m => renderMatchCard(m)).join('');
-    document.getElementById('allMatches').innerHTML = allHTML || '<p style="text-align:center; color:#999;">Belum ada jadwal pertandingan.</p>';
+    document.getElementById('allMatches').innerHTML = allHTML || '<p style="text-align:center; color:#222222;">Belum ada jadwal pertandingan.</p>';
   } catch (err) {
     console.error('Error loading matches:', err);
   }
@@ -112,7 +112,7 @@ function renderMatchCard(m) {
   return `
     <div style="background: #16213e; padding: 15px; border-radius: 8px; margin-bottom: 15px; color: white; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
       <div style="flex: 1; text-align: right; font-weight: bold; font-size: 16px;">${homeName}</div>
-      <div style="text-align: center; color: #aaa; font-size: 12px;">VS<br><span style="color: #00d4ff;">${dateStr}</span></div>
+      <div style="text-align: center; color: #e2e8f0; font-size: 12px;">VS<br><span style="color: #00d4ff;">${dateStr}</span></div>
       <div style="flex: 1; text-align: left; font-weight: bold; font-size: 16px;">${awayName}</div>
       <button onclick="openPredictionModal('${m.id}', '${homeName}', '${awayName}')" style="padding: 8px 16px; background: #00d4ff; color: #000; border: none; border-radius: 5px; font-weight: bold; cursor: pointer;">Prediksi</button>
     </div>
@@ -134,7 +134,7 @@ async function loadLeaderboard() {
     document.getElementById('totalPlayers').textContent = users ? users.length : 0;
 
     if (!users || users.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" style="padding: 20px; text-align: center; color: #999;">Belum ada data peringkat. Jadilah yang pertama!</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" style="padding: 20px; text-align: center; color: #222222;">Belum ada data peringkat. Jadilah yang pertama!</td></tr>';
       document.getElementById('myRank').textContent = '#--';
       document.getElementById('userRankDisplay').textContent = '#--';
       return;
@@ -150,12 +150,12 @@ async function loadLeaderboard() {
       const accuracy = u.prediction_total > 0 ? Math.round((u.prediction_correct / u.prediction_total) * 100) : 0;
 
       return `
-        <tr style="background: ${isMe ? 'rgba(0, 212, 255, 0.1)' : 'transparent'}; border-bottom: 1px solid #333;">
-          <td style="padding: 12px; font-weight: bold; color: ${index < 3 ? '#ffd700' : 'white'};">#${index + 1}</td>
-          <td style="padding: 12px; color: ${isMe ? '#00d4ff' : 'white'}; font-weight: bold;">${u.username || 'Anonim'}</td>
-          <td style="padding: 12px;">${u.prediction_total || 0}</td>
-          <td style="padding: 12px; color: #28a745;">${u.prediction_correct || 0} (${accuracy}%)</td>
-          <td style="padding: 12px; font-weight: bold; color: #ffd700;">${u.prediction_score || 0}</td>
+        <tr style="background: ${isMe ? '#dbeafe' : '#ffffff'}; border-bottom: 1px solid #e2e8f0;">
+          <td style="padding: 12px; font-weight: bold; color: ${index < 3 ? '#b45309' : '#111111'};">#${index + 1}</td>
+          <td style="padding: 12px; color: ${isMe ? '#1e3a8a' : '#111111'}; font-weight: bold;">${u.username || 'Anonim'}</td>
+          <td style="padding: 12px; color: #111111;">${u.prediction_total || 0}</td>
+          <td style="padding: 12px; color: #15803d; font-weight: 700;">${u.prediction_correct || 0} (${accuracy}%)</td>
+          <td style="padding: 12px; font-weight: bold; color: #b45309;">${u.prediction_score || 0}</td>
         </tr>
       `;
     }).join('');
@@ -172,7 +172,7 @@ function openPredictionModal(matchId, homeName, awayName) {
     <h3 style="color: #00d4ff; margin-bottom: 20px;">Buat Prediksi</h3>
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; font-size: 18px; font-weight: bold;">
       <span>${homeName}</span>
-      <span style="color: #aaa;">VS</span>
+      <span style="color: #e2e8f0;">VS</span>
       <span>${awayName}</span>
     </div>
     <div style="display: flex; gap: 10px; justify-content: center; margin-bottom: 20px;">

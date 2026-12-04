@@ -56,9 +56,9 @@
     <div class="dashboard-wrapper">
         <aside class="sidebar">
             <div class="jam-sidebar-box" style="text-align:center;">
-  <div style="font-size:11px; color:#9db2d9; font-weight:700; letter-spacing:0.4px; margin-bottom:2px;">🕒 Server Time (London)</div>
-  <div id="jamServerFinal" style="font-family:monospace; font-size:20px; color:#00d9ff; font-weight:bold;">--:--:--</div>
-  <div id="jamResetInfo" style="font-size:10px; color:#7f98c7; margin-top:2px;">Reset harian: 00:00 London</div>
+  <div style="font-size:11px; color:#111111; font-weight:700; letter-spacing:0.4px; margin-bottom:2px;">🕒 Server Time (London)</div>
+  <div id="jamServerFinal" style="font-family:monospace; font-size:20px; color:#0f4c81; font-weight:bold;">--:--:--</div>
+  <div id="jamResetInfo" style="font-size:10px; color:#222222; margin-top:2px;">Reset harian: 00:00 London</div>
 </div>
 
 <script>
@@ -163,35 +163,35 @@ sync();
                         <div class="finance-card balance" style="background: #16213e; padding: 20px; border-radius: 10px; text-align: center; color: white;">
                             <div class="finance-icon" style="font-size: 32px;">💰</div>
                             <div class="finance-info">
-                                <span class="finance-label" style="display: block; color: #aaa; font-size: 12px;">Saldo Saat Ini</span>
+                                <span class="finance-label" style="display: block; color: #cbd5e1; font-size: 12px;">Saldo Saat Ini</span>
                                 <span class="finance-value" id="currentBalance" style="display: block; font-size: 24px; font-weight: bold; color: #00d4ff; margin-top: 5px;">0</span>
                             </div>
                         </div>
                         <div class="finance-card income" style="background: #16213e; padding: 20px; border-radius: 10px; text-align: center; color: white;">
                             <div class="finance-icon" style="font-size: 32px;">📈</div>
                             <div class="finance-info">
-                                <span class="finance-label" style="display: block; color: #aaa; font-size: 12px;">Pemasukan / Minggu</span>
+                                <span class="finance-label" style="display: block; color: #cbd5e1; font-size: 12px;">Pemasukan / Minggu</span>
                                 <span class="finance-value" id="weeklyIncome" style="display: block; font-size: 24px; font-weight: bold; color: #28a745; margin-top: 5px;">0</span>
                             </div>
                         </div>
                         <div class="finance-card expense" style="background: #16213e; padding: 20px; border-radius: 10px; text-align: center; color: white;">
                             <div class="finance-icon" style="font-size: 32px;">📉</div>
                             <div class="finance-info">
-                                <span class="finance-label" style="display: block; color: #aaa; font-size: 12px;">Pengeluaran / Minggu</span>
+                                <span class="finance-label" style="display: block; color: #cbd5e1; font-size: 12px;">Pengeluaran / Minggu</span>
                                 <span class="finance-value" id="weeklyExpense" style="display: block; font-size: 24px; font-weight: bold; color: #ff6b6b; margin-top: 5px;">0</span>
                             </div>
                         </div>
                         <div class="finance-card profit" style="background: #16213e; padding: 20px; border-radius: 10px; text-align: center; color: white;">
                             <div class="finance-icon" style="font-size: 32px;">💎</div>
                             <div class="finance-info">
-                                <span class="finance-label" style="display: block; color: #aaa; font-size: 12px;">Profit Bersih</span>
+                                <span class="finance-label" style="display: block; color: #cbd5e1; font-size: 12px;">Profit Bersih</span>
                                 <span class="finance-value" id="netProfit" style="display: block; font-size: 24px; font-weight: bold; color: #ffd700; margin-top: 5px;">0</span>
                             </div>
                         </div>
                     </div>
                     <div class="finance-actions" style="text-align: center; margin-top: 20px;">
                         <button class="btn-futuristic btn-large" onclick="claimWeeklyIncome()" style="padding: 15px 30px; background: #28a745; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 16px;">💵 Klaim Pendapatan Mingguan</button>
-                        <p class="info-text" style="margin-top: 15px; color: #aaa;">Klaim pendapatan dari sponsor dan kurangi biaya operasional tim.</p>
+                        <p class="info-text" style="margin-top: 15px; color: #222222;">Klaim pendapatan dari sponsor dan kurangi biaya operasional tim.</p>
                     </div>
                 </div>
             </div>
@@ -203,9 +203,9 @@ sync();
                     <div class="sponsor-limit-info" style="background: #16213e; padding: 15px; border-radius: 8px; color: white; text-align: center; margin: 20px 0;">
                         <span>Slot Sponsor Aktif: <strong id="activeSponsorCount" style="color: #00d4ff;">0</strong> / <strong id="maxSponsorSlots" style="color: #ffd700;">2</strong></span>
                     </div>
-                    <h4 style="margin-top: 20px; color: white;"> Sponsor Tersedia</h4>
+                    <h4 style="margin-top: 20px; color: #111111;"> Sponsor Tersedia</h4>
                     <div class="sponsor-grid" id="availableSponsors" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 15px; margin-top: 15px;"></div>
-                    <h4 style="margin-top: 30px; color: white;">✅ Sponsor Aktif</h4>
+                    <h4 style="margin-top: 30px; color: #111111;">✅ Sponsor Aktif</h4>
                     <div class="sponsor-grid" id="activeSponsors" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 15px; margin-top: 15px;"></div>
                 </div>
             </div>
@@ -226,9 +226,9 @@ sync();
                     <div class="facility-upgrade-box" style="background: #16213e; padding: 30px; border-radius: 10px; text-align: center; color: white; border: 1px dashed #00d4ff;">
                         <h3 style="color: #28a745; margin-bottom: 20px;">Upgrade ke Level Berikutnya</h3>
                         <div class="upgrade-details" style="display: flex; justify-content: space-around; flex-wrap: wrap; gap: 15px; margin-bottom: 20px;">
-                            <div class="upgrade-item"><span style="display: block; color: #aaa; font-size: 12px;">Level Baru:</span><strong id="nextFacilityName" style="font-size: 18px;">Gedung Bertingkat</strong></div>
-                            <div class="upgrade-item"><span style="display: block; color: #aaa; font-size: 12px;">Slot Sponsor:</span><strong id="nextMaxSlots" style="font-size: 18px; color: #ffd700;">4</strong></div>
-                            <div class="upgrade-item"><span style="display: block; color: #aaa; font-size: 12px;">Biaya Upgrade:</span><strong class="price" id="upgradeCost" style="font-size: 18px; color: #ff6b6b;">Memuat...</strong></div>
+                            <div class="upgrade-item"><span style="display: block; color: #cbd5e1; font-size: 12px;">Level Baru:</span><strong id="nextFacilityName" style="font-size: 18px;">Gedung Bertingkat</strong></div>
+                            <div class="upgrade-item"><span style="display: block; color: #cbd5e1; font-size: 12px;">Slot Sponsor:</span><strong id="nextMaxSlots" style="font-size: 18px; color: #ffd700;">4</strong></div>
+                            <div class="upgrade-item"><span style="display: block; color: #cbd5e1; font-size: 12px;">Biaya Upgrade:</span><strong class="price" id="upgradeCost" style="font-size: 18px; color: #ff6b6b;">Memuat...</strong></div>
                         </div>
                         <button class="btn-futuristic btn-large" id="btnUpgradeFacility" onclick="upgradeFacility()" style="padding: 12px 30px; background: #28a745; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 16px;">🏗️ Upgrade Sekarang</button>
                     </div>

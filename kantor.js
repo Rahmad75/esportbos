@@ -152,15 +152,15 @@ function renderSponsors() {
   const availableToRender = availableSponsorsList.filter(sp => !activeSponsors.includes(sp.id));
 
   availableDiv.innerHTML = availableToRender.length === 0
-    ? '<p style="color: #aaa; grid-column: 1/-1; text-align: center;">Semua sponsor telah diambil!</p>'
+    ? '<p style="color: #222222; grid-column: 1/-1; text-align: center;">Semua sponsor telah diambil!</p>'
     : availableToRender.map(sp => {
         const canAfford = teamData.popularity >= sp.reqPop;
         return `<div style="background: #16213e; padding: 15px; border-radius: 8px; border: 1px solid ${canAfford ? '#333' : '#ff6b6b'}; text-align: center; color: white; opacity: ${canAfford ? 1 : 0.6};">
           <div style="font-size: 32px; margin-bottom: 10px;">${sp.icon}</div>
           <h4 style="margin: 5px 0; color: #00d4ff;">${sp.name}</h4>
-          <p style="font-size: 12px; color: #28a745; margin: 5px 0;">💰 +${sp.income.toLocaleString('id-ID')} / minggu</p>
-          <p style="font-size: 12px; color: #aaa; margin: 5px 0;">Syarat: Popularitas ${sp.reqPop}%</p>
-          <button onclick="signSponsor('${sp.id}')" ${!canAfford ? 'disabled' : ''} style="width: 100%; margin-top: 10px; padding: 8px; background: ${canAfford ? '#00d4ff' : '#666'}; color: #000; border: none; border-radius: 5px; cursor: ${canAfford ? 'pointer' : 'not-allowed'}; font-weight: bold;">
+          <p style="font-size: 12px; color: #4ade80; margin: 5px 0;">💰 +${sp.income.toLocaleString('id-ID')} / minggu</p>
+          <p style="font-size: 12px; color: #cbd5e1; margin: 5px 0;">Syarat: Popularitas ${sp.reqPop}%</p>
+          <button onclick="signSponsor('${sp.id}')" ${!canAfford ? 'disabled' : ''} style="width: 100%; margin-top: 10px; padding: 8px; background: ${canAfford ? '#00d4ff' : '#475569'}; color: ${canAfford ? '#000' : '#ffffff'}; border: none; border-radius: 5px; cursor: ${canAfford ? 'pointer' : 'not-allowed'}; font-weight: bold;">
             ${canAfford ? 'Tanda Tangani' : 'Popularitas Kurang'}
           </button>
         </div>`;
@@ -168,13 +168,13 @@ function renderSponsors() {
 
   const activeDiv = document.getElementById('activeSponsors');
   activeDiv.innerHTML = activeSponsors.length === 0
-    ? '<p style="color: #aaa; grid-column: 1/-1; text-align: center;">Belum ada sponsor aktif.</p>'
+    ? '<p style="color: #222222; grid-column: 1/-1; text-align: center;">Belum ada sponsor aktif.</p>'
     : activeSponsors.map(spId => {
         const sp = availableSponsorsList.find(s => s.id === spId);
         return `<div style="background: #16213e; padding: 15px; border-radius: 8px; border: 1px solid #28a745; text-align: center; color: white;">
           <div style="font-size: 32px; margin-bottom: 10px;">${sp.icon}</div>
-          <h4 style="margin: 5px 0; color: #28a745;">${sp.name}</h4>
-          <p style="font-size: 12px; color: #aaa; margin: 5px 0;">💰 +${sp.income.toLocaleString('id-ID')} / minggu</p>
+          <h4 style="margin: 5px 0; color: #4ade80;">${sp.name}</h4>
+          <p style="font-size: 12px; color: #cbd5e1; margin: 5px 0;">💰 +${sp.income.toLocaleString('id-ID')} / minggu</p>
           <button onclick="cancelSponsor('${sp.id}')" style="width: 100%; margin-top: 10px; padding: 8px; background: #ff6b6b; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">Batalkan</button>
         </div>`;
       }).join('');
@@ -277,7 +277,7 @@ function showKantorModal(title, message) {
   body.innerHTML = `
     <div style="font-size: 48px; margin-bottom: 15px;">🎉</div>
     <h3 style="color: #00d4ff; margin-bottom: 10px;">${title}</h3>
-    <p style="color: #aaa; margin-bottom: 20px;">${message}</p>
+    <p style="color: #e2e8f0; margin-bottom: 20px;">${message}</p>
     <button onclick="closeKantorModal()" style="padding: 10px 30px; background: #00d4ff; color: #000; border: none; border-radius: 5px; font-weight: bold; cursor: pointer;">Tutup</button>
   `;
   modal.style.display = 'flex';

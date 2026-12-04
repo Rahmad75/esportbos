@@ -166,7 +166,7 @@ function openPositionPicker(pos) {
   document.getElementById('pickerTitle').textContent = `Pilih ${pos.toUpperCase()}`;
 
   if (myPlayers.length === 0) {
-    list.innerHTML = '<p style="text-align:center;color:#aaa;">Belum ada pemain</p>';
+    list.innerHTML = '<p style="text-align:center;color:#222222;">Belum ada pemain</p>';
   } else {
     list.innerHTML = myPlayers.map(p => {
       const avatarUrl = getPlayerAvatarUrl(p);
@@ -174,11 +174,11 @@ function openPositionPicker(pos) {
       const safeGender = String(p.gender || '').replace(/'/g, "\\'");
       return `
       <div onclick="assignPlayer('${pos}','${safeName}',${p.overall_rating},'${p.id}','${safeGender}')"
-           style="display:flex;align-items:center;gap:14px;padding:12px;border-bottom:1px solid #333;cursor:pointer;">
+           style="display:flex;align-items:center;gap:14px;padding:12px;border-bottom:1px solid #e2e8f0;background:#f8fafc;cursor:pointer;">
         <img src="${avatarUrl}" alt="${p.name}" onerror="this.onerror=null;this.src='${FALLBACK_AVATAR_URL}';" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid #FFD700;box-shadow:0 4px 14px rgba(0,0,0,0.55);flex-shrink:0;">
         <div style="text-align:left;">
-          <strong style="color:#fff;font-size:15px;">${p.name}</strong>
-          <div style="color:#aaa;font-size:12px;margin-top:4px;">${p.position} • Rating <span style="color:#ffd700;font-weight:bold;">${p.overall_rating}</span></div>
+          <strong style="color:#111111;font-size:15px;">${p.name}</strong>
+          <div style="color:#222222;font-size:12px;margin-top:4px;">${p.position} • Rating <span style="color:#b45309;font-weight:bold;">${p.overall_rating}</span></div>
         </div>
       </div>
     `;
