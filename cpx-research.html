@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CPX Research - EsportBos</title>
+    <meta name="description" content="Complete CPX Research surveys to earn Currency in your EsportBos account.">
+    <link rel="canonical" href="https://esportbos.com/cpx-research.html">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="EsportBos">
+    <meta property="og:url" content="https://esportbos.com/cpx-research.html">
+    <meta property="og:title" content="CPX Research - EsportBos">
+    <meta property="og:description" content="Complete CPX Research surveys to earn Currency in your EsportBos account.">
+    <meta property="og:image" content="https://esportbos.com/logo-esportbos-banner.jpeg">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="CPX Research - EsportBos">
+    <meta name="twitter:description" content="Complete CPX Research surveys to earn Currency in your EsportBos account.">
+    <meta name="twitter:image" content="https://esportbos.com/logo-esportbos-banner.jpeg">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+    <link rel="manifest" href="site.webmanifest">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="dashboard-body offers-page-body">
+    <nav class="top-navbar">
+        <div class="navbar-left">
+            <img src="logo-esportbos-banner.jpeg" alt="EsportBos" class="top-logo">
+            <div class="search-box"><input type="text" placeholder="🔍 Cari Pemain/Manager/Tim..."></div>
+        </div>
+        <div class="navbar-right">
+            <a href="dashboard.html" class="stat-badge notif">Lobby</a>
+            <a href="dana-klub.html" class="stat-badge notif">💰 Dana Klub</a>
+            <div class="stat-badge notif">🔔 Pembaruan (0)</div>
+            <a href="financial-market.html" class="stat-badge market-badge">📈 Market</a>
+            <a href="offers.html" class="stat-badge offers-nav-badge">🎁 Gratis Currency</a>
+            <div class="stat-badge message">✉️ Pesan (0)</div>
+            <div class="user-profile">
+                <img src="https://randomuser.me/api/portraits/men/32.jpg" alt="User" id="navAvatar" onerror="this.onerror=null;this.src='https://randomuser.me/api/portraits/men/32.jpg';">
+                <span id="userName">Loading...</span>
+                <button onclick="handleLogout()" style="margin-left:10px;padding:5px 10px;background:#ff6b6b;color:white;border:none;border-radius:5px;cursor:pointer;">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard-wrapper">
+        <aside class="sidebar">
+            <div class="jam-sidebar-box" style="text-align:center;">
+                <div style="font-size:11px;color:#111111;font-weight:700;letter-spacing:0.4px;margin-bottom:2px;">🕒 Server Time (London)</div>
+                <div id="jamServerFinal" style="font-family:monospace;font-size:20px;color:#0f4c81;font-weight:bold;">--:--:--</div>
+                <div id="jamResetInfo" style="font-size:10px;color:#222222;margin-top:2px;">Reset harian: 00:00 London</div>
+            </div>
+            <script>let serverEpochMs=null,syncPerfMs=null;function tampilJam(){const el=document.getElementById('jamServerFinal');if(!el)return;if(serverEpochMs===null||syncPerfMs===null){el.innerText=window.__SERVER_TIME_SYNCED__===false?'SYNC ERROR':'--:--:--';return;}const waktu=new Date(serverEpochMs+(performance.now()-syncPerfMs));el.innerText=waktu.toLocaleTimeString('en-GB',{timeZone:'Europe/London',hour12:false,timeZoneName:'short'});}setInterval(tampilJam,1000);async function sync(){try{const h=location.hostname.toLowerCase();const isLocal=h==='localhost'||h==='127.0.0.1'||h.endsWith('.run.app')||h.endsWith('.aistudio.google.com');const base=typeof window.__ESPORTBOS_API_BASE__==='string'?window.__ESPORTBOS_API_BASE__.replace(/\/+$/,''):(isLocal?'':'https://esportbos-i2du.vercel.app');const url=base?(base.endsWith('/api')?base+'/server-time':base+'/api/server-time'):'/api/server-time';const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const data=await r.json();const server=Number(data.nowMs)||new Date(data.dateTime).getTime();if(!data?.success||!Number.isFinite(server)||server<=0)throw new Error('Invalid server time');serverEpochMs=server;syncPerfMs=performance.now();window.__SERVER_TIME_SYNCED__=true;const infoEl=document.getElementById('jamResetInfo');if(infoEl&&data.wibResetTime)infoEl.innerText='Reset: 00:00 London ('+data.wibResetTime+')';tampilJam();}catch(e){serverEpochMs=null;syncPerfMs=null;window.__SERVER_TIME_SYNCED__=false;const el=document.getElementById('jamServerFinal');if(el)el.innerText='SYNC ERROR';}}sync();</script>
+
+            <div class="team-info-panel">
+                <div class="team-logo">🏆</div>
+                <h3 class="team-name" id="clubName">My Club</h3>
+                <div class="team-rank" id="clubRank">-</div>
+                <div class="team-popularity"><span id="popularityText">Popularitas Klub: 0%</span><div class="pop-bar"><div class="pop-fill" id="popularityBar" style="width:0%;"></div></div></div>
+                <div class="team-moral"><span id="moralText">Moral Tim: 0%</span><div class="moral-bar"><div class="moral-fill" id="moralBar" style="width:0%;"></div></div></div>
+                <div class="team-stats">
+                    <div class="stat-row">💎 Diamond: <strong id="diamondBalance">0</strong></div>
+                    <div class="stat-row">🟡 Gold: <strong id="goldBalance">0</strong></div>
+                    <div class="stat-row">🎟️ Currency: <strong id="currencyBalance">0</strong></div>
+                </div>
+                <button class="btn-pendanaan" onclick="window.location.href='pendanaan-klub.html'">💼 Pendanaan Klub</button>
+            </div>
+
+            <nav class="sidebar-menu">
+                <a href="pemain.html" class="menu-item">👥 Pemain</a>
+                <a href="taktik.html" class="menu-item">🧠 Taktik</a>
+                <a href="pertandingan.html" class="menu-item">⚔️ Pertandingan</a>
+                <a href="latihan.html" class="menu-item">💪 Latihan</a>
+                <a href="shop-konsumsi.html" class="menu-item">🛒 Shop Konsumsi</a>
+                <a href="offers.html" class="menu-item active">🎁 Gratis Currency</a>
+                <a href="transfer.html" class="menu-item">💰 Transfer</a>
+                <a href="akademi.html" class="menu-item">🎓 Akademi Muda</a>
+                <a href="kantor.html" class="menu-item">🏢 Kantor</a>
+                <a href="tim-teknis.html" class="menu-item">👨‍💻 Tim Teknis</a>
+                <a href="stadion.html" class="menu-item">🏟️ Stadion</a>
+                <a href="prediksi.html" class="menu-item">🎯 Liga Prediksi</a>
+                <a href="lelang-referral.html" class="menu-item">🔨 Lelang Referral</a>
+                <a href="akun.html" class="menu-item">👤 Akun Saya</a>
+            </nav>
+            <div class="social-icons"><a href="#">📘</a><a href="#">💬</a><a href="#">📷</a></div>
+        </aside>
+
+        <main class="main-content">
+            <div class="offers-page-stack">
+                <section class="offers-card">
+                    <div class="offers-header-row">
+                        <h1 class="offers-page-title">CPX Research</h1>
+                        <a href="offers.html" class="offers-sublink-btn">← Back to Offers</a>
+                    </div>
+
+                    <p class="offers-lead-text">
+                        Answer surveys from CPX Research to earn Currency in your EsportBos account.
+                    </p>
+
+                    <div id="cpxStatusNotice" class="offers-inline-notice show warn">
+                        Checking login status...
+                    </div>
+
+                    <div id="cpxLoginAction" style="display:none;margin-top:14px;">
+                        <a href="index.html" class="offers-btn-primary">Login</a>
+                    </div>
+
+                    <div id="cpxIframeContainer" style="display:none;margin-top:16px;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#ffffff;"></div>
+                </section>
+            </div>
+
+            <div class="ad-native-container">
+                <script async="async" data-cfasync="false" src="https://pl31224048.profitableratecpmnetwork.com/87d310fb3aa345fe84ac3bc8f95173a7/invoke.js"></script>
+                <div id="container-87d310fb3aa345fe84ac3bc8f95173a7"></div>
+            </div>
+            <footer class="dashboard-footer">
+                <div class="dashboard-footer-brand">
+                    <div class="dashboard-footer-copy">Copyright &copy; 2026 EsportBos.com - All Rights Reserved</div>
+                    <div class="dashboard-footer-studio">Diproduksi oleh Solok Studio</div>
+                </div>
+                <ul class="dashboard-footer-links">
+                    <li><a href="about.html">Tentang Kami</a></li>
+                    <li><a href="privacy-policy.html">Privacy Policy</a></li>
+                    <li><a href="terms-of-service.html">Terms of Service</a></li>
+                </ul>
+            </footer>
+        </main>
+    </div>
+
+    <script type="module" src="daily-hud.js"></script>
+    <script type="module">
+        import { signOut } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+        import {
+            auth,
+            FALLBACK_AVATAR_URL,
+            getCurrentUserOnce,
+            getOrCreateProfile,
+            getOrCreateTeam,
+            getSafeUserAvatarUrl
+        } from './firebase-config.js';
+
+        function handleLogout() {
+            signOut(auth).then(() => {
+                window.location.href = 'index.html';
+            });
+        }
+        window.handleLogout = handleLogout;
+
+        function formatNumber(val) {
+            return Math.round(Number(val || 0)).toLocaleString('en-US');
+        }
+
+        function showLoginRequired() {
+            const noticeEl = document.getElementById('cpxStatusNotice');
+            const loginActionEl = document.getElementById('cpxLoginAction');
+            const iframeContainer = document.getElementById('cpxIframeContainer');
+            if (noticeEl) {
+                noticeEl.textContent = 'Silakan login dulu sebelum membuka CPX Research.';
+                noticeEl.className = 'offers-inline-notice show warn';
+            }
+            if (loginActionEl) loginActionEl.style.display = 'block';
+            if (iframeContainer) {
+                iframeContainer.innerHTML = '';
+                iframeContainer.style.display = 'none';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const user = await getCurrentUserOnce();
+                if (!user) {
+                    const userNameEl = document.getElementById('userName');
+                    if (userNameEl) userNameEl.textContent = 'Guest';
+                    showLoginRequired();
+                    return;
+                }
+
+                let profile = null;
+                try {
+                    profile = await getOrCreateProfile(user);
+                } catch (err) {
+                    console.warn('Unable to load profile for CPX Research:', err);
+                }
+
+                const username = profile?.username || user.displayName || (user.email ? user.email.split('@')[0] : 'Manager');
+                const userNameEl = document.getElementById('userName');
+                if (userNameEl) userNameEl.textContent = username;
+
+                const navAvatar = document.getElementById('navAvatar');
+                if (navAvatar) {
+                    navAvatar.onerror = () => {
+                        navAvatar.onerror = null;
+                        navAvatar.src = FALLBACK_AVATAR_URL;
+                    };
+                    navAvatar.src = getSafeUserAvatarUrl(profile, username);
+                }
+
+                if (profile) {
+                    const dEl = document.getElementById('diamondBalance');
+                    const gEl = document.getElementById('goldBalance');
+                    const cEl = document.getElementById('currencyBalance');
+                    if (dEl) dEl.textContent = formatNumber(profile.diamonds || 0);
+                    if (gEl) gEl.textContent = formatNumber(profile.gold || 0);
+                    if (cEl) cEl.textContent = formatNumber(profile.currency || 0);
+                }
+
+                try {
+                    const team = await getOrCreateTeam(user, profile?.club_name);
+                    if (team) {
+                        const clubNameEl = document.getElementById('clubName');
+                        const clubRankEl = document.getElementById('clubRank');
+                        const popTextEl = document.getElementById('popularityText');
+                        const popBarEl = document.getElementById('popularityBar');
+                        const moralTextEl = document.getElementById('moralText');
+                        const moralBarEl = document.getElementById('moralBar');
+
+                        if (clubNameEl) clubNameEl.textContent = team.team_name || 'My Club';
+                        if (clubRankEl) clubRankEl.textContent = `${team.wins || 0}W-${team.draws || 0}D-${team.losses || 0}L`;
+                        if (popTextEl) popTextEl.textContent = `Popularitas Klub: ${team.popularity || 0}%`;
+                        if (popBarEl) popBarEl.style.width = `${team.popularity || 0}%`;
+                        if (moralTextEl) moralTextEl.textContent = `Moral Tim: ${team.moral || 0}%`;
+                        if (moralBarEl) moralBarEl.style.width = `${team.moral || 0}%`;
+                    }
+                } catch (err) {
+                    console.warn('Unable to load team for CPX Research:', err);
+                }
+
+                const playerId = user.uid || '';
+                const playerName = user.displayName || profile?.username || (user.email ? user.email.split('@')[0] : '');
+                const playerEmail = user.email || '';
+
+                const cpxUrl =
+                    `https://offers.cpx-research.com/index.php?app_id=38269` +
+                    `&ext_user_id=${encodeURIComponent(playerId)}` +
+                    `&secure_hash=` +
+                    `&username=${encodeURIComponent(playerName)}` +
+                    `&email=${encodeURIComponent(playerEmail)}` +
+                    `&subid_1=` +
+                    `&subid_2=`;
+
+                const noticeEl = document.getElementById('cpxStatusNotice');
+                const loginActionEl = document.getElementById('cpxLoginAction');
+                const iframeContainer = document.getElementById('cpxIframeContainer');
+
+                if (noticeEl) {
+                    noticeEl.textContent = '';
+                    noticeEl.className = 'offers-inline-notice';
+                }
+                if (loginActionEl) loginActionEl.style.display = 'none';
+
+                if (iframeContainer) {
+                    const iframe = document.createElement('iframe');
+                    iframe.setAttribute('width', '100%');
+                    iframe.setAttribute('frameBorder', '0');
+                    iframe.setAttribute('height', '800px');
+                    iframe.title = 'CPX Research';
+                    iframe.style.width = '100%';
+                    iframe.style.height = '800px';
+                    iframe.style.border = '0';
+                    iframe.style.display = 'block';
+                    iframe.src = cpxUrl;
+
+                    iframeContainer.innerHTML = '';
+                    iframeContainer.appendChild(iframe);
+                    iframeContainer.style.display = 'block';
+                }
+            } catch (err) {
+                console.error('CPX Research page init error:', err);
+                showLoginRequired();
+            }
+        });
+    </script>
+    <script src="i18n.js"></script>
+</body>
+</html>

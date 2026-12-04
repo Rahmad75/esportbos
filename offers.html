@@ -160,8 +160,12 @@
                                     <td class="offers-num-col">0</td>
                                     <td>
                                         <div class="offers-action-cell">
-                                            <span class="offers-status-badge soon">Coming Soon</span>
-                                            <button type="button" class="offers-btn-disabled" disabled>Coming Soon</button>
+                                            <span class="offers-status-badge active">ACTIVE</span>
+                                            <a
+                                                id="openCpxResearchBtn"
+                                                href="cpx-research.html"
+                                                class="offers-btn-primary"
+                                            >Open Surveys</a>
                                         </div>
                                     </td>
                                 </tr>
@@ -248,6 +252,60 @@
 
     <script type="module" src="daily-hud.js"></script>
     <script type="module" src="offers.js"></script>
+    <script type="module">
+        import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+        import { auth, getCurrentUserOnce } from './firebase-config.js';
+
+        let cpxAuthReady = false;
+        let cpxCurrentUser = null;
+
+        function syncCpxButtonState() {
+            const cpxBtn = document.getElementById('openCpxResearchBtn');
+            if (!cpxBtn) return;
+            if (cpxCurrentUser) {
+                cpxBtn.classList.remove('is-disabled');
+            } else if (cpxAuthReady) {
+                cpxBtn.classList.add('is-disabled');
+            }
+        }
+
+        function showCpxLoginNotice() {
+            const noticeEl = document.getElementById('offersNotice');
+            if (noticeEl) {
+                noticeEl.textContent = 'Silakan login dulu sebelum membuka CPX Research.';
+                noticeEl.className = 'offers-inline-notice show warn';
+                noticeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+
+        onAuthStateChanged(auth, (user) => {
+            cpxAuthReady = true;
+            cpxCurrentUser = user || null;
+            syncCpxButtonState();
+        });
+
+        const openCpxBtn = document.getElementById('openCpxResearchBtn');
+        if (openCpxBtn) {
+            openCpxBtn.addEventListener('click', async (event) => {
+                let user = cpxCurrentUser || auth.currentUser;
+                if (!cpxAuthReady && !user) {
+                    event.preventDefault();
+                    user = await getCurrentUserOnce();
+                    cpxAuthReady = true;
+                    cpxCurrentUser = user || null;
+                    syncCpxButtonState();
+                    if (user) {
+                        window.location.href = 'cpx-research.html';
+                        return;
+                    }
+                }
+                if (!user) {
+                    event.preventDefault();
+                    showCpxLoginNotice();
+                }
+            });
+        }
+    </script>
     <script src="i18n.js"></script>
 </body>
 </html>
