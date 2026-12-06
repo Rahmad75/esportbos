@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1200">
+    <title>Offerwall - BitLabs | EsportBos</title>
+    <meta name="description" content="Kerjakan survei dan misi dari BitLabs, dapatkan Currency / Gold / Diamond untuk EsportBos.">
+    <link rel="canonical" href="https://esportbos.com/offerwall-bitlabs.html">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="EsportBos">
+    <meta property="og:url" content="https://esportbos.com/offerwall-bitlabs.html">
+    <meta property="og:title" content="Offerwall - BitLabs | EsportBos">
+    <meta property="og:description" content="Kerjakan survei dan misi dari BitLabs, dapatkan Currency / Gold / Diamond untuk EsportBos.">
+    <meta property="og:image" content="https://esportbos.com/logo-esportbos-banner.jpeg">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Offerwall - BitLabs | EsportBos">
+    <meta name="twitter:description" content="Kerjakan survei dan misi dari BitLabs, dapatkan Currency / Gold / Diamond untuk EsportBos.">
+    <meta name="twitter:image" content="https://esportbos.com/logo-esportbos-banner.jpeg">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+    <link rel="manifest" href="site.webmanifest">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="dashboard-body offers-page-body">
+    <nav class="top-navbar">
+        <div class="navbar-left">
+            <img src="logo-esportbos-banner.jpeg" alt="EsportBos" class="top-logo">
+            <div class="search-box"><input type="text" placeholder="🔍 Cari Pemain/Manager/Tim..."></div>
+        </div>
+        <div class="navbar-right">
+            <a href="dashboard.html" class="stat-badge notif">Lobby</a>
+            <a href="dana-klub.html" class="stat-badge notif">💰 Dana Klub</a>
+            <div class="stat-badge notif">🔔 Pembaruan (0)</div>
+            <a href="financial-market.html" class="stat-badge market-badge">📈 Market</a>
+            <a href="offers.html" class="stat-badge offers-nav-badge">🎁 Gratis Currency</a>
+            <div class="stat-badge message">✉️ Pesan (0)</div>
+            <div class="user-profile">
+                <img src="https://randomuser.me/api/portraits/men/32.jpg" alt="User" id="navAvatar" onerror="this.onerror=null;this.src='https://randomuser.me/api/portraits/men/32.jpg';">
+                <span id="userName">Loading...</span>
+                <button onclick="handleLogout()" style="margin-left:10px;padding:5px 10px;background:#ff6b6b;color:white;border:none;border-radius:5px;cursor:pointer;">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard-wrapper">
+        <aside class="sidebar">
+            <div class="jam-sidebar-box" style="text-align:center;">
+                <div style="font-size:11px;color:#111111;font-weight:700;letter-spacing:0.4px;margin-bottom:2px;">🕒 Server Time (London)</div>
+                <div id="jamServerFinal" style="font-family:monospace;font-size:20px;color:#0f4c81;font-weight:bold;">--:--:--</div>
+                <div id="jamResetInfo" style="font-size:10px;color:#222222;margin-top:2px;">Reset harian: 00:00 London</div>
+            </div>
+            <script>let serverEpochMs=null,syncPerfMs=null;function tampilJam(){const el=document.getElementById('jamServerFinal');if(!el)return;if(serverEpochMs===null||syncPerfMs===null){el.innerText=window.__SERVER_TIME_SYNCED__===false?'SYNC ERROR':'--:--:--';return;}const waktu=new Date(serverEpochMs+(performance.now()-syncPerfMs));el.innerText=waktu.toLocaleTimeString('en-GB',{timeZone:'Europe/London',hour12:false,timeZoneName:'short'});}setInterval(tampilJam,1000);async function sync(){try{const h=location.hostname.toLowerCase();const isLocal=h==='localhost'||h==='127.0.0.1'||h.endsWith('.run.app')||h.endsWith('.aistudio.google.com');const base=typeof window.__ESPORTBOS_API_BASE__==='string'?window.__ESPORTBOS_API_BASE__.replace(/\/+$/,''):(isLocal?'':'https://esportbos-i2du.vercel.app');const url=base?(base.endsWith('/api')?base+'/server-time':base+'/api/server-time'):'/api/server-time';const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const data=await r.json();const server=Number(data.nowMs)||new Date(data.dateTime).getTime();if(!data?.success||!Number.isFinite(server)||server<=0)throw new Error('Invalid server time');serverEpochMs=server;syncPerfMs=performance.now();window.__SERVER_TIME_SYNCED__=true;const infoEl=document.getElementById('jamResetInfo');if(infoEl&&data.wibResetTime)infoEl.innerText='Reset: 00:00 London ('+data.wibResetTime+')';tampilJam();}catch(e){serverEpochMs=null;syncPerfMs=null;window.__SERVER_TIME_SYNCED__=false;const el=document.getElementById('jamServerFinal');if(el)el.innerText='SYNC ERROR';}}sync();</script>
+
+            <div class="team-info-panel">
+                <div class="team-logo">🏆</div>
+                <h3 class="team-name" id="clubName">My Club</h3>
+                <div class="team-rank" id="clubRank">-</div>
+                <div class="team-popularity"><span id="popularityText">Popularitas Klub: 0%</span><div class="pop-bar"><div class="pop-fill" id="popularityBar" style="width:0%;"></div></div></div>
+                <div class="team-moral"><span id="moralText">Moral Tim: 0%</span><div class="moral-bar"><div class="moral-fill" id="moralBar" style="width:0%;"></div></div></div>
+                <div class="team-stats">
+                    <div class="stat-row">💎 Diamond: <strong id="diamondBalance">0</strong></div>
+                    <div class="stat-row">🟡 Gold: <strong id="goldBalance">0</strong></div>
+                    <div class="stat-row">🎟️ Currency: <strong id="currencyBalance">0</strong></div>
+                </div>
+                <button class="btn-pendanaan" onclick="window.location.href='pendanaan-klub.html'">💼 Pendanaan Klub</button>
+            </div>
+
+            <nav class="sidebar-menu">
+                <a href="pemain.html" class="menu-item">👥 Pemain</a>
+                <a href="taktik.html" class="menu-item">🧠 Taktik</a>
+                <a href="pertandingan.html" class="menu-item">⚔️ Pertandingan</a>
+                <a href="latihan.html" class="menu-item">💪 Latihan</a>
+                <a href="shop-konsumsi.html" class="menu-item">🛒 Shop Konsumsi</a>
+                <a href="offers.html" class="menu-item">🎁 Gratis Currency</a>
+                <a href="offerwall-bitlabs.html" class="menu-item active">🧩 Offerwall BitLabs</a>
+                <a href="transfer.html" class="menu-item">💰 Transfer</a>
+                <a href="akademi.html" class="menu-item">🎓 Akademi Muda</a>
+                <a href="kantor.html" class="menu-item">🏢 Kantor</a>
+                <a href="tim-teknis.html" class="menu-item">👨‍💻 Tim Teknis</a>
+                <a href="stadion.html" class="menu-item">🏟️ Stadion</a>
+                <a href="prediksi.html" class="menu-item">🎯 Liga Prediksi</a>
+                <a href="lelang-referral.html" class="menu-item">🔨 Lelang Referral</a>
+                <a href="akun.html" class="menu-item">👤 Akun Saya</a>
+            </nav>
+            <div class="social-icons"><a href="#">📘</a><a href="#">💬</a><a href="#">📷</a></div>
+        </aside>
+
+        <main class="main-content">
+            <div class="offers-page-stack">
+                <section class="offers-card">
+                    <div class="offers-header-row">
+                        <h1 class="offers-page-title">Offerwall - BitLabs</h1>
+                        <a href="offers.html" class="offers-sublink-btn">← Kembali ke Gratis Currency</a>
+                    </div>
+
+                    <p class="offers-lead-text">
+                        Kerjakan survei dan misi dari BitLabs, dapatkan Currency / Gold / Diamond untuk EsportBos
+                    </p>
+
+                    <div class="offers-warning-box" role="alert">
+                        <div>- Matikan ad blocker agar survei dan misi BitLabs dapat tampil dengan normal.</div>
+                        <div>- Menggunakan VPN atau proxy untuk menyembunyikan IP asli melanggar aturan game.</div>
+                    </div>
+
+                    <div id="bitlabsNotice" class="offers-inline-notice"></div>
+
+                    <div style="margin-top:20px;display:flex;flex-wrap:wrap;align-items:center;gap:14px;">
+                        <a
+                            id="openBitlabsBtn"
+                            href="#"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style="display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:15px 32px;background:linear-gradient(135deg,#0369a1,#1d4ed8);color:#ffffff;border:none;border-radius:10px;font-size:17px;font-weight:800;text-decoration:none;cursor:pointer;box-shadow:0 4px 14px rgba(29,78,216,0.28);"
+                        >🚀 Buka BitLabs</a>
+                        <button
+                            type="button"
+                            id="toggleBitlabsIframeBtn"
+                            style="padding:14px 20px;background:#eff6ff;color:#0f4c81;border:1px solid #93c5fd;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;"
+                        >🖥️ Buka di Iframe Halaman Ini</button>
+                    </div>
+
+                    <div id="bitlabsLoginPrompt" style="display:none;margin-top:14px;">
+                        <a href="index.html" class="offers-btn-primary">Login Sekarang</a>
+                    </div>
+                </section>
+
+                <section class="offers-card">
+                    <div class="offers-section-head">
+                        <h2 class="offers-section-title">Daftar Status BitLabs</h2>
+                        <span id="bitlabsStatsBadge" class="offers-status-badge active" style="display:none;">0 Misi Selesai</span>
+                    </div>
+
+                    <div id="bitlabsStatusList" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;">
+                        <div data-status-step="belum_dibuka" style="background:#f8fafc;border:2px solid #0369a1;border-radius:10px;padding:16px;color:#111111;">
+                            <div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:#0f4c81;margin-bottom:6px;">Status 1</div>
+                            <div style="font-size:16px;font-weight:800;color:#111111;">Belum dibuka</div>
+                            <div style="font-size:13px;color:#222222;margin-top:4px;">Klik tombol "Buka BitLabs" untuk mulai mengerjakan survei atau misi.</div>
+                        </div>
+                        <div data-status-step="sedang_mengerjakan" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:16px;color:#111111;">
+                            <div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:#222222;margin-bottom:6px;">Status 2</div>
+                            <div style="font-size:16px;font-weight:800;color:#111111;">Sedang mengerjakan</div>
+                            <div style="font-size:13px;color:#222222;margin-top:4px;">Offerwall BitLabs sudah dibuka. Selesaikan survei hingga tuntas.</div>
+                        </div>
+                        <div data-status-step="reward_diterima" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:16px;color:#111111;">
+                            <div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:#222222;margin-bottom:6px;">Status 3</div>
+                            <div style="font-size:16px;font-weight:800;color:#111111;">Reward diterima</div>
+                            <div id="bitlabsRewardSummary" style="font-size:13px;color:#222222;margin-top:4px;">Belum ada reward BitLabs yang masuk.</div>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="bitlabsIframeSection" class="offers-card" style="display:none;">
+                    <div class="offers-section-head">
+                        <h2 class="offers-section-title">Survey &amp; Misi BitLabs</h2>
+                        <button type="button" id="closeBitlabsIframeBtn" class="offers-sublink-btn" style="cursor:pointer;">Tutup Iframe</button>
+                    </div>
+                    <div id="bitlabsIframeContainer" style="border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;background:#ffffff;"></div>
+                </section>
+            </div>
+
+            <div class="ad-native-container">
+                <script async="async" data-cfasync="false" src="https://pl31224048.profitableratecpmnetwork.com/87d310fb3aa345fe84ac3bc8f95173a7/invoke.js"></script>
+                <div id="container-87d310fb3aa345fe84ac3bc8f95173a7"></div>
+            </div>
+            <footer class="dashboard-footer">
+                <div class="dashboard-footer-brand">
+                    <div class="dashboard-footer-copy">Copyright &copy; 2026 EsportBos.com - All Rights Reserved</div>
+                    <div class="dashboard-footer-studio">Diproduksi oleh Solok Studio</div>
+                </div>
+                <ul class="dashboard-footer-links">
+                    <li><a href="about.html">Tentang Kami</a></li>
+                    <li><a href="privacy-policy.html">Privacy Policy</a></li>
+                    <li><a href="terms-of-service.html">Terms of Service</a></li>
+                </ul>
+            </footer>
+        </main>
+    </div>
+
+    <script type="module" src="daily-hud.js"></script>
+    <script type="module">
+        import { signOut } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+        import {
+            auth,
+            FALLBACK_AVATAR_URL,
+            getCurrentUserOnce,
+            getOrCreateProfile,
+            getOrCreateTeam,
+            getSafeUserAvatarUrl
+        } from './firebase-config.js';
+        import { apiFetch } from './api-config.js';
+
+        let BITLABS_APP_ID = '';
+        let currentUser = null;
+        let currentUid = '';
+        let initialBitlabsCount = 0;
+        let pollTimer = null;
+
+        function handleLogout() {
+            signOut(auth).then(() => {
+                window.location.href = 'index.html';
+            });
+        }
+        window.handleLogout = handleLogout;
+
+        function formatNumber(val) {
+            return Math.round(Number(val || 0)).toLocaleString('id-ID');
+        }
+
+        function showNotice(message, type = 'warn') {
+            const el = document.getElementById('bitlabsNotice');
+            if (!el) return;
+            el.textContent = message;
+            el.className = `offers-inline-notice show ${type}`;
+        }
+
+        function buildBitlabsUrl(uid, appId) {
+            const cleanUid = String(uid || '').trim();
+            const cleanAppId = String(appId || '').trim();
+            if (!cleanUid || !cleanAppId) return '';
+            return `https://web.bitlabs.ai/?uid=${encodeURIComponent(cleanUid)}&token=${encodeURIComponent(cleanAppId)}`;
+        }
+
+        function setStatusStep(activeStep) {
+            const cards = document.querySelectorAll('#bitlabsStatusList [data-status-step]');
+            cards.forEach((card) => {
+                const step = card.getAttribute('data-status-step');
+                const labelEl = card.querySelector('div:first-child');
+                if (step === activeStep) {
+                    if (step === 'reward_diterima') {
+                        card.style.background = '#f0fdf4';
+                        card.style.border = '2px solid #15803d';
+                        if (labelEl) labelEl.style.color = '#15803d';
+                    } else if (step === 'sedang_mengerjakan') {
+                        card.style.background = '#fffbeb';
+                        card.style.border = '2px solid #b45309';
+                        if (labelEl) labelEl.style.color = '#b45309';
+                    } else {
+                        card.style.background = '#eff6ff';
+                        card.style.border = '2px solid #0369a1';
+                        if (labelEl) labelEl.style.color = '#0f4c81';
+                    }
+                } else {
+                    card.style.background = '#f8fafc';
+                    card.style.border = '1px solid #cbd5e1';
+                    if (labelEl) labelEl.style.color = '#222222';
+                }
+            });
+        }
+
+        function updateOpenButtonHref() {
+            const btn = document.getElementById('openBitlabsBtn');
+            if (!btn) return;
+            const url = buildBitlabsUrl(currentUid, BITLABS_APP_ID);
+            if (url) {
+                btn.setAttribute('href', url);
+                btn.style.opacity = '1';
+            } else {
+                btn.setAttribute('href', '#');
+                btn.style.opacity = currentUid ? '0.8' : '0.7';
+            }
+        }
+
+        async function loadConfig() {
+            try {
+                const res = await apiFetch('/api/offers/config', { cache: 'no-store' });
+                if (!res.ok) return;
+                const data = await res.json();
+                BITLABS_APP_ID = String(data?.BITLABS_APP_ID || '').trim();
+                updateOpenButtonHref();
+            } catch (err) {
+                console.warn('Unable to load BitLabs config:', err);
+            }
+        }
+
+        async function refreshBitlabsStatus(isPoll = false) {
+            if (!currentUser) return;
+            try {
+                const token = await currentUser.getIdToken().catch(() => '');
+                if (!token) return;
+                const res = await apiFetch('/api/offers/payouts', {
+                    method: 'GET',
+                    headers: { Authorization: `Bearer ${token}` },
+                    cache: 'no-store'
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                const stats = data?.myStats?.BitLabs || { offersCompleted: 0, totalCurrencyPayout: 0 };
+                const count = Number(stats.offersCompleted || 0);
+                const total = Number(stats.totalCurrencyPayout || 0);
+
+                const badgeEl = document.getElementById('bitlabsStatsBadge');
+                const summaryEl = document.getElementById('bitlabsRewardSummary');
+                if (badgeEl && count > 0) {
+                    badgeEl.textContent = `${formatNumber(count)} Misi • +${formatNumber(total)} Currency`;
+                    badgeEl.style.display = 'inline-block';
+                }
+                if (summaryEl) {
+                    summaryEl.textContent = count > 0
+                        ? `Total ${formatNumber(count)} reward diterima (+${formatNumber(total)} Currency).`
+                        : 'Belum ada reward BitLabs yang masuk.';
+                }
+
+                if (!isPoll) {
+                    initialBitlabsCount = count;
+                    const sessionStarted = sessionStorage.getItem(`bitlabs_working_${currentUid}`) === '1';
+                    if (count > 0 && !sessionStarted) {
+                        setStatusStep('reward_diterima');
+                    } else if (sessionStarted) {
+                        setStatusStep('sedang_mengerjakan');
+                    } else {
+                        setStatusStep('belum_dibuka');
+                    }
+                } else if (count > initialBitlabsCount) {
+                    initialBitlabsCount = count;
+                    sessionStorage.removeItem(`bitlabs_working_${currentUid}`);
+                    setStatusStep('reward_diterima');
+                    showNotice('Reward BitLabs telah diterima dan ditambahkan ke saldo Currency Anda!', 'warn');
+                    if (pollTimer) {
+                        clearInterval(pollTimer);
+                        pollTimer = null;
+                    }
+                }
+            } catch (err) {
+                console.warn('BitLabs status refresh skipped:', err);
+            }
+        }
+
+        function markBitlabsWorking() {
+            if (!currentUid) return;
+            sessionStorage.setItem(`bitlabs_working_${currentUid}`, '1');
+            setStatusStep('sedang_mengerjakan');
+            if (!pollTimer) {
+                pollTimer = setInterval(() => refreshBitlabsStatus(true), 12000);
+            }
+        }
+
+        function validateReadyBeforeOpen(event) {
+            if (!currentUid) {
+                if (event) event.preventDefault();
+                showNotice('Silakan login terlebih dahulu sebelum membuka Offerwall BitLabs.', 'error');
+                const promptEl = document.getElementById('bitlabsLoginPrompt');
+                if (promptEl) promptEl.style.display = 'block';
+                return false;
+            }
+            if (!BITLABS_APP_ID) {
+                if (event) event.preventDefault();
+                showNotice('BITLABS_APP_ID belum dikonfigurasi di Environment Variables server.', 'warn');
+                return false;
+            }
+            return true;
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const openBtn = document.getElementById('openBitlabsBtn');
+            const toggleIframeBtn = document.getElementById('toggleBitlabsIframeBtn');
+            const closeIframeBtn = document.getElementById('closeBitlabsIframeBtn');
+
+            if (openBtn) {
+                openBtn.addEventListener('click', (event) => {
+                    if (!validateReadyBeforeOpen(event)) return;
+                    updateOpenButtonHref();
+                    markBitlabsWorking();
+                });
+            }
+
+            if (toggleIframeBtn) {
+                toggleIframeBtn.addEventListener('click', () => {
+                    if (!validateReadyBeforeOpen(null)) return;
+                    const url = buildBitlabsUrl(currentUid, BITLABS_APP_ID);
+                    const section = document.getElementById('bitlabsIframeSection');
+                    const container = document.getElementById('bitlabsIframeContainer');
+                    if (!section || !container || !url) return;
+
+                    const iframe = document.createElement('iframe');
+                    iframe.setAttribute('width', '100%');
+                    iframe.setAttribute('frameBorder', '0');
+                    iframe.setAttribute('height', '800px');
+                    iframe.title = 'Offerwall - BitLabs';
+                    iframe.style.width = '100%';
+                    iframe.style.height = '800px';
+                    iframe.style.border = '0';
+                    iframe.style.display = 'block';
+                    iframe.src = url;
+
+                    container.innerHTML = '';
+                    container.appendChild(iframe);
+                    section.style.display = 'block';
+                    markBitlabsWorking();
+                    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
+            }
+
+            if (closeIframeBtn) {
+                closeIframeBtn.addEventListener('click', () => {
+                    const section = document.getElementById('bitlabsIframeSection');
+                    const container = document.getElementById('bitlabsIframeContainer');
+                    if (container) container.innerHTML = '';
+                    if (section) section.style.display = 'none';
+                });
+            }
+
+            const [user] = await Promise.all([getCurrentUserOnce(), loadConfig()]);
+            currentUser = user || null;
+
+            if (!currentUser) {
+                const userNameEl = document.getElementById('userName');
+                if (userNameEl) userNameEl.textContent = 'Guest';
+                setStatusStep('belum_dibuka');
+                showNotice('Silakan login terlebih dahulu untuk mengerjakan survei BitLabs.', 'warn');
+                const promptEl = document.getElementById('bitlabsLoginPrompt');
+                if (promptEl) promptEl.style.display = 'block';
+                updateOpenButtonHref();
+                return;
+            }
+
+            currentUid = currentUser.uid;
+            updateOpenButtonHref();
+
+            let profile = null;
+            try {
+                profile = await getOrCreateProfile(currentUser);
+            } catch (err) {
+                console.warn('Unable to load profile on BitLabs page:', err);
+            }
+
+            const username = profile?.username || currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : 'Manager');
+            const userNameEl = document.getElementById('userName');
+            if (userNameEl) userNameEl.textContent = username;
+
+            const navAvatar = document.getElementById('navAvatar');
+            if (navAvatar) {
+                navAvatar.onerror = () => {
+                    navAvatar.onerror = null;
+                    navAvatar.src = FALLBACK_AVATAR_URL;
+                };
+                navAvatar.src = getSafeUserAvatarUrl(profile, username);
+            }
+
+            if (profile) {
+                const dEl = document.getElementById('diamondBalance');
+                const gEl = document.getElementById('goldBalance');
+                const cEl = document.getElementById('currencyBalance');
+                if (dEl) dEl.textContent = formatNumber(profile.diamonds || 0);
+                if (gEl) gEl.textContent = formatNumber(profile.gold || 0);
+                if (cEl) cEl.textContent = formatNumber(profile.currency || 0);
+            }
+
+            try {
+                const team = await getOrCreateTeam(currentUser, profile?.club_name);
+                if (team) {
+                    const clubNameEl = document.getElementById('clubName');
+                    const clubRankEl = document.getElementById('clubRank');
+                    const popTextEl = document.getElementById('popularityText');
+                    const popBarEl = document.getElementById('popularityBar');
+                    const moralTextEl = document.getElementById('moralText');
+                    const moralBarEl = document.getElementById('moralBar');
+
+                    if (clubNameEl) clubNameEl.textContent = team.team_name || 'My Club';
+                    if (clubRankEl) clubRankEl.textContent = `${team.wins || 0}W-${team.draws || 0}D-${team.losses || 0}L`;
+                    if (popTextEl) popTextEl.textContent = `Popularitas Klub: ${team.popularity || 0}%`;
+                    if (popBarEl) popBarEl.style.width = `${team.popularity || 0}%`;
+                    if (moralTextEl) moralTextEl.textContent = `Moral Tim: ${team.moral || 0}%`;
+                    if (moralBarEl) moralBarEl.style.width = `${team.moral || 0}%`;
+                }
+            } catch (err) {
+                console.warn('Unable to load team on BitLabs page:', err);
+            }
+
+            await refreshBitlabsStatus(false);
+
+            window.addEventListener('focus', () => {
+                refreshBitlabsStatus(true);
+            });
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    refreshBitlabsStatus(true);
+                }
+            });
+        });
+    </script>
+    <script src="i18n.js"></script>
+    <script defer src="/_vercel/insights/script.js"></script>
+</body>
+</html>

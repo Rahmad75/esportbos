@@ -6073,7 +6073,8 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
 
   function getTheoremReachPublicConfig() {
     return {
-      THEOREMREACH_APP_ID: String(process.env.THEOREMREACH_APP_ID || '').trim()
+      THEOREMREACH_APP_ID: String(process.env.THEOREMREACH_APP_ID || '').trim(),
+      BITLABS_APP_ID: String(process.env.BITLABS_APP_ID || '').trim()
     };
   }
 
@@ -6352,6 +6353,10 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
             TheoremReach: {
               offersCompleted: 0,
               totalCurrencyPayout: 0
+            },
+            BitLabs: {
+              offersCompleted: 0,
+              totalCurrencyPayout: 0
             }
           }
         };
@@ -6420,23 +6425,34 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         offersCompleted: 0,
         totalCurrencyPayout: 0
       };
+      let myBitLabsStats = {
+        offersCompleted: 0,
+        totalCurrencyPayout: 0
+      };
 
       if (authUser?.uid) {
         const myRows = await db
           .select({
+            network: offerPayouts.network,
             currency: offerPayouts.currency
           })
           .from(offerPayouts)
           .where(
             and(
               eq(offerPayouts.userId, authUser.uid),
-              eq(offerPayouts.network, 'TheoremReach'),
+              inArray(offerPayouts.network, ['TheoremReach', 'BitLabs']),
               eq(offerPayouts.reversed, false)
             )
           );
+        const trRows = myRows.filter((r) => r.network === 'TheoremReach');
+        const blRows = myRows.filter((r) => r.network === 'BitLabs');
         myTheoremReachStats = {
-          offersCompleted: myRows.length,
-          totalCurrencyPayout: round4(myRows.reduce((sum, r) => sum + Number(r.currency || 0), 0))
+          offersCompleted: trRows.length,
+          totalCurrencyPayout: round4(trRows.reduce((sum, r) => sum + Number(r.currency || 0), 0))
+        };
+        myBitLabsStats = {
+          offersCompleted: blRows.length,
+          totalCurrencyPayout: round4(blRows.reduce((sum, r) => sum + Number(r.currency || 0), 0))
         };
       }
 
@@ -6464,7 +6480,8 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           ranking
         },
         myStats: {
-          TheoremReach: myTheoremReachStats
+          TheoremReach: myTheoremReachStats,
+          BitLabs: myBitLabsStats
         }
       };
     } catch (err) {
@@ -7125,4 +7142,243 @@ export function mountEconomyRoutes(app: Express, service: EconomyPgService) {
   };
 
   app.all(['/api/postback/theoremreach', '/api/offers/postback/theoremreach'], handleTheoremReachCallback);
+
+  const handleBitlabsCallback = async (req: Request, res: Response) => {
+    try {
+      const secretKey = String(process.env.BITLABS_SECRET_KEY || '').trim();
+      if (!secretKey) {
+        return res.status(503).type('text/plain').send('BITLABS_SECRET_KEY belum dikonfigurasi di environment server.');
+      }
+
+      const rawParams: Record<string, unknown> = {
+        ...(req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {}),
+        ...(req.query && typeof req.query === 'object' ? (req.query as Record<string, unknown>) : {})
+      };
+      const protoHeader = String(req.headers['x-forwarded-proto'] || req.protocol || 'https')
+        .split(',')[0]
+        .trim();
+      const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+        .split(',')[0]
+        .trim();
+
+      const providedHash = String(rawParams.hash ?? '').trim();
+      const userId = String(rawParams.user_id || rawParams.uid || '').trim().slice(0, 128);
+      const txId = String(rawParams.transaction_id || rawParams.tx_id || rawParams.tx || '').trim().slice(0, 180);
+      const rawRewardVal = rawParams.reward ?? rawParams.val ?? rawParams.amount;
+      const reward = Number.isFinite(Number(rawRewardVal)) ? Math.round(Number(rawRewardVal) * 10000) / 10000 : NaN;
+      const amountNum = Number.isFinite(Number(rawParams.amount)) ? Math.round(Number(rawParams.amount) * 10000) / 10000 : reward;
+      const payoutNum = Number.isFinite(Number(rawParams.payout)) ? Math.round(Number(rawParams.payout) * 10000) / 10000 : 0;
+      const offerId = rawParams.offer_id != null ? String(rawParams.offer_id).trim().slice(0, 128) : null;
+      const offerName = String(rawParams.offer_name || 'Survey BitLabs').trim().slice(0, 160) || 'Survey BitLabs';
+      const placementId = rawParams.placement_id != null ? String(rawParams.placement_id).trim().slice(0, 128) : null;
+      const country = String(rawParams.country || 'ID').trim().toUpperCase().slice(0, 8) || 'ID';
+      const typeNorm = String(rawParams.type || rawParams.status || '').trim().toLowerCase();
+      const reversalNorm = String(rawParams.reversal ?? '').trim().toLowerCase();
+      const isReversal =
+        reversalNorm === '1' ||
+        reversalNorm === 'true' ||
+        reversalNorm === 'yes' ||
+        typeNorm === 'reconciliation' ||
+        typeNorm === 'reversal' ||
+        typeNorm === 'reversed' ||
+        typeNorm === 'chargeback';
+      const isComplete =
+        !isReversal &&
+        (typeNorm === '' ||
+          typeNorm === 'complete' ||
+          typeNorm === 'completed' ||
+          typeNorm === '1' ||
+          typeNorm === 'true' ||
+          typeNorm === 'success' ||
+          typeNorm === 'approved');
+
+      const originalUrl = req.originalUrl || req.url || '';
+      const qIdx = originalUrl.indexOf('?');
+      const cleanedOriginalUrl =
+        qIdx === -1
+          ? originalUrl
+          : (() => {
+              const base = originalUrl.slice(0, qIdx);
+              const kept = originalUrl
+                .slice(qIdx + 1)
+                .split('&')
+                .filter((part) => part && part.split('=')[0].toLowerCase() !== 'hash');
+              return kept.length > 0 ? `${base}?${kept.join('&')}` : base;
+            })();
+      const urlCandidates: string[] = [];
+      if (hostHeader) {
+        for (const p of new Set(['https', 'http', protoHeader.toLowerCase()])) {
+          urlCandidates.push(`${p}://${hostHeader}${cleanedOriginalUrl}`);
+        }
+      }
+      if (cleanedOriginalUrl) urlCandidates.push(cleanedOriginalUrl);
+
+      const canonicalPayloads = txId && userId ? [`${txId}:${userId}:${rawRewardVal ?? ''}`, `${userId}:${txId}:${rawRewardVal ?? ''}`] : [];
+      const cleanProvided = providedHash.trim();
+      const providedVariants = [...new Set([cleanProvided, cleanProvided.replace(/ /g, '+')])].filter(Boolean);
+      let sigOk = false;
+      if (providedVariants.length > 0) {
+        for (const payload of new Set([...urlCandidates, ...canonicalPayloads].filter(Boolean))) {
+          for (const algo of ['sha1', 'sha256'] as const) {
+            const rawDigest = crypto.createHmac(algo, secretKey).update(payload, 'utf8').digest();
+            const b64 = rawDigest.toString('base64');
+            const b64NoPad = b64.replace(/=+$/g, '');
+            const b64Url = b64NoPad.replace(/\+/g, '-').replace(/\//g, '_');
+            const hex = rawDigest.toString('hex');
+            for (const candidateHash of providedVariants) {
+              if (
+                [b64, b64NoPad, b64Url].some(
+                  (target) =>
+                    candidateHash.length === target.length &&
+                    crypto.timingSafeEqual(Buffer.from(candidateHash, 'utf8'), Buffer.from(target, 'utf8'))
+                ) ||
+                (candidateHash.length === hex.length &&
+                  crypto.timingSafeEqual(Buffer.from(candidateHash.toLowerCase(), 'utf8'), Buffer.from(hex.toLowerCase(), 'utf8')))
+              ) {
+                sigOk = true;
+                break;
+              }
+            }
+            if (sigOk) break;
+          }
+          if (sigOk) break;
+        }
+      }
+      if (!sigOk) {
+        return res.status(403).type('text/plain').send('Invalid BitLabs signature hash.');
+      }
+      if (!userId || !txId) {
+        return res.status(400).type('text/plain').send('Parameter user_id dan transaction_id wajib diisi.');
+      }
+      if (!isReversal && !isComplete) {
+        return res.status(200).type('text/plain').send('OK');
+      }
+      if (!Number.isFinite(reward) || reward <= 0) {
+        return res.status(400).type('text/plain').send('Parameter reward tidak valid.');
+      }
+      if (!isDatabaseConfigured()) {
+        return res.status(503).type('text/plain').send('DATABASE_URL belum dikonfigurasi di environment server.');
+      }
+
+      const nowMs = Date.now();
+      const nowDt = new Date(nowMs);
+      await db.transaction(async (tx) => {
+        const [existing] = await tx.select().from(offerPayouts).where(eq(offerPayouts.txId, txId)).for('update');
+        if (!isReversal) {
+          if (existing) return;
+          const refCode = `ESB-${crypto.createHash('sha256').update(`ESB:${userId}`).digest('hex').slice(0, 6).toUpperCase()}`;
+          await tx
+            .insert(profiles)
+            .values({ uid: userId, email: userId, diamond: 0, gold: 100, currency: 10000, referralCode: refCode, createdAt: nowDt, updatedAt: nowDt })
+            .onConflictDoNothing({ target: profiles.uid });
+          const [profile] = await tx.select().from(profiles).where(eq(profiles.uid, userId)).for('update');
+          if (!profile) throw new Error('Gagal memuat profil player.');
+          const prevCurrency = Math.round(Number(profile.currency || 0) * 10000) / 10000;
+          const nextCurrency = Math.round((prevCurrency + reward) * 10000) / 10000;
+          await tx.update(profiles).set({ currency: nextCurrency, updatedAt: nowDt }).where(eq(profiles.uid, userId));
+          const ledgerId = `LDG-${nowMs}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+          await tx.insert(ledger).values({
+            id: ledgerId,
+            waktu: nowDt,
+            userId,
+            akun: profile.email || userId,
+            jenisTransaksi: 'masuk',
+            kategori: 'offer_reward',
+            mataUang: 'currency',
+            jumlah: reward,
+            fee: 0,
+            saldoSebelum: prevCurrency,
+            saldoSesudah: nextCurrency,
+            refId: txId,
+            keterangan: `BitLabs Offer: ${offerName}`
+          });
+          const rawEmail = String(profile.email || '').trim();
+          const playerName =
+            rawEmail && rawEmail !== userId && !rawEmail.endsWith('@firebase.local')
+              ? rawEmail.split('@')[0].slice(0, 64)
+              : `Manager-${userId.slice(0, 6)}`;
+          const payoutRecordId = `OFF-${nowMs}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+          await tx.insert(offerPayouts).values({
+            id: payoutRecordId,
+            txId,
+            userId,
+            playerName,
+            avatarUrl: null,
+            country,
+            network: 'BitLabs',
+            currency: reward,
+            offerId,
+            offerName,
+            placementId,
+            amount: Number.isFinite(amountNum) ? amountNum : reward,
+            payout: payoutNum,
+            status: 'complete',
+            reversed: false,
+            createdAt: nowDt,
+            reversedAt: null
+          });
+          return;
+        }
+
+        if (existing && existing.reversed) return;
+        const [profile] = await tx.select().from(profiles).where(eq(profiles.uid, userId)).for('update');
+        if (!profile) return;
+        const deductAmount = existing ? Math.round(Number(existing.currency || 0) * 10000) / 10000 : reward;
+        const prevCurrency = Math.round(Number(profile.currency || 0) * 10000) / 10000;
+        const nextCurrency = Math.round(Math.max(0, prevCurrency - deductAmount) * 10000) / 10000;
+        const actualDeducted = Math.round((prevCurrency - nextCurrency) * 10000) / 10000;
+        await tx.update(profiles).set({ currency: nextCurrency, updatedAt: nowDt }).where(eq(profiles.uid, userId));
+        if (actualDeducted > 0) {
+          const ledgerId = `LDG-${nowMs}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+          await tx.insert(ledger).values({
+            id: ledgerId,
+            waktu: nowDt,
+            userId,
+            akun: profile.email || userId,
+            jenisTransaksi: 'keluar',
+            kategori: 'offer_reversal',
+            mataUang: 'currency',
+            jumlah: actualDeducted,
+            fee: 0,
+            saldoSebelum: prevCurrency,
+            saldoSesudah: nextCurrency,
+            refId: txId,
+            keterangan: `BitLabs Reversal: ${offerName}`
+          });
+        }
+        if (existing) {
+          await tx.update(offerPayouts).set({ reversed: true, status: 'reversed', reversedAt: nowDt }).where(eq(offerPayouts.txId, txId));
+        } else {
+          const payoutRecordId = `OFF-REV-${nowMs}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+          await tx.insert(offerPayouts).values({
+            id: payoutRecordId,
+            txId,
+            userId,
+            playerName: `Manager-${userId.slice(0, 6)}`,
+            avatarUrl: null,
+            country,
+            network: 'BitLabs',
+            currency: deductAmount,
+            offerId,
+            offerName,
+            placementId,
+            amount: Number.isFinite(amountNum) ? amountNum : deductAmount,
+            payout: payoutNum,
+            status: 'reversed',
+            reversed: true,
+            createdAt: nowDt,
+            reversedAt: nowDt
+          });
+        }
+      });
+
+      return res.status(200).type('text/plain').send('OK');
+    } catch (err) {
+      const status = Number((err as Partial<HttpError>)?.status) || 500;
+      const msg = err instanceof Error ? err.message : 'ERROR';
+      return res.status(status).type('text/plain').send(msg);
+    }
+  };
+
+  app.all(['/api/bitlabs-postback', '/api/postback/bitlabs', '/api/offers/postback/bitlabs'], handleBitlabsCallback);
 }

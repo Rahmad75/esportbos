@@ -6,6 +6,9 @@
     },
     "api/postback/theoremreach.ts": {
       "includeFiles": "{economy.config.json,firebase-applet-config.json,src/**}"
+    },
+    "api/bitlabs-postback.js": {
+      "includeFiles": "{economy.config.json,firebase-applet-config.json,src/**}"
     }
   },
   "crons": [
