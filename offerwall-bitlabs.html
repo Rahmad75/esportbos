@@ -194,8 +194,11 @@
         let BITLABS_APP_ID = '';
         let currentUser = null;
         let currentUid = '';
+        let isTestAccount = false;
+        let isBlockedAccount = false;
         let initialBitlabsCount = 0;
         let pollTimer = null;
+        const TEST_ACCOUNT_OFFERWALL_MSG = 'Akun Test tidak bisa mengerjakan Offerwall.';
 
         function handleLogout() {
             signOut(auth).then(() => {
@@ -252,6 +255,11 @@
         function updateOpenButtonHref() {
             const btn = document.getElementById('openBitlabsBtn');
             if (!btn) return;
+            if (isTestAccount || isBlockedAccount) {
+                btn.setAttribute('href', '#');
+                btn.style.opacity = '0.6';
+                return;
+            }
             const url = buildBitlabsUrl(currentUid, BITLABS_APP_ID);
             if (url) {
                 btn.setAttribute('href', url);
@@ -337,6 +345,16 @@
         }
 
         function validateReadyBeforeOpen(event) {
+            if (isTestAccount) {
+                if (event) event.preventDefault();
+                showNotice(TEST_ACCOUNT_OFFERWALL_MSG, 'error');
+                return false;
+            }
+            if (isBlockedAccount) {
+                if (event) event.preventDefault();
+                showNotice('Akun Anda telah diblokir oleh Admin.', 'error');
+                return false;
+            }
             if (!currentUid) {
                 if (event) event.preventDefault();
                 showNotice('Silakan login terlebih dahulu sebelum membuka Offerwall BitLabs.', 'error');
@@ -423,6 +441,15 @@
                 profile = await getOrCreateProfile(currentUser);
             } catch (err) {
                 console.warn('Unable to load profile on BitLabs page:', err);
+            }
+
+            isTestAccount = profile?.is_test === true;
+            isBlockedAccount = profile?.is_blocked === true;
+            updateOpenButtonHref();
+            if (isTestAccount) {
+                showNotice(TEST_ACCOUNT_OFFERWALL_MSG, 'error');
+            } else if (isBlockedAccount) {
+                showNotice('Akun Anda telah diblokir oleh Admin.', 'error');
             }
 
             const username = profile?.username || currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : 'Manager');

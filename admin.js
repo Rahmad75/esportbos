@@ -22,6 +22,7 @@ import {
 } from './economy-config.js?v=20261129a';
 import {
   adminResetServerWallet,
+  adminSetServerAccountStatus,
   approveAdminTopup,
   approveAdminWithdraw,
   clearAdminSecurityFlag,
@@ -36,6 +37,10 @@ let allowedAdminEmails = [];
 let currentUser = null;
 let economyDashboardData = null;
 let topupQueueData = [];
+let cachedProfiles = [];
+let cachedTeams = [];
+let cachedDeviceLocks = [];
+let cachedMultiAccountLogs = [];
 let selectedEconomyPeriod = 'allTime';
 let selectedTopupFilter = 'ALL';
 let pendingInlineAction = null; // { id, type: 'approve' | 'reject' }
@@ -72,17 +77,356 @@ function renderUserTable(profiles, teams) {
     const userTeam = teams.find(t => t.user_id === p.id);
     const isAdmin = p.id === currentUser.uid && allowedAdminEmails.includes((currentUser.email || '').trim().toLowerCase());
     const roleLabel = isAdmin ? 'ADMIN' : 'USER';
+    const isBlocked = p.is_blocked === true;
+    const isTest = p.is_test === true;
+    const safeUid = escapeHtml(p.id);
+    const badges = [
+      isBlocked ? '<span class="econ-badge econ-badge-rejected" style="margin-left:6px;">DIBLOKIR</span>' : '',
+      isTest ? '<span class="econ-badge econ-badge-hold" style="margin-left:6px;">TEST</span>' : ''
+    ].join('');
+
+    const blockBtn = isAdmin
+      ? '<span style="color:#222222;font-weight:700;">Owner</span>'
+      : isBlocked
+        ? `<button type="button" class="btn-approve" style="padding:5px 10px;font-size:12px;" onclick="toggleBlockAccount('${safeUid}', false)">Buka Blokir</button>`
+        : `<button type="button" class="btn-reject" style="padding:5px 10px;font-size:12px;" onclick="toggleBlockAccount('${safeUid}', true)">Blokir</button>`;
+
+    const testBtn = isTest
+      ? `<button type="button" class="btn-neutral" style="padding:5px 10px;font-size:12px;" onclick="toggleTestAccount('${safeUid}', false)">Hapus Test</button>`
+      : `<button type="button" class="btn-neutral" style="padding:5px 10px;font-size:12px;" onclick="toggleTestAccount('${safeUid}', true)">Set Test</button>`;
+
     return `
       <tr>
-        <td><strong>${escapeHtml(p.username || 'Manager')}</strong></td>
-        <td>${escapeHtml(String(p.id || '').slice(0, 10))}...</td>
+        <td><strong>${escapeHtml(p.username || 'Manager')}</strong>${badges}</td>
+        <td>${escapeHtml(String(p.id || '').slice(0, 12))}...</td>
         <td><span class="role-badge ${isAdmin ? 'admin' : 'user'}">${roleLabel}</span></td>
         <td>${escapeHtml(userTeam ? userTeam.team_name : (p.club_name || '-'))}</td>
         <td>${fmtNum(p.gold || 0, 2)} G</td>
-        <td>-</td>
+        <td><div class="econ-action-group">${blockBtn} ${testBtn}</div></td>
       </tr>
     `;
   }).join('');
+}
+
+function showAkunGandaFeedback(msg, isError = false) {
+  const box = document.getElementById('adminAkunGandaFeedback');
+  if (!box) return;
+  box.textContent = msg;
+  box.className = `econ-feedback ${isError ? 'error' : 'success'}`;
+}
+
+function renderMultiAccountPanel(profiles, teams, deviceLocks, fsLogs, econData) {
+  const duplicateBody = document.getElementById('duplicateDeviceTableBody');
+  const sharedIpBody = document.getElementById('sharedIpTableBody');
+  const logsBody = document.getElementById('multiAccountLogsTableBody');
+  if (!duplicateBody || !sharedIpBody || !logsBody) return;
+
+  const teamByUid = new Map();
+  for (const t of teams || []) {
+    if (t?.user_id && !teamByUid.has(t.user_id)) {
+      teamByUid.set(t.user_id, t.team_name || '-');
+    }
+  }
+
+  const accountsMap = new Map();
+  const ensureAcc = (uid) => {
+    if (!uid) return null;
+    if (!accountsMap.has(uid)) {
+      accountsMap.set(uid, {
+        uid,
+        username: uid.slice(0, 10),
+        teamName: teamByUid.get(uid) || '-',
+        devices: new Set(),
+        ips: new Set(),
+        isBlocked: false,
+        isTest: false
+      });
+    }
+    return accountsMap.get(uid);
+  };
+
+  for (const p of profiles || []) {
+    const acc = ensureAcc(p.id);
+    if (!acc) continue;
+    if (p.username) acc.username = String(p.username);
+    if (teamByUid.get(p.id)) acc.teamName = teamByUid.get(p.id);
+    else if (p.club_name) acc.teamName = String(p.club_name);
+    if (p.is_blocked === true) acc.isBlocked = true;
+    if (p.is_test === true) acc.isTest = true;
+    if (p.device_id) acc.devices.add(String(p.device_id).trim());
+    if (Array.isArray(p.device_ids)) {
+      p.device_ids.forEach((d) => {
+        if (d) acc.devices.add(String(d).trim());
+      });
+    }
+    if (p.last_ip) acc.ips.add(String(p.last_ip).trim());
+    if (Array.isArray(p.known_ips)) {
+      p.known_ips.forEach((ip) => {
+        if (ip) acc.ips.add(String(ip).trim());
+      });
+    }
+  }
+
+  for (const lock of deviceLocks || []) {
+    if (!lock?.owner_uid || !lock?.device_id) continue;
+    const acc = ensureAcc(lock.owner_uid);
+    if (!acc) continue;
+    acc.devices.add(String(lock.device_id).trim());
+    if ((!acc.teamName || acc.teamName === '-') && lock.team_name) {
+      acc.teamName = String(lock.team_name);
+    }
+  }
+
+  const walletAccounts = econData?.securitySummary?.walletAccounts || [];
+  for (const w of walletAccounts) {
+    const acc = ensureAcc(w.user_id);
+    if (!acc) continue;
+    if (w.akun && acc.username === w.user_id.slice(0, 10)) {
+      acc.username = String(w.akun).split('@')[0];
+    }
+    if ((!acc.teamName || acc.teamName === '-') && w.teamName) acc.teamName = String(w.teamName);
+    if (w.isBlocked) acc.isBlocked = true;
+    if (w.isTestAccount) acc.isTest = true;
+    if (w.primaryDeviceId) acc.devices.add(String(w.primaryDeviceId).trim());
+    if (w.lastDeviceId) acc.devices.add(String(w.lastDeviceId).trim());
+    if (Array.isArray(w.knownDevices)) {
+      w.knownDevices.forEach((d) => {
+        if (d) acc.devices.add(String(d).trim());
+      });
+    }
+    if (w.lastIp) acc.ips.add(String(w.lastIp).trim());
+    if (Array.isArray(w.knownIps)) {
+      w.knownIps.forEach((ip) => {
+        if (ip) acc.ips.add(String(ip).trim());
+      });
+    }
+  }
+
+  const byDevice = new Map();
+  const byIp = new Map();
+  let blockedCount = 0;
+
+  for (const acc of accountsMap.values()) {
+    if (acc.isBlocked) blockedCount += 1;
+    for (const dev of acc.devices) {
+      if (!dev || dev === 'DEV-BROWSER-ANON' || dev === 'unknown') continue;
+      if (!byDevice.has(dev)) byDevice.set(dev, []);
+      byDevice.get(dev).push(acc);
+    }
+    for (const ip of acc.ips) {
+      if (!ip || ip === 'unknown') continue;
+      if (!byIp.has(ip)) byIp.set(ip, []);
+      byIp.get(ip).push(acc);
+    }
+  }
+
+  const dupDevices = Array.from(byDevice.entries())
+    .filter(([, list]) => list.length > 1)
+    .sort((a, b) => b[1].length - a[1].length);
+
+  const sharedIps = Array.from(byIp.entries())
+    .filter(([, list]) => list.length > 3)
+    .sort((a, b) => b[1].length - a[1].length);
+
+  const pgSecLogs = (econData?.securitySummary?.recentEvents || [])
+    .filter((ev) => ev.eventType === 'MULTI_ACCOUNT_DEVICE_LOGIN')
+    .map((ev) => ({
+      id: ev.id,
+      account_uid: ev.userId,
+      account_name: ev.meta?.accountName || ev.akun || ev.userId,
+      existing_uid: ev.meta?.existingUid || '',
+      existing_team_name: ev.meta?.existingTeamName || '-',
+      device_id: ev.deviceId || '-',
+      ip: ev.ip || '-',
+      message: ev.detail || '-',
+      created_at: ev.waktu || ''
+    }));
+
+  const combinedLogs = [...(fsLogs || []), ...pgSecLogs]
+    .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+
+  const devCountEl = document.getElementById('multiDeviceCount');
+  const ipCountEl = document.getElementById('sharedIpCount');
+  const logCountEl = document.getElementById('multiLoginLogCount');
+  const blockedEl = document.getElementById('blockedAccountsCount');
+  const badgeEl = document.getElementById('multiAccountBadge');
+
+  if (devCountEl) devCountEl.textContent = String(dupDevices.length);
+  if (ipCountEl) ipCountEl.textContent = String(sharedIps.length);
+  if (logCountEl) logCountEl.textContent = String(combinedLogs.length);
+  if (blockedEl) blockedEl.textContent = String(blockedCount);
+  if (badgeEl) {
+    const alertTotal = dupDevices.length + sharedIps.length;
+    badgeEl.textContent = `${dupDevices.length} DEVICE GANDA • ${sharedIps.length} IP > 3`;
+    badgeEl.className = `econ-badge ${alertTotal > 0 ? 'econ-badge-hold' : 'econ-badge-approved'}`;
+  }
+
+  if (dupDevices.length === 0) {
+    duplicateBody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#e2e8f0;">Tidak ada Device ID dengan lebih dari 1 akun.</td></tr>';
+  } else {
+    duplicateBody.innerHTML = dupDevices.map(([devId, list]) => {
+      const listHtml = list.map((acc) => {
+        const safeUid = escapeHtml(acc.uid);
+        const statusBadge = acc.isBlocked
+          ? '<span class="econ-badge econ-badge-rejected">DIBLOKIR</span>'
+          : '<span class="econ-badge econ-badge-approved">AKTIF</span>';
+        const btnHtml = acc.uid === currentUser.uid
+          ? '<span class="econ-subtext">(Owner)</span>'
+          : acc.isBlocked
+            ? `<button type="button" class="btn-approve" style="padding:4px 10px;font-size:12px;" onclick="toggleBlockAccount('${safeUid}', false)">Buka Blokir</button>`
+            : `<button type="button" class="btn-reject" style="padding:4px 10px;font-size:12px;" onclick="toggleBlockAccount('${safeUid}', true)">Blokir</button>`;
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #334155;">
+            <div>
+              <strong>${escapeHtml(acc.username)}</strong> (${escapeHtml(acc.teamName)})
+              <div class="econ-subtext">UID: ${escapeHtml(acc.uid.slice(0, 12))}...</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              ${statusBadge}
+              ${btnHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const anyBlocked = list.some((a) => a.isBlocked);
+      return `
+        <tr>
+          <td><code style="font-size:12px;color:#93c5fd;font-weight:700;">${escapeHtml(devId)}</code></td>
+          <td><strong>${list.length} Akun</strong></td>
+          <td colspan="2">${listHtml}${anyBlocked ? '<div class="econ-subtext" style="margin-top:4px;">Ada akun terblokir pada device ini.</div>' : ''}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  if (sharedIps.length === 0) {
+    sharedIpBody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#e2e8f0;">Tidak ada IP dengan lebih dari 3 akun.</td></tr>';
+  } else {
+    sharedIpBody.innerHTML = sharedIps.map(([ip, list]) => {
+      const listHtml = list.map((acc) => {
+        const safeUid = escapeHtml(acc.uid);
+        const firstDev = Array.from(acc.devices)[0] || '-';
+        const statusBadge = acc.isBlocked
+          ? '<span class="econ-badge econ-badge-rejected">DIBLOKIR</span>'
+          : '<span class="econ-badge econ-badge-approved">AKTIF</span>';
+        const btnHtml = acc.uid === currentUser.uid
+          ? '<span class="econ-subtext">(Owner)</span>'
+          : acc.isBlocked
+            ? `<button type="button" class="btn-approve" style="padding:4px 10px;font-size:12px;" onclick="toggleBlockAccount('${safeUid}', false)">Buka Blokir</button>`
+            : `<button type="button" class="btn-reject" style="padding:4px 10px;font-size:12px;" onclick="toggleBlockAccount('${safeUid}', true)">Blokir</button>`;
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #334155;">
+            <div>
+              <strong>${escapeHtml(acc.username)}</strong> (${escapeHtml(acc.teamName)})
+              <div class="econ-subtext">Device: ${escapeHtml(firstDev)}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              ${statusBadge}
+              ${btnHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+      return `
+        <tr>
+          <td><code style="font-size:12px;color:#93c5fd;font-weight:700;">${escapeHtml(ip)}</code></td>
+          <td><strong>${list.length} Akun</strong></td>
+          <td colspan="2">${listHtml}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  if (combinedLogs.length === 0) {
+    logsBody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#e2e8f0;">Belum ada log peringatan login multi-akun.</td></tr>';
+  } else {
+    logsBody.innerHTML = combinedLogs.slice(0, 50).map((log) => {
+      const timeStr = log.created_at
+        ? new Date(log.created_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+        : '-';
+      const accUid = String(log.account_uid || '');
+      const acc = accountsMap.get(accUid);
+      const isBlocked = acc?.isBlocked === true;
+      const safeUid = escapeHtml(accUid);
+      const actionBtn = !accUid || accUid === currentUser.uid
+        ? '<span class="econ-subtext">-</span>'
+        : isBlocked
+          ? `<button type="button" class="btn-approve" style="padding:5px 10px;font-size:12px;" onclick="toggleBlockAccount('${safeUid}', false)">Buka Blokir</button>`
+          : `<button type="button" class="btn-reject" style="padding:5px 10px;font-size:12px;" onclick="toggleBlockAccount('${safeUid}', true)">Blokir</button>`;
+      return `
+        <tr>
+          <td><span class="econ-subtext">${escapeHtml(timeStr)}</span></td>
+          <td><strong>${escapeHtml(log.message || '-')}</strong></td>
+          <td>
+            <div class="econ-subtext">Dev: ${escapeHtml(log.device_id || '-')}</div>
+            <div class="econ-subtext">IP: ${escapeHtml(log.ip || '-')}</div>
+          </td>
+          <td>${actionBtn}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+}
+
+async function toggleBlockAccount(targetUid, shouldBlock) {
+  if (!targetUid) return;
+  if (targetUid === currentUser?.uid) {
+    showAkunGandaFeedback('❌ Tidak dapat memblokir akun Owner yang sedang aktif.', true);
+    return;
+  }
+  try {
+    const nowIso = new Date().toISOString();
+    await updateDoc(doc(db, 'profiles', targetUid), {
+      is_blocked: Boolean(shouldBlock),
+      blocked_reason: shouldBlock ? 'Diblokir oleh Admin (Akun Ganda)' : null,
+      updated_at: nowIso
+    });
+    try {
+      await adminSetServerAccountStatus(targetUid, {
+        isBlocked: Boolean(shouldBlock),
+        blockedReason: shouldBlock ? 'Diblokir oleh Admin (Akun Ganda)' : null
+      });
+    } catch (_) {
+      // Non-blocking jika backend DB belum punya baris profile
+    }
+    showAkunGandaFeedback(
+      shouldBlock
+        ? `✅ Akun ${targetUid.slice(0, 10)}... berhasil DIBLOKIR.`
+        : `✅ Blokir akun ${targetUid.slice(0, 10)}... berhasil DIBUKA.`,
+      false
+    );
+    await loadAdminData();
+  } catch (err) {
+    console.error('Toggle block account error:', err);
+    showAkunGandaFeedback(`❌ Gagal mengubah status blokir: ${err.message}`, true);
+  }
+}
+
+async function toggleTestAccount(targetUid, shouldBeTest) {
+  if (!targetUid) return;
+  try {
+    const nowIso = new Date().toISOString();
+    await updateDoc(doc(db, 'profiles', targetUid), {
+      is_test: Boolean(shouldBeTest),
+      updated_at: nowIso
+    });
+    try {
+      await adminSetServerAccountStatus(targetUid, {
+        isTestAccount: Boolean(shouldBeTest)
+      });
+    } catch (_) {}
+    showAkunGandaFeedback(
+      shouldBeTest
+        ? `✅ Akun ${targetUid.slice(0, 10)}... ditandai sebagai Akun Test (is_test = true).`
+        : `✅ Status Akun Test pada ${targetUid.slice(0, 10)}... dihapus.`,
+      false
+    );
+    await loadAdminData();
+  } catch (err) {
+    console.error('Toggle test account error:', err);
+    showAkunGandaFeedback(`❌ Gagal mengubah status is_test: ${err.message}`, true);
+  }
 }
 
 function renderSystemLogs(matches) {
@@ -682,15 +1026,22 @@ async function loadAdminData() {
   let profiles = [];
   let teams = [];
   let matches = [];
+  let deviceLocks = [];
+  let multiLogs = [];
 
   const econPromise = loadEconomyDashboard();
   const topupPromise = loadAdminTopupQueue();
 
   try {
-    const profileSnap = await getDocs(query(collection(db, 'profiles'), where('prediction_score', '>=', 0)));
+    const profileSnap = await getDocs(collection(db, 'profiles'));
     profiles = profileSnap.docs.map(d => ({ id: d.id, ...d.data() }));
   } catch (err) {
-    console.warn('Firestore profiles read warning:', err.message);
+    try {
+      const profileSnap = await getDocs(query(collection(db, 'profiles'), where('prediction_score', '>=', 0)));
+      profiles = profileSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    } catch (err2) {
+      console.warn('Firestore profiles read warning:', err2.message || err.message);
+    }
   }
 
   try {
@@ -711,12 +1062,28 @@ async function loadAdminData() {
     console.warn('Admin teams read restricted by Firestore rules until admin doc/verified email is configured:', err.message);
   }
 
+  try {
+    const [locksSnap, logsSnap] = await Promise.all([
+      getDocs(collection(db, 'device_locks')),
+      getDocs(collection(db, 'multi_account_logs'))
+    ]);
+    deviceLocks = locksSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    multiLogs = logsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+  } catch (err) {
+    console.warn('Firestore device_locks/multi_account_logs read skipped:', err.message);
+  }
+
   if (firestoreAdminRestricted && currentUser) {
     renderAdminFirestoreNotice(currentUser);
   }
 
   const econData = await econPromise;
   await topupPromise;
+  cachedProfiles = profiles;
+  cachedTeams = teams;
+  cachedDeviceLocks = deviceLocks;
+  cachedMultiAccountLogs = multiLogs;
+
   const serverGold = econData?.liability?.circulatingGold;
   const firestoreGold = profiles.reduce((sum, p) => sum + Number(p.gold || 0), 0);
   const totalGold = Number.isFinite(serverGold) ? serverGold : firestoreGold;
@@ -728,6 +1095,7 @@ async function loadAdminData() {
   document.getElementById('totalTeams').textContent = teams.length || profiles.length;
 
   renderUserTable(profiles, teams);
+  renderMultiAccountPanel(profiles, teams, deviceLocks, multiLogs, econData);
   renderSystemLogs(matches);
 }
 
@@ -746,6 +1114,8 @@ function switchAdminTab(tabName, triggerEl = null) {
     loadEconomyDashboard();
   } else if (tabName === 'topup') {
     loadAdminTopupQueue();
+  } else if (tabName === 'akun-ganda') {
+    renderMultiAccountPanel(cachedProfiles, cachedTeams, cachedDeviceLocks, cachedMultiAccountLogs, economyDashboardData);
   }
 }
 
@@ -874,6 +1244,8 @@ document.addEventListener('DOMContentLoaded', async function() {
       switchAdminTab('ekonomi');
     } else if (window.location.hash === '#topup') {
       switchAdminTab('topup');
+    } else if (window.location.hash === '#akun-ganda') {
+      switchAdminTab('akun-ganda');
     }
   } catch (err) {
     console.error('Admin auth error:', err);
@@ -946,6 +1318,9 @@ window.cancelWithdrawConfirm = cancelWithdrawConfirm;
 window.confirmApproveWithdraw = confirmApproveWithdraw;
 window.confirmRejectWithdraw = confirmRejectWithdraw;
 window.resetSecurityFlag = resetSecurityFlag;
+window.refreshMultiAccountCheck = loadAdminData;
+window.toggleBlockAccount = toggleBlockAccount;
+window.toggleTestAccount = toggleTestAccount;
 window.addPlayerToMarket = addPlayerToMarket;
 window.resetMarket = resetMarket;
 window.clearData = clearData;

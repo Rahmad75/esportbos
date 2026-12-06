@@ -182,6 +182,101 @@ export function getCurrentUserOnce() {
   });
 }
 
+function fnv1aHex(str, seed = 0x811c9dc5) {
+  let hash = seed >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0').toUpperCase();
+}
+
+function getCanvasFingerprint() {
+  try {
+    if (typeof document === 'undefined') return 'no-dom';
+    const canvas = document.createElement('canvas');
+    canvas.width = 240;
+    canvas.height = 50;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return 'no-2d';
+    ctx.textBaseline = 'top';
+    ctx.font = '14px Arial, sans-serif';
+    ctx.fillStyle = '#0f4c81';
+    ctx.fillRect(8, 6, 90, 24);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillText('EsportBos_FP_2026', 12, 12);
+    ctx.beginPath();
+    ctx.arc(170, 25, 14, 0, Math.PI * 2);
+    ctx.strokeStyle = '#1d4ed8';
+    ctx.stroke();
+    return canvas.toDataURL().slice(-96);
+  } catch (_) {
+    return 'canvas-err';
+  }
+}
+
+// Device ID: gabungkan localStorage + userAgent + screen + timezone + canvas fingerprint
+// Jika sudah ada di localStorage ('esportbos_device_id'), pakai yang lama, jangan buat baru.
+export function getOrCreateDeviceId() {
+  const storageKey = 'esportbos_device_id';
+  const saltKey = 'esportbos_device_salt';
+  try {
+    const existing = window.localStorage.getItem(storageKey);
+    if (existing && /^[a-zA-Z0-9_\-]{6,120}$/.test(existing.trim())) {
+      return existing.trim();
+    }
+
+    let lsSalt = window.localStorage.getItem(saltKey);
+    if (!lsSalt) {
+      lsSalt = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      window.localStorage.setItem(saltKey, lsSalt);
+    }
+
+    const ua = String(navigator?.userAgent || 'unknown-ua');
+    const scr = typeof screen !== 'undefined'
+      ? `${screen.width}x${screen.height}x${screen.availWidth}x${screen.availHeight}x${screen.colorDepth}x${window.devicePixelRatio || 1}`
+      : '0x0';
+    let tz = 'unknown-tz';
+    try {
+      tz = `${Intl.DateTimeFormat().resolvedOptions().timeZone || 'tz'}|${new Date().getTimezoneOffset()}`;
+    } catch (_) {}
+    const canvasFp = getCanvasFingerprint();
+
+    const rawSignal = `${lsSalt}||${ua}||${scr}||${tz}||${canvasFp}`;
+    const partA = fnv1aHex(rawSignal, 0x811c9dc5);
+    const partB = fnv1aHex(rawSignal.split('').reverse().join(''), 0x9e3779b9);
+    const partC = fnv1aHex(`${ua}|${scr}|${tz}`, 0x85ebca6b);
+    const generated = `DEV-${partA}${partB}${partC}`.slice(0, 64);
+
+    window.localStorage.setItem(storageKey, generated);
+    return generated;
+  } catch (_) {
+    return 'DEV-BROWSER-ANON';
+  }
+}
+
+export async function fetchClientIp() {
+  try {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 3000) : null;
+    try {
+      const res = await apiFetch('/api/client-ip', {
+        method: 'GET',
+        cache: 'no-store',
+        ...(controller ? { signal: controller.signal } : {})
+      });
+      if (!res.ok) return 'unknown';
+      const data = await res.json();
+      const ip = String(data?.ip || '').trim().slice(0, 64);
+      return ip || 'unknown';
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  } catch (_) {
+    return 'unknown';
+  }
+}
+
 async function overlayServerWalletBalances(user, profileData) {
   try {
     if (!user || typeof user.getIdToken !== 'function' || typeof fetch !== 'function') {
@@ -234,6 +329,9 @@ export async function getOrCreateProfile(user, defaults = {}) {
   const economyCfg = await loadEconomyConfig();
   const starter = economyCfg.starterBalance;
 
+  const nowIso = new Date().toISOString();
+  const initialDeviceId = defaults.device_id ? String(defaults.device_id).trim().slice(0, 128) : getOrCreateDeviceId();
+  const initialIp = defaults.last_ip ? String(defaults.last_ip).trim().slice(0, 64) : null;
   const newProfile = {
     id: user.uid,
     username: fallbackUsername,
@@ -250,7 +348,17 @@ export async function getOrCreateProfile(user, defaults = {}) {
     prediction_score: 0,
     prediction_total: 0,
     prediction_correct: 0,
-    created_at: new Date().toISOString()
+    device_id: initialDeviceId || null,
+    device_ids: initialDeviceId ? [initialDeviceId] : [],
+    last_ip: initialIp,
+    known_ips: initialIp && initialIp !== 'unknown' ? [initialIp] : [],
+    is_test: false,
+    is_blocked: false,
+    blocked_reason: null,
+    last_login_at: nowIso,
+    multi_account_warning: null,
+    created_at: nowIso,
+    updated_at: nowIso
   };
 
   try {

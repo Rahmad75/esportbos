@@ -12,17 +12,21 @@
 9. **Ledger (`/ledger/{ledgerId}`)**: Append-only server financial ledger (`waktu`, `akun`, `jenis_transaksi`, `jumlah`, `saldo_sebelum`, `saldo_sesudah`). Client `create` is forbidden; `update` and `delete` are restricted strictly to the 3 verified Admin emails (`isAdmin()`).
 10. **Withdraw Queue (`/withdraw_queue/{withdrawId}`)**: Server-managed queue; readable by owner or verified Admin; `create` is forbidden for clients; `update` and `delete` are restricted strictly to the 3 verified Admin emails (`isAdmin()`).
 11. **Admin Allowlist (`isAdmin()`)**: Strictly restricted to verified Firebase Auth tokens matching `muhammadgazali75@gmail.com`, `angriyani1977@gmail.com`, or `m.gazali1975@gmail.com` (`email_verified == true`).
+12. **Device Locks (`/device_locks/{deviceId}`)**: PII-free 1 Device = 1 Account registry (`device_id`, `owner_uid`, `team_name`, `created_at`). Single-document `get` allowed for pre-register check; `list`, `update`, `delete` restricted to `isAdmin()`; `create` allowed once by authenticated `owner_uid == request.auth.uid`.
+13. **Multi-Account Logs (`/multi_account_logs/{logId}`)**: Audit logs created when an account logs in on a device already owned by another account. `create` requires `account_uid == request.auth.uid`; `get`, `list`, `update`, `delete` restricted strictly to `isAdmin()`.
+14. **Admin Flag Protection (`is_blocked`, `is_test`)**: Clients cannot set `is_blocked: true` or `is_test: true` on profile creation or update; only verified Admins (`isAdmin()`) can toggle them.
 
 ## 2. Dirty Dozen Attack Payloads (Expected: PERMISSION_DENIED)
 1. Unauthenticated read on `/profiles/{uid}`
 2. Cross-user write on `/profiles/{otherUid}`
 3. Profile creation with mismatched `id != request.auth.uid` or non-zero starter balances (`diamonds: 9999`)
 4. Client-side balance tampering on `/profiles/{uid}` (`updateDoc` modifying `diamonds`, `gold`, or `currency`)
-5. Shadow field injection on `/profiles/{uid}` (`isAdmin: true`)
+5. Shadow field injection on `/profiles/{uid}` (`isAdmin: true`, `is_blocked: false`, `is_test: true`)
 6. Oversized string (> 1KB) on `/profiles/{uid}.username` or document ID
 7. Cross-user team creation with `user_id != request.auth.uid`
 8. Modifying `user_id` on an existing `/teams/{teamId}`
 9. Modifying another user's `/team_tactics/{otherTeamId}`
 10. Creating a transaction with another user's `user_id` or re-opening a `completed` transaction back to `pending`
-11. Reading another user's private `/transactions/{txId}` or `/ledger/{ledgerId}`
-12. Creating, updating, or deleting any `/ledger/{ledgerId}` document from a client SDK
+11. Reading another user's private `/transactions/{txId}`, `/ledger/{ledgerId}`, or `/multi_account_logs/{logId}`
+12. Listing `/device_locks` or overwriting an existing `/device_locks/{deviceId}` owned by another user from a client SDK
+

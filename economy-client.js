@@ -1,4 +1,4 @@
-import { auth, getCurrentUserOnce } from './firebase-config.js';
+import { auth, getCurrentUserOnce, getOrCreateDeviceId } from './firebase-config.js';
 import { apiFetch } from './api-config.js';
 
 async function getIdTokenOrThrow() {
@@ -10,17 +10,7 @@ async function getIdTokenOrThrow() {
 }
 
 function getClientDeviceId() {
-  try {
-    const key = 'esportbos_device_id';
-    let id = localStorage.getItem(key);
-    if (!id) {
-      id = `DEV-${Math.random().toString(36).slice(2, 10).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
-      localStorage.setItem(key, id);
-    }
-    return id;
-  } catch (_) {
-    return 'DEV-BROWSER-ANON';
-  }
+  return getOrCreateDeviceId();
 }
 
 let lastServerNowMs = null;
@@ -209,6 +199,10 @@ export async function rejectAdminWithdraw(withdrawId, reason = '') {
 
 export async function clearAdminSecurityFlag(targetUid) {
   return economyRequest('/api/economy/admin/security/unflag', 'POST', { targetUid });
+}
+
+export async function adminSetServerAccountStatus(targetUid, payload = {}) {
+  return economyRequest('/api/economy/admin/account-status', 'POST', { targetUid, ...payload });
 }
 
 export async function fetchTopupConfig() {

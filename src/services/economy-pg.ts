@@ -81,6 +81,11 @@ interface SecurityState {
   knownDevices: string[];
   lastIp: string | null;
   lastDeviceId: string | null;
+  primaryDeviceId: string | null;
+  teamName: string | null;
+  isTestAccount: boolean;
+  isBlocked: boolean;
+  blockedReason: string | null;
   lastFlaggedAt: string | null;
   clearedBy?: string | null;
   clearedAt?: string | null;
@@ -425,6 +430,11 @@ function normalizeSecurity(raw: unknown): SecurityState {
     knownDevices: Array.isArray(s.knownDevices) ? s.knownDevices.map(String) : [],
     lastIp: typeof s.lastIp === 'string' ? s.lastIp : null,
     lastDeviceId: typeof s.lastDeviceId === 'string' ? s.lastDeviceId : null,
+    primaryDeviceId: typeof s.primaryDeviceId === 'string' ? s.primaryDeviceId : null,
+    teamName: typeof s.teamName === 'string' ? s.teamName : null,
+    isTestAccount: Boolean(s.isTestAccount),
+    isBlocked: Boolean(s.isBlocked),
+    blockedReason: typeof s.blockedReason === 'string' ? s.blockedReason : null,
     lastFlaggedAt: typeof s.lastFlaggedAt === 'string' ? s.lastFlaggedAt : null,
     clearedBy: typeof s.clearedBy === 'string' ? s.clearedBy : null,
     clearedAt: typeof s.clearedAt === 'string' ? s.clearedAt : null,
@@ -3524,7 +3534,20 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           flaggedAccountsCount: flaggedAccounts.filter((a) => a.flagged).length,
           holdWithdrawCount: holdItems.length,
           flaggedAccounts,
-          recentEvents
+          recentEvents,
+          walletAccounts: allWallets.map((w) => ({
+            user_id: w.user_id,
+            akun: w.akun || w.user_id,
+            primaryDeviceId: w.security.primaryDeviceId || null,
+            lastDeviceId: w.security.lastDeviceId || null,
+            knownDevices: [...(w.security.knownDevices || [])],
+            lastIp: w.security.lastIp || null,
+            knownIps: [...(w.security.knownIps || [])],
+            teamName: w.security.teamName || null,
+            isTestAccount: Boolean(w.security.isTestAccount),
+            isBlocked: Boolean(w.security.isBlocked),
+            blockedReason: w.security.blockedReason || null
+          }))
         },
         referralSummary: {
           totalUplineCommissionCurrency: round2(
@@ -6187,6 +6210,11 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
             cfg
           );
 
+          const profileSec = normalizeSecurity(profile.security);
+          if (profileSec.isTestAccount || profileSec.isBlocked) {
+            return { status: 'ignored' as const, payout: null };
+          }
+
           const prevCurrency = round4(profile.currency);
           const nextCurrency = round4(prevCurrency + reward);
 
@@ -6518,6 +6546,203 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     }
   }
 
+  async function checkDeviceAvailability(rawDeviceId: string) {
+    const cleanId = String(rawDeviceId || '').trim().slice(0, 128);
+    if (!cleanId || !isDatabaseConfigured()) {
+      return { exists: false, ownerUid: null as string | null, teamName: null as string | null };
+    }
+    try {
+      const allRows = await db
+        .select({ uid: profiles.uid, email: profiles.email, security: profiles.security })
+        .from(profiles);
+      for (const row of allRows) {
+        const sec = normalizeSecurity(row.security);
+        if (
+          sec.primaryDeviceId === cleanId ||
+          sec.lastDeviceId === cleanId ||
+          sec.knownDevices.includes(cleanId)
+        ) {
+          const fallbackName = row.email && !row.email.endsWith('@firebase.local')
+            ? row.email.split('@')[0]
+            : row.uid.slice(0, 10);
+          return {
+            exists: true,
+            ownerUid: row.uid,
+            teamName: sec.teamName || fallbackName || 'Akun Terdaftar'
+          };
+        }
+      }
+      return { exists: false, ownerUid: null as string | null, teamName: null as string | null };
+    } catch {
+      return { exists: false, ownerUid: null as string | null, teamName: null as string | null };
+    }
+  }
+
+  async function syncDeviceAuthState(
+    authUser: AuthUser,
+    body: Record<string, unknown> = {},
+    reqMeta: RequestMetaInput = {}
+  ) {
+    const meta = normalizeRequestMeta({
+      ...reqMeta,
+      deviceId: String(body?.deviceId || reqMeta?.deviceId || '').trim()
+    });
+    const mode = String(body?.mode || 'login').toLowerCase() === 'register' ? 'register' : 'login';
+    const teamName = String(body?.teamName || '').trim().slice(0, 80) || null;
+    const accountLabel =
+      String(body?.accountName || '').trim().slice(0, 80) ||
+      (authUser.email ? authUser.email.split('@')[0] : authUser.uid.slice(0, 10));
+
+    if (!isDatabaseConfigured()) {
+      return {
+        ip: meta.ip || 'unknown',
+        deviceId: meta.deviceId || null,
+        isBlocked: false,
+        isTestAccount: false,
+        multiAccountWarning: null as string | null
+      };
+    }
+
+    try {
+      await ensureReferralSchemaOnce();
+      await ensureDailyLoopSchemaOnce();
+      const cfg = loadConfig();
+      const nowMs = nowFn();
+      const nowDt = new Date(nowMs);
+
+      return await db.transaction(async (tx) => {
+        const row = await getOrCreateProfileTx(tx, authUser, cfg);
+        const sec = normalizeSecurity(row.security);
+
+        if (sec.isBlocked) {
+          throw createHttpError(
+            403,
+            'Akun Anda telah diblokir oleh Admin. Hubungi Admin jika butuh bantuan.',
+            'ACCOUNT_BLOCKED'
+          );
+        }
+
+        let conflictOwner: { uid: string; teamName: string } | null = null;
+        if (meta.deviceId) {
+          const otherRows = await tx
+            .select({ uid: profiles.uid, email: profiles.email, security: profiles.security })
+            .from(profiles)
+            .where(ne(profiles.uid, authUser.uid));
+
+          for (const other of otherRows) {
+            const otherSec = normalizeSecurity(other.security);
+            if (
+              otherSec.primaryDeviceId === meta.deviceId ||
+              otherSec.lastDeviceId === meta.deviceId ||
+              otherSec.knownDevices.includes(meta.deviceId)
+            ) {
+              const otherLabel =
+                otherSec.teamName ||
+                (other.email && !other.email.endsWith('@firebase.local') ? other.email.split('@')[0] : other.uid.slice(0, 10));
+              conflictOwner = { uid: other.uid, teamName: otherLabel };
+              break;
+            }
+          }
+        }
+
+        if (mode === 'register' && conflictOwner) {
+          throw createHttpError(
+            409,
+            `1 Device = 1 Akun. Device ini sudah punya akun: ${conflictOwner.teamName}. Silahkan Login dengan akun tersebut. Jika kamu adalah admin / untuk testing, hubungi Admin.`,
+            'DEVICE_ALREADY_REGISTERED'
+          );
+        }
+
+        recordContextIntoSecurity(sec, meta);
+        if (mode === 'register' && meta.deviceId && !sec.primaryDeviceId) {
+          sec.primaryDeviceId = meta.deviceId;
+        } else if (!sec.primaryDeviceId && meta.deviceId && !conflictOwner) {
+          sec.primaryDeviceId = meta.deviceId;
+        }
+        if (teamName) {
+          sec.teamName = teamName;
+        }
+
+        let multiAccountWarning: string | null = null;
+        if (mode === 'login' && conflictOwner && meta.deviceId) {
+          multiAccountWarning = `Akun ${accountLabel} login dari Device yang sudah punya Akun ${conflictOwner.teamName}`;
+          await insertSecurityEventTx(tx, {
+            user_id: authUser.uid,
+            akun: authUser.email || accountLabel,
+            eventType: 'MULTI_ACCOUNT_DEVICE_LOGIN',
+            severity: 'high',
+            ip: meta.ip,
+            deviceId: meta.deviceId,
+            detail: multiAccountWarning,
+            meta: {
+              existingUid: conflictOwner.uid,
+              existingTeamName: conflictOwner.teamName,
+              accountName: accountLabel
+            }
+          });
+        }
+
+        await tx
+          .update(profiles)
+          .set({
+            security: sec,
+            updatedAt: nowDt
+          })
+          .where(eq(profiles.uid, authUser.uid));
+
+        return {
+          ip: meta.ip || 'unknown',
+          deviceId: meta.deviceId || null,
+          isBlocked: false,
+          isTestAccount: Boolean(sec.isTestAccount),
+          multiAccountWarning
+        };
+      });
+    } catch (err) {
+      sanitizeDbError(err, 'syncDeviceAuthState');
+    }
+  }
+
+  async function adminSetAccountStatus(authUser: AuthUser, body: Record<string, unknown> = {}) {
+    assertAdmin(authUser, 'Hanya Admin yang dapat mengubah status akun.');
+    const targetUid = String(body?.targetUid || '').trim().slice(0, 128);
+    if (!targetUid) {
+      throw createHttpError(400, 'targetUid wajib diisi.', 'MISSING_TARGET_UID');
+    }
+    if (!isDatabaseConfigured()) {
+      return { updated: false, targetUid };
+    }
+    try {
+      const nowDt = new Date(nowFn());
+      const [row] = await db.select().from(profiles).where(eq(profiles.uid, targetUid)).limit(1);
+      if (!row) {
+        return { updated: false, targetUid };
+      }
+      const sec = normalizeSecurity(row.security);
+      if (typeof body.isBlocked === 'boolean') {
+        sec.isBlocked = body.isBlocked;
+        sec.blockedReason = body.isBlocked
+          ? String(body.blockedReason || 'Diblokir oleh Admin (Akun Ganda)').trim().slice(0, 200)
+          : null;
+      }
+      if (typeof body.isTestAccount === 'boolean') {
+        sec.isTestAccount = body.isTestAccount;
+      }
+      await db
+        .update(profiles)
+        .set({ security: sec, updatedAt: nowDt })
+        .where(eq(profiles.uid, targetUid));
+      return {
+        updated: true,
+        targetUid,
+        isBlocked: sec.isBlocked,
+        isTestAccount: sec.isTestAccount
+      };
+    } catch (err) {
+      sanitizeDbError(err, 'adminSetAccountStatus');
+    }
+  }
+
   return {
     verifyFirebaseIdToken,
     getWallet,
@@ -6563,6 +6788,9 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     handleTheoremReachPostback,
     getOfferPayoutsSummary,
     syncOfferPlayerMeta,
+    checkDeviceAvailability,
+    syncDeviceAuthState,
+    adminSetAccountStatus,
     getAllowedAdminEmails,
     isAllowedAdminEmail,
     recordUnauthorizedAdminAttempt
@@ -7078,6 +7306,43 @@ export function mountEconomyRoutes(app: Express, service: EconomyPgService) {
   };
   app.get('/api/cron/hourly-tick', handleHourlyCron);
   app.post('/api/cron/hourly-tick', handleHourlyCron);
+
+  app.get('/api/client-ip', (req: Request, res: Response) => {
+    const meta = normalizeRequestMeta(extractRequestMeta(req));
+    return res.json({ success: true, ip: meta.ip || 'unknown' });
+  });
+
+  app.get('/api/auth/check-device', async (req: Request, res: Response) => {
+    try {
+      const deviceId = String(req.query.deviceId || '').trim();
+      const data = await service.checkDeviceAvailability(deviceId);
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.post('/api/auth/device-sync', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const data = await service.syncDeviceAuthState(
+        req.authUser!,
+        req.body || {},
+        extractRequestMeta(req)
+      );
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.post('/api/economy/admin/account-status', requireAuth, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const data = await service.adminSetAccountStatus(req.authUser!, req.body || {});
+      return res.json({ success: true, ...data });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
 
   app.get('/api/offers/config', (_req: Request, res: Response) => {
     try {

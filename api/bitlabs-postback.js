@@ -279,7 +279,7 @@ export async function processBitlabsPostback(rawParams, urlInfo) {
       `;
 
       const profileRows = await tx`
-        SELECT uid, email, currency
+        SELECT uid, email, currency, security
         FROM profiles
         WHERE uid = ${userId}
         FOR UPDATE
@@ -289,6 +289,11 @@ export async function processBitlabsPostback(rawParams, urlInfo) {
         const err = new Error('Gagal memuat profil player.');
         err.status = 500;
         throw err;
+      }
+
+      const secObj = profile.security && typeof profile.security === 'object' ? profile.security : {};
+      if (secObj.isTestAccount || secObj.isBlocked) {
+        return { status: 'ignored_test_or_blocked', txId, userId, reward: 0 };
       }
 
       const prevCurrency = round4(profile.currency);

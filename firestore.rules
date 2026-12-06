@@ -47,6 +47,9 @@ service cloud.firestore {
           'avatar_url', 'bio', 'country', 'city',
           'diamonds', 'gold', 'currency',
           'prediction_score', 'prediction_total', 'prediction_correct',
+          'device_id', 'device_ids', 'last_ip', 'known_ips',
+          'is_test', 'is_blocked', 'blocked_reason',
+          'last_login_at', 'multi_account_warning',
           'created_at', 'updated_at'
         ])
         && data.id is string && (data.id == request.auth.uid || isAdmin())
@@ -64,6 +67,15 @@ service cloud.firestore {
         && (!('prediction_score' in data) || (data.prediction_score is number && data.prediction_score >= 0))
         && (!('prediction_total' in data) || (data.prediction_total is number && data.prediction_total >= 0))
         && (!('prediction_correct' in data) || (data.prediction_correct is number && data.prediction_correct >= 0))
+        && (!('device_id' in data) || data.device_id == null || (data.device_id is string && data.device_id.size() <= 128))
+        && (!('device_ids' in data) || (data.device_ids is list && data.device_ids.size() <= 20))
+        && (!('last_ip' in data) || data.last_ip == null || (data.last_ip is string && data.last_ip.size() <= 64))
+        && (!('known_ips' in data) || (data.known_ips is list && data.known_ips.size() <= 20))
+        && (!('is_test' in data) || data.is_test is bool)
+        && (!('is_blocked' in data) || data.is_blocked is bool)
+        && (!('blocked_reason' in data) || data.blocked_reason == null || (data.blocked_reason is string && data.blocked_reason.size() <= 200))
+        && (!('last_login_at' in data) || data.last_login_at == null || (data.last_login_at is string && data.last_login_at.size() <= 64))
+        && (!('multi_account_warning' in data) || data.multi_account_warning == null || (data.multi_account_warning is string && data.multi_account_warning.size() <= 300))
         && (!('created_at' in data) || (data.created_at is string && data.created_at.size() <= 64))
         && (!('updated_at' in data) || (data.updated_at is string && data.updated_at.size() <= 64));
     }
@@ -223,6 +235,32 @@ service cloud.firestore {
         && (!('reversed' in data) || data.reversed is bool);
     }
 
+    function isValidDeviceLock(data) {
+      return data.keys().hasAll(['device_id', 'owner_uid', 'team_name', 'created_at'])
+        && data.keys().hasOnly(['device_id', 'owner_uid', 'team_name', 'created_at', 'updated_at'])
+        && data.device_id is string && data.device_id.size() >= 4 && data.device_id.size() <= 128
+        && data.owner_uid is string && data.owner_uid.size() >= 1 && data.owner_uid.size() <= 128
+        && data.team_name is string && data.team_name.size() >= 1 && data.team_name.size() <= 80
+        && data.created_at is string && data.created_at.size() <= 64
+        && (!('updated_at' in data) || (data.updated_at is string && data.updated_at.size() <= 64));
+    }
+
+    function isValidMultiAccountLog(data) {
+      return data.keys().hasAll(['account_uid', 'account_name', 'existing_uid', 'existing_team_name', 'device_id', 'message', 'created_at'])
+        && data.keys().hasOnly([
+          'account_uid', 'account_name', 'existing_uid', 'existing_team_name',
+          'device_id', 'ip', 'message', 'created_at'
+        ])
+        && data.account_uid is string && data.account_uid == request.auth.uid
+        && data.account_name is string && data.account_name.size() >= 1 && data.account_name.size() <= 80
+        && data.existing_uid is string && data.existing_uid.size() >= 1 && data.existing_uid.size() <= 128
+        && data.existing_team_name is string && data.existing_team_name.size() >= 1 && data.existing_team_name.size() <= 80
+        && data.device_id is string && data.device_id.size() >= 4 && data.device_id.size() <= 128
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 300
+        && data.created_at is string && data.created_at.size() <= 64
+        && (!('ip' in data) || data.ip == null || (data.ip is string && data.ip.size() <= 64));
+    }
+
     // === COLLECTION RULES ===
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && isOwner(adminId);
@@ -235,14 +273,18 @@ service cloud.firestore {
       allow create: if isValidId(userId) && isOwner(userId) && isValidProfile(incoming())
         && incoming().diamonds == 0
         && incoming().gold == 0
-        && incoming().currency == 0;
+        && incoming().currency == 0
+        && (!('is_blocked' in incoming()) || incoming().is_blocked == false || isAdmin())
+        && (!('is_test' in incoming()) || incoming().is_test == false || isAdmin());
       allow update: if isValidId(userId) && isValidProfile(incoming())
         && incoming().id == existing().id
         && (
           isAdmin() ||
           (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
             'username', 'club_name', 'avatar_url', 'bio', 'country', 'city',
-            'prediction_score', 'prediction_total', 'prediction_correct', 'updated_at'
+            'prediction_score', 'prediction_total', 'prediction_correct',
+            'device_id', 'device_ids', 'last_ip', 'known_ips',
+            'last_login_at', 'multi_account_warning', 'updated_at'
           ]))
         );
       allow delete: if isValidId(userId) && isAdmin();
@@ -374,6 +416,22 @@ service cloud.firestore {
         && incoming().txId == existing().txId
         && incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(payoutId) && isAdmin();
+    }
+
+    match /device_locks/{deviceId} {
+      allow get: if isValidId(deviceId);
+      allow list: if isAdmin();
+      allow create: if isValidId(deviceId) && isSignedIn() && isValidDeviceLock(incoming())
+        && incoming().device_id == deviceId
+        && incoming().owner_uid == request.auth.uid;
+      allow update: if isValidId(deviceId) && isAdmin() && isValidDeviceLock(incoming());
+      allow delete: if isValidId(deviceId) && isAdmin();
+    }
+
+    match /multi_account_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isSignedIn() && isValidMultiAccountLog(incoming());
+      allow update, delete: if isValidId(logId) && isAdmin();
     }
   }
 }

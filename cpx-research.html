@@ -227,6 +227,38 @@
                     console.warn('Unable to load team for CPX Research:', err);
                 }
 
+                if (profile?.is_test === true) {
+                    const noticeEl = document.getElementById('cpxStatusNotice');
+                    const loginActionEl = document.getElementById('cpxLoginAction');
+                    const iframeContainer = document.getElementById('cpxIframeContainer');
+                    if (noticeEl) {
+                        noticeEl.textContent = 'Akun Test tidak bisa mengerjakan Offerwall.';
+                        noticeEl.className = 'offers-inline-notice show error';
+                    }
+                    if (loginActionEl) loginActionEl.style.display = 'none';
+                    if (iframeContainer) {
+                        iframeContainer.innerHTML = '';
+                        iframeContainer.style.display = 'none';
+                    }
+                    return;
+                }
+
+                if (profile?.is_blocked === true) {
+                    const noticeEl = document.getElementById('cpxStatusNotice');
+                    const loginActionEl = document.getElementById('cpxLoginAction');
+                    const iframeContainer = document.getElementById('cpxIframeContainer');
+                    if (noticeEl) {
+                        noticeEl.textContent = 'Akun Anda telah diblokir oleh Admin.';
+                        noticeEl.className = 'offers-inline-notice show error';
+                    }
+                    if (loginActionEl) loginActionEl.style.display = 'none';
+                    if (iframeContainer) {
+                        iframeContainer.innerHTML = '';
+                        iframeContainer.style.display = 'none';
+                    }
+                    return;
+                }
+
                 const playerId = user.uid || '';
                 const playerName = user.displayName || profile?.username || (user.email ? user.email.split('@')[0] : '');
                 const playerEmail = user.email || '';

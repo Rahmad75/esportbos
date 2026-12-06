@@ -20,6 +20,15 @@
         "prediction_score": { "type": "number" },
         "prediction_total": { "type": "number" },
         "prediction_correct": { "type": "number" },
+        "device_id": { "type": "string", "maxLength": 128 },
+        "device_ids": { "type": "array" },
+        "last_ip": { "type": "string", "maxLength": 64 },
+        "known_ips": { "type": "array" },
+        "is_test": { "type": "boolean" },
+        "is_blocked": { "type": "boolean" },
+        "blocked_reason": { "type": "string", "maxLength": 200 },
+        "last_login_at": { "type": "string", "maxLength": 64 },
+        "multi_account_warning": { "type": "string", "maxLength": 300 },
         "created_at": { "type": "string", "maxLength": 64 },
         "updated_at": { "type": "string", "maxLength": 64 }
       },
@@ -228,6 +237,35 @@
         "createdAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["userId", "playerName", "network", "currency", "txId", "createdAt"]
+    },
+    "DeviceLock": {
+      "title": "DeviceLock",
+      "description": "PII-free 1 Device = 1 Account registry lock keyed by device_id",
+      "type": "object",
+      "properties": {
+        "device_id": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "owner_uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "team_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "created_at": { "type": "string", "maxLength": 64 },
+        "updated_at": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["device_id", "owner_uid", "team_name", "created_at"]
+    },
+    "MultiAccountLog": {
+      "title": "MultiAccountLog",
+      "description": "Admin audit log when an account logs in from a device owned by another account",
+      "type": "object",
+      "properties": {
+        "account_uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "account_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "existing_uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "existing_team_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "device_id": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ip": { "type": "string", "maxLength": 64 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "created_at": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["account_uid", "account_name", "existing_uid", "existing_team_name", "device_id", "message", "created_at"]
     }
   },
   "firestore": {
@@ -278,6 +316,14 @@
     "/offer_payouts/{payoutId}": {
       "schema": { "$ref": "#/entities/OfferPayout" },
       "description": "Publicly readable offerwall payout feed & contest leaderboard entries (admin-managed writes only)"
+    },
+    "/device_locks/{deviceId}": {
+      "schema": { "$ref": "#/entities/DeviceLock" },
+      "description": "PII-free 1 Device = 1 Account registry keyed by device ID"
+    },
+    "/multi_account_logs/{logId}": {
+      "schema": { "$ref": "#/entities/MultiAccountLog" },
+      "description": "Admin-readable multi-account login warning logs"
     }
   }
 }

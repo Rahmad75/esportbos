@@ -42,6 +42,7 @@
                 <a href="#ekonomi" class="menu-item" onclick="switchAdminTab('ekonomi', this)">💎 Ekonomi &amp; Withdraw</a>
                 <a href="#topup" class="menu-item" onclick="switchAdminTab('topup', this)">💳 Top-Up Queue</a>
                 <a href="#users" class="menu-item" onclick="switchAdminTab('users', this)">👥 Manajemen User</a>
+                <a href="#akun-ganda" class="menu-item" onclick="switchAdminTab('akun-ganda', this)">🕵️ Cek Akun Ganda</a>
                 <a href="#market" class="menu-item" onclick="switchAdminTab('market', this)">🛒 Kontrol Market</a>
                 <a href="#system" class="menu-item" onclick="switchAdminTab('system', this)">⚙️ Sistem &amp; Data</a>
                 <hr style="border-color: rgba(255,255,255,0.1); margin: 20px 0;">
@@ -340,6 +341,121 @@
                             <!-- Diisi JS -->
                         </tbody>
                     </table>
+                </div>
+            </div>
+
+            <!-- TAB: CEK AKUN GANDA -->
+            <div id="tab-akun-ganda" class="tab-content" style="display:none;">
+                <div class="info-bar">
+                    <span>🕵️ Cek Akun Ganda (Anti 1 Device = 1 Akun)</span>
+                    <div class="econ-period-bar">
+                        <span id="multiAccountBadge" class="econ-badge econ-badge-approved">0 TERINDIKASI</span>
+                        <button type="button" class="econ-period-btn" onclick="refreshMultiAccountCheck()">🔄 Refresh Data</button>
+                    </div>
+                </div>
+
+                <div class="admin-stats-grid">
+                    <div class="admin-stat-card">
+                        <div class="stat-icon">📱</div>
+                        <div class="stat-info">
+                            <span class="stat-label">Device ID &gt; 1 Akun</span>
+                            <span class="stat-value" id="multiDeviceCount">0</span>
+                        </div>
+                    </div>
+                    <div class="admin-stat-card">
+                        <div class="stat-icon">🌐</div>
+                        <div class="stat-info">
+                            <span class="stat-label">IP Sama &gt; 3 Akun</span>
+                            <span class="stat-value" id="sharedIpCount">0</span>
+                        </div>
+                    </div>
+                    <div class="admin-stat-card">
+                        <div class="stat-icon">⚠️</div>
+                            <div class="stat-info">
+                            <span class="stat-label">Log Peringatan Login</span>
+                            <span class="stat-value" id="multiLoginLogCount">0</span>
+                        </div>
+                    </div>
+                    <div class="admin-stat-card">
+                        <div class="stat-icon">🚫</div>
+                        <div class="stat-info">
+                            <span class="stat-label">Akun Diblokir</span>
+                            <span class="stat-value" id="blockedAccountsCount">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="admin-panel" style="margin-top:18px;">
+                    <div id="adminAkunGandaFeedback" class="econ-feedback"></div>
+                    <div class="econ-header-row">
+                        <div>
+                            <h3>📱 Device ID yang Punya Lebih Dari 1 Akun</h3>
+                            <p class="econ-subtext">Aturan 1 Device = 1 Akun. Daftar Device ID yang terhubung ke lebih dari 1 akun EsportBos.</p>
+                        </div>
+                    </div>
+                    <div class="econ-table-wrap">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>Device ID</th>
+                                    <th>Jumlah Akun</th>
+                                    <th>Daftar Akun / Tim Terhubung</th>
+                                    <th>Status &amp; Aksi Blokir</th>
+                                </tr>
+                            </thead>
+                            <tbody id="duplicateDeviceTableBody">
+                                <tr><td colspan="4" style="text-align:center;color:#e2e8f0;">Memuat data Device ID...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="admin-panel">
+                    <div class="econ-header-row">
+                        <div>
+                            <h3>🌐 IP Sama yang Punya Lebih Dari 3 Akun</h3>
+                            <p class="econ-subtext">Catatan: IP sama dengan Device ID berbeda (contoh: Wi-Fi rumah / warnet) tidak diblokir otomatis, hanya ditandai untuk tinjauan Admin.</p>
+                        </div>
+                    </div>
+                    <div class="econ-table-wrap">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>IP Address</th>
+                                    <th>Jumlah Akun</th>
+                                    <th>Daftar Akun &amp; Device ID</th>
+                                    <th>Status &amp; Aksi Blokir</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sharedIpTableBody">
+                                <tr><td colspan="4" style="text-align:center;color:#e2e8f0;">Memuat data IP Address...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="admin-panel">
+                    <div class="econ-header-row">
+                        <div>
+                            <h3>⚠️ Log Peringatan Login Multi-Akun</h3>
+                            <p class="econ-subtext">Catatan otomatis setiap ada akun yang login dari Device yang sudah dimiliki akun lain.</p>
+                        </div>
+                    </div>
+                    <div class="econ-table-wrap">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>Waktu</th>
+                                    <th>Keterangan Log</th>
+                                    <th>Device ID &amp; IP</th>
+                                    <th>Aksi Admin</th>
+                                </tr>
+                            </thead>
+                            <tbody id="multiAccountLogsTableBody">
+                                <tr><td colspan="4" style="text-align:center;color:#e2e8f0;">Memuat log peringatan...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 

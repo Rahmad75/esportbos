@@ -20,6 +20,9 @@ import { apiFetch } from './api-config.js';
 
 let THEOREMREACH_APP_ID = '';
 let currentUid = '';
+let isTestAccount = false;
+let isBlockedAccount = false;
+const TEST_ACCOUNT_OFFERWALL_MSG = 'Akun Test tidak bisa mengerjakan Offerwall.';
 
 function handleLogout() {
   signOut(auth).then(() => {
@@ -85,6 +88,17 @@ function buildTheoremReachUrl(appId, uid) {
 
 function configureTheoremReachButton() {
   const btn = document.getElementById('openTheoremReachBtn');
+  const cpxBtn = document.getElementById('openCpxResearchBtn');
+  if (isTestAccount || isBlockedAccount) {
+    if (btn) {
+      btn.setAttribute('href', '#');
+      btn.classList.add('is-disabled');
+    }
+    if (cpxBtn) {
+      cpxBtn.classList.add('is-disabled');
+    }
+    return;
+  }
   if (!btn) return;
 
   const surveyUrl = buildTheoremReachUrl(THEOREMREACH_APP_ID, currentUid);
@@ -255,6 +269,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   const openBtn = document.getElementById('openTheoremReachBtn');
   if (openBtn) {
     openBtn.addEventListener('click', (e) => {
+      if (isTestAccount) {
+        e.preventDefault();
+        showNotice(TEST_ACCOUNT_OFFERWALL_MSG, 'error');
+        return;
+      }
+      if (isBlockedAccount) {
+        e.preventDefault();
+        showNotice('Akun Anda telah diblokir oleh Admin.', 'error');
+        return;
+      }
       if (!currentUid) {
         e.preventDefault();
         showNotice('Please log in at index.html first to open TheoremReach surveys.', 'warn');
@@ -279,6 +303,16 @@ document.addEventListener('DOMContentLoaded', async () => {
       configureTheoremReachButton();
 
       profile = await getOrCreateProfile(user);
+      isTestAccount = profile?.is_test === true;
+      isBlockedAccount = profile?.is_blocked === true;
+      window.__ESPORTBOS_IS_TEST_ACCOUNT__ = isTestAccount;
+      window.__ESPORTBOS_IS_BLOCKED_ACCOUNT__ = isBlockedAccount;
+      configureTheoremReachButton();
+      if (isTestAccount) {
+        showNotice(TEST_ACCOUNT_OFFERWALL_MSG, 'error');
+      } else if (isBlockedAccount) {
+        showNotice('Akun Anda telah diblokir oleh Admin.', 'error');
+      }
       if (profile) {
         const username = profile.username || user.email?.split('@')[0] || 'Manager';
         const userNameEl = document.getElementById('userName');

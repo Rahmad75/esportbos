@@ -288,6 +288,25 @@
         const openCpxBtn = document.getElementById('openCpxResearchBtn');
         if (openCpxBtn) {
             openCpxBtn.addEventListener('click', async (event) => {
+                if (window.__ESPORTBOS_IS_TEST_ACCOUNT__ === true) {
+                    event.preventDefault();
+                    const noticeEl = document.getElementById('offersNotice');
+                    if (noticeEl) {
+                        noticeEl.textContent = 'Akun Test tidak bisa mengerjakan Offerwall.';
+                        noticeEl.className = 'offers-inline-notice show error';
+                        noticeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }
+                    return;
+                }
+                if (window.__ESPORTBOS_IS_BLOCKED_ACCOUNT__ === true) {
+                    event.preventDefault();
+                    const noticeEl = document.getElementById('offersNotice');
+                    if (noticeEl) {
+                        noticeEl.textContent = 'Akun Anda telah diblokir oleh Admin.';
+                        noticeEl.className = 'offers-inline-notice show error';
+                    }
+                    return;
+                }
                 let user = cpxCurrentUser || auth.currentUser;
                 if (!cpxAuthReady && !user) {
                     event.preventDefault();
