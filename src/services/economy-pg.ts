@@ -7980,8 +7980,8 @@ export function mountEconomyRoutes(app: Express, service: EconomyPgService) {
       const httpErr = err as Partial<HttpError> & { status?: number };
       const status = Number(httpErr?.status) || 500;
       const publicError =
-        status === 401 || status === 403
-          ? httpErr.message || 'Misi belum bisa dibuka, coba lagi nanti'
+        typeof httpErr?.message === 'string' && httpErr.message.trim()
+          ? httpErr.message.trim()
           : 'Misi belum bisa dibuka, coba lagi nanti';
       return res.status(status).json({
         success: false,

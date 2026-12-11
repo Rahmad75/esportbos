@@ -176,71 +176,85 @@ function extractSafeWallUrl(payload) {
   }
 }
 
+function sanitizeToroxErrorText(rawText, toroxToken) {
+  let msg = String(rawText || '').trim();
+  if (!msg) return '';
+  if (toroxToken) {
+    msg = msg.split(toroxToken).join('[REDACTED]');
+    const encodedToken = encodeURIComponent(toroxToken);
+    if (encodedToken && encodedToken !== toroxToken) {
+      msg = msg.split(encodedToken).join('[REDACTED]');
+    }
+  }
+  msg = msg.replace(/([?&]token=)[^&\s"']+/gi, '$1[REDACTED]');
+  return msg.slice(0, 400);
+}
+
+function extractUpstreamErrorMessage(rawText, parsedJson, toroxToken) {
+  const candidate =
+    parsedJson?.message ||
+    parsedJson?.error ||
+    parsedJson?.detail ||
+    parsedJson?.msg ||
+    (Array.isArray(parsedJson?.errors) ? parsedJson.errors.map((e) => e?.message || e).join('; ') : '') ||
+    rawText ||
+    '';
+  return sanitizeToroxErrorText(candidate, toroxToken);
+}
+
 async function requestToroxSession(uid, toroxToken) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 10000);
 
+  const targetUrl = new URL(TOROX_SESSION_API_URL);
+  targetUrl.searchParams.set('placement_id', TOROX_PLACEMENT_ID);
+  targetUrl.searchParams.set('token', toroxToken);
+
   try {
-    const attempt = async (headers, payload) =>
-      fetch(TOROX_SESSION_API_URL, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(payload),
-        signal: controller.signal
-      });
-
-    let res = await attempt(
-      {
+    const res = await fetch(targetUrl.toString(), {
+      method: 'POST',
+      headers: {
         'Content-Type': 'application/json',
-        Accept: 'application/json',
-        Authorization: `Bearer ${toroxToken}`
+        Accept: 'application/json'
       },
-      {
-        placement_id: TOROX_PLACEMENT_ID,
-        uid
-      }
-    );
+      body: JSON.stringify({ uid }),
+      signal: controller.signal
+    });
 
-    // Fallback compatibility if Torox endpoint expects x-app-token / token field
-    if (res.status === 401 || res.status === 403 || res.status === 400) {
-      res = await attempt(
-        {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          Authorization: `Bearer ${toroxToken}`,
-          'X-App-Token': toroxToken
-        },
-        {
-          placement_id: TOROX_PLACEMENT_ID,
-          uid,
-          token: toroxToken
-        }
-      );
+    const rawBody = await res.text();
+    let data = null;
+    try {
+      data = rawBody ? JSON.parse(rawBody) : null;
+    } catch {
+      data = null;
     }
 
     if (!res.ok) {
-      console.error(`[Torox] Upstream session HTTP ${res.status}`);
-      return '';
-    }
-
-    let data = null;
-    try {
-      data = await res.json();
-    } catch {
-      console.error('[Torox] Upstream response is not valid JSON');
-      return '';
+      const upstreamMsg = extractUpstreamErrorMessage(rawBody, data, toroxToken) || res.statusText || 'Request ditolak Torox';
+      console.error(`[Torox] Upstream HTTP ${res.status}: ${upstreamMsg}`);
+      const err = new Error(`Torox Error (${res.status}): ${upstreamMsg}`);
+      err.status = 502;
+      throw err;
     }
 
     const wallUrl = extractSafeWallUrl(data);
     if (!wallUrl) {
-      console.error('[Torox] Upstream response missing valid wall_url');
-      return '';
+      const upstreamMsg = extractUpstreamErrorMessage(rawBody, data, toroxToken) || 'wall_url tidak ditemukan di respons Torox';
+      console.error(`[Torox] Invalid response (${res.status}): ${upstreamMsg}`);
+      const err = new Error(`Torox Error (${res.status}): ${upstreamMsg}`);
+      err.status = 502;
+      throw err;
     }
 
     return wallUrl;
   } catch (err) {
-    console.error('[Torox] Session fetch error:', err?.name || 'Error');
-    return '';
+    if (err?.status) throw err;
+    const rawMsg = err?.name === 'AbortError' ? 'Koneksi ke Torox timeout (10 detik)' : (err?.message || 'Gagal menghubungi server Torox');
+    const safeMsg = sanitizeToroxErrorText(rawMsg, toroxToken) || 'Gagal menghubungi server Torox';
+    console.error(`[Torox] Session fetch error: ${safeMsg}`);
+    const wrapped = new Error(`Torox Error: ${safeMsg}`);
+    wrapped.status = 502;
+    throw wrapped;
   } finally {
     clearTimeout(timeoutId);
   }
@@ -255,18 +269,13 @@ export async function createToroxWallSessionForRequest(req, verifiedUid = '') {
 
   const toroxToken = String(process.env.TOROX_APP_TOKEN || '').trim();
   if (!toroxToken) {
-    console.error('[Torox] TOROX_APP_TOKEN is not configured in environment');
-    const err = new Error(GENERIC_WALL_ERROR);
+    console.error('[Torox] TOROX_APP_TOKEN belum terpasang di Environment Variables Vercel');
+    const err = new Error('Token Torox belum terpasang di Vercel');
     err.status = 503;
     throw err;
   }
 
   const wallUrl = await requestToroxSession(uid, toroxToken);
-  if (!wallUrl) {
-    const err = new Error(GENERIC_WALL_ERROR);
-    err.status = 502;
-    throw err;
-  }
 
   return {
     placement_id: TOROX_PLACEMENT_ID,
@@ -294,7 +303,9 @@ export default async function handler(req, res) {
   } catch (err) {
     const status = Number(err?.status) || 500;
     const publicError =
-      status === 401 || status === 403 ? err.message : GENERIC_WALL_ERROR;
+      typeof err?.message === 'string' && err.message.trim()
+        ? err.message.trim()
+        : GENERIC_WALL_ERROR;
     return res.status(status).json({
       success: false,
       error: publicError

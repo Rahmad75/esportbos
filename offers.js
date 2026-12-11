@@ -362,7 +362,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         if (!safeUrl) {
-          showNotice('Misi belum bisa dibuka, coba lagi nanti', 'error');
+          const errMsg =
+            typeof data?.error === 'string' && data.error.trim()
+              ? data.error.trim()
+              : 'Misi belum bisa dibuka, coba lagi nanti';
+          showNotice(errMsg, 'error');
           document.getElementById('offersNotice')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           return;
         }
