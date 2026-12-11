@@ -28,6 +28,8 @@
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
     <link rel="manifest" href="site.webmanifest">
+    <script>window.PLAYGAMA_PUBLISHER_ID = 'p_e9714611-5504-47e9-87d5-f547e2713698';</script>
+    <script src="https://bridge.playgama.com/v2/stable/playgama-bridge.js" defer></script>
 </head>
 <body class="dashboard-body">
     <nav class="top-navbar">
@@ -133,6 +135,7 @@
                             </div>
                         </div>
                         <button onclick="simulateMatch()" id="simulateButton" style="padding:15px 40px;background:#28a745;color:white;border:none;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;">⚽ MULAI PERTANDINGAN!</button>
+                        <div id="matchAdNotice" class="match-ad-notice" role="status" aria-live="polite"></div>
                     </div>
 
                     <div id="matchResult" style="display:none;background:#1a1a2e;padding:20px;border-radius:8px;border:2px solid #00d4ff;">
@@ -165,6 +168,85 @@
                 </ul>
             </footer>
         </main>
+    </div>
+
+    <!-- MODAL SELESAI LEVEL STANDAR SOLOK STUDIO -->
+    <div id="solokLevelCompleteOverlay" class="solok-modal-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="solokResultTitle">
+        <div class="solok-modal-card">
+            <div class="solok-modal-header">
+                <div>
+                    <h3 id="solokResultTitle" class="solok-modal-title">🏆 Pertandingan Selesai!</h3>
+                    <div id="solokMatchSub" style="font-size:12.5px;color:#cbd5e1;margin-top:3px;">Standar Solok Studio • Playgama Ad Network</div>
+                </div>
+                <span id="solokLevelBadge" class="solok-level-pill">Level #1</span>
+            </div>
+
+            <div class="solok-summary-grid">
+                <div class="solok-summary-box">
+                    <div class="solok-summary-label">Skor Match</div>
+                    <div id="solokMatchScoreVal" class="solok-summary-val">0 - 0</div>
+                </div>
+                <div class="solok-summary-box">
+                    <div class="solok-summary-label">Poin Didapat</div>
+                    <div id="solokScoreAddedVal" class="solok-summary-val" style="color:#38bdf8;">+0 Poin</div>
+                </div>
+                <div class="solok-summary-box">
+                    <div class="solok-summary-label">Reward Currency</div>
+                    <div id="solokRewardAddedVal" class="solok-summary-val" style="color:#4ade80;">+0</div>
+                </div>
+            </div>
+
+            <div class="solok-lb-panel">
+                <div class="solok-lb-head">
+                    <div class="solok-lb-live-badge">🔴 LEADERBOARD LIVE (Top 5)</div>
+                    <span id="solokLbSyncNote" style="font-size:11px;color:#94a3b8;">Rank otomatis diperbarui &amp; bisa turun saat offline jika pemain lain menambah poin</span>
+                </div>
+
+                <div class="solok-lb-mybar">
+                    <span>Skor Anda: <strong id="solokMyScoreVal" style="color:#fbbf24;">0</strong> Poin</span>
+                    <span>Rank Anda: <strong id="solokMyRankVal" style="color:#38bdf8;">#-</strong></span>
+                </div>
+
+                <div class="solok-lb-tabs">
+                    <button type="button" class="solok-lb-tab active" data-lb-period="daily" onclick="switchSolokLeaderboardTab('daily', this)">📅 Harian</button>
+                    <button type="button" class="solok-lb-tab" data-lb-period="weekly" onclick="switchSolokLeaderboardTab('weekly', this)">📆 Mingguan</button>
+                    <button type="button" class="solok-lb-tab" data-lb-period="all_time" onclick="switchSolokLeaderboardTab('all_time', this)">🏆 All-Time</button>
+                </div>
+
+                <table class="solok-lb-table">
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th>Tim / Manager</th>
+                            <th style="text-align:right;">Skor</th>
+                        </tr>
+                    </thead>
+                    <tbody id="solokLeaderboardBody">
+                        <tr><td colspan="3" style="text-align:center;color:#cbd5e1;">Memuat Leaderboard Live...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="solokModalNotice" class="match-ad-notice" style="margin-top:0;margin-bottom:10px;"></div>
+
+            <div class="solok-actions-grid">
+                <button type="button" id="btnSolokContinue" class="solok-btn-continue" onclick="handleSolokContinue()">▶ Lanjut</button>
+                <button type="button" id="btnSolokBonusX2" class="solok-btn-bonus" onclick="handleSolokBonusX2()">🎁 Bonus x2</button>
+                <button type="button" id="btnSolokShare" class="solok-btn-share" onclick="handleSolokShare()">📤 Share</button>
+            </div>
+
+            <div id="solokWebShareBox" class="solok-web-share-box" style="display:none;">
+                <div style="font-size:12.5px;font-weight:700;color:#fbbf24;">📣 Pamerin Skor Anda:</div>
+                <div id="solokSharePreviewText" style="font-size:12px;color:#e2e8f0;margin-top:4px;word-break:break-word;"></div>
+                <div class="solok-share-links">
+                    <button type="button" id="btnSolokCopyLink" class="solok-share-btn" style="background:#334155;" onclick="copySolokShareLink()">📋 Copy Link</button>
+                    <a id="solokShareWaLink" href="#" target="_blank" rel="noopener noreferrer" class="solok-share-btn" style="background:#16a34a;">💬 WhatsApp</a>
+                    <a id="solokShareFbLink" href="#" target="_blank" rel="noopener noreferrer" class="solok-share-btn" style="background:#1877f2;">📘 Facebook Feed</a>
+                    <a id="solokShareFbInboxLink" href="#" target="_blank" rel="noopener noreferrer" class="solok-share-btn" style="background:#0084ff;">✉️ FB Inbox</a>
+                    <a id="solokShareTgLink" href="#" target="_blank" rel="noopener noreferrer" class="solok-share-btn" style="background:#0ea5e9;">✈️ Telegram Bot</a>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script type="module" src="daily-hud.js"></script>

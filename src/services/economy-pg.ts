@@ -89,6 +89,16 @@ interface SecurityState {
   lastFlaggedAt: string | null;
   clearedBy?: string | null;
   clearedAt?: string | null;
+  bonusX2MatchIds?: string[];
+  leaderboard?: {
+    dailyKey: string;
+    dailyScore: number;
+    weeklyKey: string;
+    weeklyScore: number;
+    allTimeScore: number;
+    lastMatchId?: string | null;
+    updatedAt?: string | null;
+  } | null;
   pendingMatch?: {
     matchId: string;
     opponent: string;
@@ -438,11 +448,74 @@ function normalizeSecurity(raw: unknown): SecurityState {
     lastFlaggedAt: typeof s.lastFlaggedAt === 'string' ? s.lastFlaggedAt : null,
     clearedBy: typeof s.clearedBy === 'string' ? s.clearedBy : null,
     clearedAt: typeof s.clearedAt === 'string' ? s.clearedAt : null,
+    bonusX2MatchIds: Array.isArray(s.bonusX2MatchIds) ? s.bonusX2MatchIds.map(String) : [],
+    leaderboard:
+      s.leaderboard && typeof s.leaderboard === 'object'
+        ? {
+            dailyKey: String((s.leaderboard as Record<string, unknown>).dailyKey || ''),
+            dailyScore: Math.max(0, Number((s.leaderboard as Record<string, unknown>).dailyScore || 0) || 0),
+            weeklyKey: String((s.leaderboard as Record<string, unknown>).weeklyKey || ''),
+            weeklyScore: Math.max(0, Number((s.leaderboard as Record<string, unknown>).weeklyScore || 0) || 0),
+            allTimeScore: Math.max(0, Number((s.leaderboard as Record<string, unknown>).allTimeScore || 0) || 0),
+            lastMatchId:
+              typeof (s.leaderboard as Record<string, unknown>).lastMatchId === 'string'
+                ? String((s.leaderboard as Record<string, unknown>).lastMatchId)
+                : null,
+            updatedAt:
+              typeof (s.leaderboard as Record<string, unknown>).updatedAt === 'string'
+                ? String((s.leaderboard as Record<string, unknown>).updatedAt)
+                : null
+          }
+        : null,
     pendingMatch:
       s.pendingMatch && typeof s.pendingMatch === 'object'
         ? (s.pendingMatch as SecurityState['pendingMatch'])
         : null
   };
+}
+
+function computeMatchScorePoints(result: 'win' | 'draw' | 'lose', homeScore: number, awayScore: number): number {
+  const h = Math.max(0, Math.floor(Number(homeScore || 0)));
+  const a = Math.max(0, Math.floor(Number(awayScore || 0)));
+  if (result === 'win') {
+    return 100 + Math.max(0, h - a) * 15;
+  }
+  if (result === 'draw') {
+    return 60 + Math.min(10, h) * 5;
+  }
+  return 30 + Math.min(10, h) * 5;
+}
+
+function applyMatchPointsToSecurity(
+  sec: SecurityState,
+  pointsDelta: number,
+  londonInfo: LondonTimeInfo,
+  matchId: string
+) {
+  const pts = Math.max(0, Math.round(Number(pointsDelta || 0)));
+  const prev = sec.leaderboard || {
+    dailyKey: londonInfo.londonDate,
+    dailyScore: 0,
+    weeklyKey: londonInfo.londonWeekKey,
+    weeklyScore: 0,
+    allTimeScore: 0,
+    lastMatchId: null,
+    updatedAt: null
+  };
+  const dailyBase = prev.dailyKey === londonInfo.londonDate ? Number(prev.dailyScore || 0) : 0;
+  const weeklyBase = prev.weeklyKey === londonInfo.londonWeekKey ? Number(prev.weeklyScore || 0) : 0;
+  const allTimeBase = Number(prev.allTimeScore || 0);
+
+  sec.leaderboard = {
+    dailyKey: londonInfo.londonDate,
+    dailyScore: dailyBase + pts,
+    weeklyKey: londonInfo.londonWeekKey,
+    weeklyScore: weeklyBase + pts,
+    allTimeScore: allTimeBase + pts,
+    lastMatchId: matchId,
+    updatedAt: londonInfo.utcIso
+  };
+  return sec.leaderboard;
 }
 
 function normalizeRequestMeta(reqMeta: RequestMetaInput = {}) {
@@ -1681,7 +1754,14 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     }
   }
 
-  async function startMatch(authUser: AuthUser, _body: Record<string, unknown> = {}, reqMeta: RequestMetaInput = {}) {
+  async function startMatch(authUser: AuthUser, body: Record<string, unknown> = {}, reqMeta: RequestMetaInput = {}) {
+    if (body?.adCompleted !== true) {
+      throw createHttpError(
+        400,
+        'Tonton iklan Rewarded Playgama sampai habis terlebih dahulu untuk memulai pertandingan dan mendapatkan reward.',
+        'REWARDED_AD_REQUIRED'
+      );
+    }
     try {
       await ensureDailyLoopSchemaOnce();
       const cfg = loadConfig();
@@ -1821,6 +1901,13 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
   }
 
   async function claimMatchReward(authUser: AuthUser, body: Record<string, unknown> = {}, reqMeta: RequestMetaInput = {}) {
+    if (body?.adCompleted !== true) {
+      throw createHttpError(
+        400,
+        'Iklan Rewarded belum selesai ditonton. Reward pertandingan dibatalkan.',
+        'REWARDED_AD_REQUIRED'
+      );
+    }
     try {
       await ensureReferralSchemaOnce();
       await ensureDailyLoopSchemaOnce();
@@ -2058,9 +2145,14 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         const serverDt = new Date(nowMs);
         const serverDateTime = serverDt.toISOString();
 
+        const matchScorePoints = computeMatchScorePoints(result, homeScore, awayScore);
         sec.pendingMatch = null;
         sec.rewardedMatchIds.push(matchId);
         if (sec.rewardedMatchIds.length > 50) sec.rewardedMatchIds = sec.rewardedMatchIds.slice(-50);
+        if (typeof body?.teamName === 'string' && body.teamName.trim()) {
+          sec.teamName = body.teamName.trim().slice(0, 80);
+        }
+        const updatedLeaderboard = applyMatchPointsToSecurity(sec, matchScorePoints, londonInfo, matchId);
         recordContextIntoSecurity(sec, meta);
 
         // Penambahan saldo & pemotongan energi atomik di SQL
@@ -2308,6 +2400,9 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         }
 
         return {
+          matchId,
+          matchScorePoints,
+          leaderboard: updatedLeaderboard,
           wallet: profileToWallet(latestDownline),
           reward,
           energyCost,
@@ -2315,6 +2410,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           matchesToday: nextDailyMatches,
           dailyMatches: nextDailyMatches,
           maxMatchesPerDay,
+          totalMatches: Number(latestDownline.totalMatches || 1),
           serverNowMs: nowMs,
           serverDateTime,
           todayStr,
@@ -6743,6 +6839,195 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     }
   }
 
+  async function claimMatchBonusX2(
+    authUser: AuthUser,
+    body: Record<string, unknown> = {},
+    reqMeta: RequestMetaInput = {}
+  ) {
+    if (body?.adCompleted !== true) {
+      throw createHttpError(
+        400,
+        'Tonton iklan Rewarded Playgama sampai habis untuk mengklaim Bonus x2.',
+        'REWARDED_AD_REQUIRED'
+      );
+    }
+    const matchId = String(body?.matchId || '').trim().slice(0, 128);
+    if (!matchId) {
+      throw createHttpError(400, 'Match ID wajib diisi untuk Bonus x2.', 'MISSING_MATCH_ID');
+    }
+    try {
+      const cfg = loadConfig();
+      const meta = normalizeRequestMeta(reqMeta);
+      const nowMs = nowFn();
+      const serverDt = new Date(nowMs);
+      const londonInfo = getLondonTimeInfo(nowMs);
+
+      return await db.transaction(async (tx) => {
+        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const sec = normalizeSecurity(rawRow.security);
+        if (sec.isBlocked) {
+          throw createHttpError(403, 'Akun Anda diblokir oleh Admin.', 'ACCOUNT_BLOCKED');
+        }
+
+        const [matchRow] = await tx
+          .select()
+          .from(matches)
+          .where(and(eq(matches.id, matchId), eq(matches.userId, authUser.uid)))
+          .limit(1);
+
+        if (!matchRow) {
+          throw createHttpError(404, 'Data pertandingan tidak ditemukan untuk akun Anda.', 'MATCH_NOT_FOUND');
+        }
+
+        const bonusList = Array.isArray(sec.bonusX2MatchIds) ? sec.bonusX2MatchIds : [];
+        if (bonusList.includes(matchId)) {
+          throw createHttpError(409, 'Bonus x2 untuk pertandingan ini sudah pernah diklaim.', 'BONUS_X2_ALREADY_CLAIMED');
+        }
+
+        const bonusCurrency = round4(
+          Number(matchRow.rewardCurrency || 0) > 0
+            ? Number(matchRow.rewardCurrency)
+            : Number(cfg.matchReward.perMatchCurrency || 1000)
+        );
+        const matchResultNorm: 'win' | 'draw' | 'lose' =
+          matchRow.result === 'win' || matchRow.result === 'draw' ? matchRow.result : 'lose';
+        const bonusPoints = computeMatchScorePoints(matchResultNorm, matchRow.homeScore, matchRow.awayScore);
+
+        bonusList.push(matchId);
+        sec.bonusX2MatchIds = bonusList.slice(-50);
+        if (typeof body?.teamName === 'string' && body.teamName.trim()) {
+          sec.teamName = body.teamName.trim().slice(0, 80);
+        }
+        const updatedLeaderboard = applyMatchPointsToSecurity(sec, bonusPoints, londonInfo, `${matchId}:X2`);
+        recordContextIntoSecurity(sec, meta);
+
+        const beforeCurrency = round4(rawRow.currency);
+        const [updatedRow] = await tx
+          .update(profiles)
+          .set({
+            currency: sql`ROUND((COALESCE(${profiles.currency}, 0) + ${bonusCurrency})::numeric, 4)::double precision`,
+            security: sec,
+            updatedAt: serverDt
+          })
+          .where(eq(profiles.uid, authUser.uid))
+          .returning();
+
+        const afterCurrency = round4(updatedRow.currency);
+        const ledgerEntry = await insertImmutableLedgerTx(tx, {
+          user_id: authUser.uid,
+          akun: updatedRow.email,
+          jenis_transaksi: 'masuk',
+          kategori: 'match_bonus_x2',
+          mata_uang: 'currency',
+          jumlah: bonusCurrency,
+          fee: 0,
+          saldo_sebelum: beforeCurrency,
+          saldo_sesudah: afterCurrency,
+          ref_id: matchId,
+          keterangan: `Bonus x2 Playgama Rewarded Ad (Match ${matchId} vs ${matchRow.opponent})`
+        });
+
+        return {
+          matchId,
+          bonusCurrency,
+          bonusPoints,
+          leaderboard: updatedLeaderboard,
+          wallet: profileToWallet(updatedRow),
+          ledgerEntry
+        };
+      });
+    } catch (err) {
+      sanitizeDbError(err, 'claimMatchBonusX2');
+    }
+  }
+
+  async function getLiveLeaderboard(authUser: AuthUser, periodInput = 'daily') {
+    const periodRaw = String(periodInput || 'daily').trim().toLowerCase();
+    const period: 'daily' | 'weekly' | 'all_time' =
+      periodRaw === 'weekly' ? 'weekly' : periodRaw === 'all_time' || periodRaw === 'alltime' ? 'all_time' : 'daily';
+
+    const nowMs = nowFn();
+    const londonInfo = getLondonTimeInfo(nowMs);
+    const todayStr = londonInfo.londonDate;
+    const weekKey = londonInfo.londonWeekKey;
+
+    if (!isDatabaseConfigured()) {
+      return {
+        period,
+        todayStr,
+        weekKey,
+        serverNowMs: nowMs,
+        myRank: 1,
+        myEntry: null,
+        totalRanked: 0,
+        top5: []
+      };
+    }
+
+    try {
+      const rows = await db
+        .select({
+          uid: profiles.uid,
+          email: profiles.email,
+          totalMatches: profiles.totalMatches,
+          security: profiles.security
+        })
+        .from(profiles);
+
+      const entries = rows
+        .map((r) => {
+          const sec = normalizeSecurity(r.security);
+          const lb = sec.leaderboard;
+          const dailyScore = lb && lb.dailyKey === todayStr ? Number(lb.dailyScore || 0) : 0;
+          const weeklyScore = lb && lb.weeklyKey === weekKey ? Number(lb.weeklyScore || 0) : 0;
+          const allTimeScore = lb ? Number(lb.allTimeScore || 0) : Math.max(0, Number(r.totalMatches || 0) * 60);
+          const score =
+            period === 'daily' ? dailyScore : period === 'weekly' ? weeklyScore : allTimeScore;
+          const fallbackName =
+            r.email && !r.email.endsWith('@firebase.local') ? r.email.split('@')[0] : r.uid.slice(0, 10);
+          return {
+            uid: r.uid,
+            teamName: sec.teamName || `${fallbackName} FC`,
+            username: fallbackName,
+            score: Math.round(score),
+            dailyScore: Math.round(dailyScore),
+            weeklyScore: Math.round(weeklyScore),
+            allTimeScore: Math.round(allTimeScore),
+            totalMatches: Number(r.totalMatches || 0),
+            updatedAt: lb?.updatedAt || null
+          };
+        })
+        .filter((e) => e.score > 0 || e.uid === authUser.uid);
+
+      entries.sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        if (b.allTimeScore !== a.allTimeScore) return b.allTimeScore - a.allTimeScore;
+        if (b.totalMatches !== a.totalMatches) return b.totalMatches - a.totalMatches;
+        return a.uid.localeCompare(b.uid);
+      });
+
+      const ranked = entries.map((e, idx) => ({
+        ...e,
+        rank: idx + 1,
+        isMe: e.uid === authUser.uid
+      }));
+
+      const myEntry = ranked.find((e) => e.uid === authUser.uid) || null;
+      return {
+        period,
+        todayStr,
+        weekKey,
+        serverNowMs: nowMs,
+        myRank: myEntry ? myEntry.rank : ranked.length + 1,
+        myEntry,
+        totalRanked: ranked.length,
+        top5: ranked.slice(0, 5)
+      };
+    } catch (err) {
+      sanitizeDbError(err, 'getLiveLeaderboard');
+    }
+  }
+
   return {
     verifyFirebaseIdToken,
     getWallet,
@@ -6791,6 +7076,8 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     checkDeviceAvailability,
     syncDeviceAuthState,
     adminSetAccountStatus,
+    claimMatchBonusX2,
+    getLiveLeaderboard,
     getAllowedAdminEmails,
     isAllowedAdminEmail,
     recordUnauthorizedAdminAttempt
@@ -7306,6 +7593,25 @@ export function mountEconomyRoutes(app: Express, service: EconomyPgService) {
   };
   app.get('/api/cron/hourly-tick', handleHourlyCron);
   app.post('/api/cron/hourly-tick', handleHourlyCron);
+
+  app.post('/api/economy/match-bonus-x2', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const result = await service.claimMatchBonusX2(req.authUser!, req.body || {}, extractRequestMeta(req));
+      return res.json({ success: true, ...result });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.get('/api/leaderboard/live', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const period = String(req.query?.period || 'daily');
+      const result = await service.getLiveLeaderboard(req.authUser!, period);
+      return res.json({ success: true, ...result });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
 
   app.get('/api/client-ip', (req: Request, res: Response) => {
     const meta = normalizeRequestMeta(extractRequestMeta(req));

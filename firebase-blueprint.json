@@ -266,6 +266,26 @@
         "created_at": { "type": "string", "maxLength": 64 }
       },
       "required": ["account_uid", "account_name", "existing_uid", "existing_team_name", "device_id", "message", "created_at"]
+    },
+    "LeaderboardScore": {
+      "title": "LeaderboardScore",
+      "description": "PII-free live match leaderboard standings across daily, weekly, and all-time periods",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "team_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "avatar_url": { "type": "string", "maxLength": 1000 },
+        "daily_key": { "type": "string", "maxLength": 16 },
+        "daily_score": { "type": "number" },
+        "weekly_key": { "type": "string", "maxLength": 16 },
+        "weekly_score": { "type": "number" },
+        "all_time_score": { "type": "number" },
+        "matches_played": { "type": "number" },
+        "last_match_id": { "type": "string", "maxLength": 128 },
+        "updated_at": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uid", "username", "team_name", "daily_key", "daily_score", "weekly_key", "weekly_score", "all_time_score", "updated_at"]
     }
   },
   "firestore": {
@@ -324,6 +344,10 @@
     "/multi_account_logs/{logId}": {
       "schema": { "$ref": "#/entities/MultiAccountLog" },
       "description": "Admin-readable multi-account login warning logs"
+    },
+    "/leaderboard_scores/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardScore" },
+      "description": "Publicly readable live match leaderboard entries keyed by user UID (no PII)"
     }
   }
 }

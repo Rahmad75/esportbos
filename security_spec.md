@@ -15,6 +15,7 @@
 12. **Device Locks (`/device_locks/{deviceId}`)**: PII-free 1 Device = 1 Account registry (`device_id`, `owner_uid`, `team_name`, `created_at`). Single-document `get` allowed for pre-register check; `list`, `update`, `delete` restricted to `isAdmin()`; `create` allowed once by authenticated `owner_uid == request.auth.uid`.
 13. **Multi-Account Logs (`/multi_account_logs/{logId}`)**: Audit logs created when an account logs in on a device already owned by another account. `create` requires `account_uid == request.auth.uid`; `get`, `list`, `update`, `delete` restricted strictly to `isAdmin()`.
 14. **Admin Flag Protection (`is_blocked`, `is_test`)**: Clients cannot set `is_blocked: true` or `is_test: true` on profile creation or update; only verified Admins (`isAdmin()`) can toggle them.
+15. **Live Leaderboard (`/leaderboard_scores/{entryId}`)**: PII-free public standings (`uid`, `username`, `team_name`, `daily_key`, `daily_score`, `weekly_key`, `weekly_score`, `all_time_score`). Only owner (`entryId == request.auth.uid`) can create/update their own document, and score increments per update are strictly capped (`<= 1000` points) to prevent client-side rank spoofing.
 
 ## 2. Dirty Dozen Attack Payloads (Expected: PERMISSION_DENIED)
 1. Unauthenticated read on `/profiles/{uid}`
@@ -29,4 +30,4 @@
 10. Creating a transaction with another user's `user_id` or re-opening a `completed` transaction back to `pending`
 11. Reading another user's private `/transactions/{txId}`, `/ledger/{ledgerId}`, or `/multi_account_logs/{logId}`
 12. Listing `/device_locks` or overwriting an existing `/device_locks/{deviceId}` owned by another user from a client SDK
-
+13. Writing another user's `/leaderboard_scores/{otherUid}` or inflating `all_time_score` beyond the per-match cap (`+999999`)

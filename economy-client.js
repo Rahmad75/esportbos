@@ -120,8 +120,16 @@ export async function startServerMatch(payload = {}) {
   return economyRequest('/api/match/start', 'POST', payload);
 }
 
-export async function claimServerMatchReward({ result, opponent, matchId }) {
-  return economyRequest('/api/economy/match-reward', 'POST', { result, opponent, matchId });
+export async function claimServerMatchReward({ result, opponent, matchId, adCompleted = true, teamName = '' }) {
+  return economyRequest('/api/economy/match-reward', 'POST', { result, opponent, matchId, adCompleted, teamName });
+}
+
+export async function claimServerMatchBonusX2({ matchId, adCompleted = true, teamName = '' }) {
+  return economyRequest('/api/economy/match-bonus-x2', 'POST', { matchId, adCompleted, teamName });
+}
+
+export async function fetchLiveLeaderboard(period = 'daily') {
+  return economyRequest(`/api/leaderboard/live?period=${encodeURIComponent(period)}`, 'GET');
 }
 
 export async function executeServerConversion({ direction, amount }) {

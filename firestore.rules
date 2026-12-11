@@ -261,6 +261,31 @@ service cloud.firestore {
         && (!('ip' in data) || data.ip == null || (data.ip is string && data.ip.size() <= 64));
     }
 
+    function isValidLeaderboardScore(data) {
+      return data.keys().hasAll([
+          'uid', 'username', 'team_name',
+          'daily_key', 'daily_score', 'weekly_key', 'weekly_score',
+          'all_time_score', 'updated_at'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'username', 'team_name', 'avatar_url',
+          'daily_key', 'daily_score', 'weekly_key', 'weekly_score',
+          'all_time_score', 'matches_played', 'last_match_id', 'updated_at'
+        ])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && (data.uid == request.auth.uid || isAdmin())
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 64
+        && data.team_name is string && data.team_name.size() >= 1 && data.team_name.size() <= 80
+        && data.daily_key is string && data.daily_key.size() >= 4 && data.daily_key.size() <= 16
+        && data.daily_score is number && data.daily_score >= 0
+        && data.weekly_key is string && data.weekly_key.size() >= 4 && data.weekly_key.size() <= 16
+        && data.weekly_score is number && data.weekly_score >= 0
+        && data.all_time_score is number && data.all_time_score >= 0
+        && data.updated_at is string && data.updated_at.size() <= 64
+        && (!('avatar_url' in data) || data.avatar_url == null || (data.avatar_url is string && data.avatar_url.size() <= 1000))
+        && (!('matches_played' in data) || (data.matches_played is number && data.matches_played >= 0))
+        && (!('last_match_id' in data) || data.last_match_id == null || (data.last_match_id is string && data.last_match_id.size() <= 128));
+    }
+
     // === COLLECTION RULES ===
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && isOwner(adminId);
@@ -432,6 +457,31 @@ service cloud.firestore {
       allow get, list: if isAdmin();
       allow create: if isValidId(logId) && isSignedIn() && isValidMultiAccountLog(incoming());
       allow update, delete: if isValidId(logId) && isAdmin();
+    }
+
+    match /leaderboard_scores/{entryId} {
+      allow get: if isValidId(entryId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.uid is string && resource.data.all_time_score is number;
+      allow create: if isValidId(entryId) && isOwner(entryId) && isValidLeaderboardScore(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().daily_score <= 1000
+        && incoming().weekly_score <= 1000
+        && incoming().all_time_score <= 1000;
+      allow update: if isValidId(entryId) && isValidLeaderboardScore(incoming()) && (
+        isAdmin() ||
+        (
+          isOwner(entryId)
+          && incoming().uid == existing().uid
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'username', 'team_name', 'avatar_url',
+            'daily_key', 'daily_score', 'weekly_key', 'weekly_score',
+            'all_time_score', 'matches_played', 'last_match_id', 'updated_at'
+          ])
+          && incoming().all_time_score >= existing().all_time_score
+          && incoming().all_time_score <= existing().all_time_score + 1000
+        )
+      );
+      allow delete: if isValidId(entryId) && isAdmin();
     }
   }
 }
