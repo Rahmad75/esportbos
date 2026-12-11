@@ -5,6 +5,7 @@
     "moduleResolution": "NodeNext",
     "resolveJsonModule": true,
     "esModuleInterop": true,
+    "allowJs": true,
     "strict": false,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true

@@ -203,9 +203,41 @@
                                         </div>
                                     </td>
                                 </tr>
+                                <tr>
+                                    <td class="offers-network-name">Torox</td>
+                                    <td class="offers-num-col" id="toroxOffersCount">0</td>
+                                    <td class="offers-num-col" id="toroxTotalPayout">0</td>
+                                    <td>
+                                        <div class="offers-action-cell">
+                                            <span class="offers-status-badge active">ACTIVE</span>
+                                            <button
+                                                type="button"
+                                                id="openToroxWallBtn"
+                                                class="offers-btn-primary"
+                                            >Misi / Earn Currency</button>
+                                        </div>
+                                    </td>
+                                </tr>
                             </tbody>
                         </table>
                     </div>
+                </section>
+
+                <section id="toroxIframeSection" class="offers-card" style="display:none;">
+                    <div class="offers-header-row">
+                        <h2 class="offers-section-title">Torox - Misi / Earn Currency</h2>
+                        <div style="display:flex;gap:8px;align-items:center;">
+                            <a
+                                id="toroxNewTabLink"
+                                href="#"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="offers-sublink-btn"
+                            >Buka di Tab Baru ↗</a>
+                            <button type="button" id="closeToroxIframeBtn" class="offers-sublink-btn" style="cursor:pointer;">Tutup</button>
+                        </div>
+                    </div>
+                    <div id="toroxIframeContainer" style="margin-top:14px;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;background:#ffffff;"></div>
                 </section>
 
                 <section class="offers-card">

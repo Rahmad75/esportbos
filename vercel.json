@@ -2,12 +2,18 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "api/index.ts": {
-      "includeFiles": "{economy.config.json,firebase-applet-config.json,playgama-bridge-config.json,src/**,*.html,*.js,*.css,*.png,*.jpeg,*.ico,*.svg,*.txt,site.webmanifest}"
+      "includeFiles": "{economy.config.json,firebase-applet-config.json,playgama-bridge-config.json,api/*.js,src/**,*.html,*.js,*.css,*.png,*.jpeg,*.ico,*.svg,*.txt,site.webmanifest}"
     },
     "api/postback/theoremreach.ts": {
       "includeFiles": "{economy.config.json,firebase-applet-config.json,src/**}"
     },
     "api/bitlabs-postback.js": {
+      "includeFiles": "{economy.config.json,firebase-applet-config.json,src/**}"
+    },
+    "api/torox-wall.js": {
+      "includeFiles": "{economy.config.json,firebase-applet-config.json,src/**}"
+    },
+    "api/torox-postback.js": {
       "includeFiles": "{economy.config.json,firebase-applet-config.json,src/**}"
     }
   },

@@ -19,6 +19,7 @@ import {
 import { apiFetch } from './api-config.js';
 
 let THEOREMREACH_APP_ID = '';
+let currentFirebaseUser = null;
 let currentUid = '';
 let isTestAccount = false;
 let isBlockedAccount = false;
@@ -89,6 +90,7 @@ function buildTheoremReachUrl(appId, uid) {
 function configureTheoremReachButton() {
   const btn = document.getElementById('openTheoremReachBtn');
   const cpxBtn = document.getElementById('openCpxResearchBtn');
+  const toroxBtn = document.getElementById('openToroxWallBtn');
   if (isTestAccount || isBlockedAccount) {
     if (btn) {
       btn.setAttribute('href', '#');
@@ -97,7 +99,13 @@ function configureTheoremReachButton() {
     if (cpxBtn) {
       cpxBtn.classList.add('is-disabled');
     }
+    if (toroxBtn) {
+      toroxBtn.classList.add('is-disabled');
+    }
     return;
+  }
+  if (toroxBtn) {
+    toroxBtn.classList.remove('is-disabled');
   }
   if (!btn) return;
 
@@ -291,6 +299,118 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  const toroxBtn = document.getElementById('openToroxWallBtn');
+  if (toroxBtn) {
+    toroxBtn.addEventListener('click', async () => {
+      if (isTestAccount) {
+        showNotice(TEST_ACCOUNT_OFFERWALL_MSG, 'error');
+        return;
+      }
+      if (isBlockedAccount) {
+        showNotice('Akun Anda telah diblokir oleh Admin.', 'error');
+        return;
+      }
+
+      let activeUser = currentFirebaseUser || auth.currentUser;
+      if (!activeUser) {
+        activeUser = await getCurrentUserOnce().catch(() => null);
+        if (activeUser) {
+          currentFirebaseUser = activeUser;
+          currentUid = activeUser.uid;
+        }
+      }
+      if (!activeUser) {
+        showNotice('Silakan login terlebih dahulu sebelum membuka Misi / Earn Currency.', 'warn');
+        const noticeEl = document.getElementById('offersNotice');
+        if (noticeEl) noticeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        return;
+      }
+
+      const originalText = toroxBtn.textContent;
+      toroxBtn.disabled = true;
+      toroxBtn.textContent = 'Memuat Misi...';
+
+      try {
+        const token = await activeUser.getIdToken();
+        const res = await apiFetch('/api/torox-wall', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({})
+        });
+
+        let data = null;
+        try {
+          data = await res.json();
+        } catch {
+          data = null;
+        }
+
+        const wallUrl = typeof data?.wall_url === 'string' ? data.wall_url.trim() : '';
+        let safeUrl = '';
+        if (res.ok && data?.success && wallUrl) {
+          try {
+            const parsed = new URL(wallUrl);
+            if (parsed.protocol === 'https:') {
+              safeUrl = parsed.toString();
+            }
+          } catch {
+            safeUrl = '';
+          }
+        }
+
+        if (!safeUrl) {
+          showNotice('Misi belum bisa dibuka, coba lagi nanti', 'error');
+          document.getElementById('offersNotice')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          return;
+        }
+
+        const section = document.getElementById('toroxIframeSection');
+        const container = document.getElementById('toroxIframeContainer');
+        const newTabLink = document.getElementById('toroxNewTabLink');
+        if (newTabLink) {
+          newTabLink.setAttribute('href', safeUrl);
+        }
+
+        if (section && container) {
+          const iframe = document.createElement('iframe');
+          iframe.setAttribute('width', '100%');
+          iframe.setAttribute('frameBorder', '0');
+          iframe.setAttribute('height', '800px');
+          iframe.title = 'Torox - Misi / Earn Currency';
+          iframe.style.width = '100%';
+          iframe.style.height = '800px';
+          iframe.style.border = '0';
+          iframe.style.display = 'block';
+          iframe.src = safeUrl;
+
+          container.innerHTML = '';
+          container.appendChild(iframe);
+          section.style.display = 'block';
+          section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      } catch {
+        showNotice('Misi belum bisa dibuka, coba lagi nanti', 'error');
+        document.getElementById('offersNotice')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } finally {
+        toroxBtn.disabled = false;
+        toroxBtn.textContent = originalText || 'Misi / Earn Currency';
+      }
+    });
+  }
+
+  const closeToroxBtn = document.getElementById('closeToroxIframeBtn');
+  if (closeToroxBtn) {
+    closeToroxBtn.addEventListener('click', () => {
+      const section = document.getElementById('toroxIframeSection');
+      const container = document.getElementById('toroxIframeContainer');
+      if (container) container.innerHTML = '';
+      if (section) section.style.display = 'none';
+    });
+  }
+
   try {
     const [user] = await Promise.all([
       getCurrentUserOnce(),
@@ -299,6 +419,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     let profile = null;
     if (user) {
+      currentFirebaseUser = user;
       currentUid = user.uid;
       configureTheoremReachButton();
 
@@ -370,6 +491,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (myStats) {
       if (countEl) countEl.textContent = formatNumber(myStats.offersCompleted || 0);
       if (payoutEl) payoutEl.textContent = formatNumber(myStats.totalCurrencyPayout || 0);
+    }
+
+    const myToroxStats = backendData?.myStats?.Torox;
+    const toroxCountEl = document.getElementById('toroxOffersCount');
+    const toroxPayoutEl = document.getElementById('toroxTotalPayout');
+    if (myToroxStats) {
+      if (toroxCountEl) toroxCountEl.textContent = formatNumber(myToroxStats.offersCompleted || 0);
+      if (toroxPayoutEl) toroxPayoutEl.textContent = formatNumber(myToroxStats.totalCurrencyPayout || 0);
     }
 
     const mergedRows = mergePayoutRows(fsRows, backendData?.latestPayouts || []);

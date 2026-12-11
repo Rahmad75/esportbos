@@ -19,6 +19,8 @@ import {
   withdrawQueue
 } from '../db/schema.js';
 import { verifyFirebaseToken } from '../lib/firebase-admin.js';
+import { createToroxWallSessionForRequest } from '../../api/torox-wall.js';
+import { processToroxPostback } from '../../api/torox-postback.js';
 import defaultEconomyConfig from '../../economy.config.json' with { type: 'json' };
 
 export const ADMIN_EMAILS: string[] = Array.isArray((defaultEconomyConfig as { admin?: { allowedEmails?: string[] } })?.admin?.allowedEmails)
@@ -6481,6 +6483,10 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
             BitLabs: {
               offersCompleted: 0,
               totalCurrencyPayout: 0
+            },
+            Torox: {
+              offersCompleted: 0,
+              totalCurrencyPayout: 0
             }
           }
         };
@@ -6553,6 +6559,10 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         offersCompleted: 0,
         totalCurrencyPayout: 0
       };
+      let myToroxStats = {
+        offersCompleted: 0,
+        totalCurrencyPayout: 0
+      };
 
       if (authUser?.uid) {
         const myRows = await db
@@ -6564,12 +6574,13 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           .where(
             and(
               eq(offerPayouts.userId, authUser.uid),
-              inArray(offerPayouts.network, ['TheoremReach', 'BitLabs']),
+              inArray(offerPayouts.network, ['TheoremReach', 'BitLabs', 'Torox']),
               eq(offerPayouts.reversed, false)
             )
           );
         const trRows = myRows.filter((r) => r.network === 'TheoremReach');
         const blRows = myRows.filter((r) => r.network === 'BitLabs');
+        const txRows = myRows.filter((r) => r.network === 'Torox');
         myTheoremReachStats = {
           offersCompleted: trRows.length,
           totalCurrencyPayout: round4(trRows.reduce((sum, r) => sum + Number(r.currency || 0), 0))
@@ -6577,6 +6588,10 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         myBitLabsStats = {
           offersCompleted: blRows.length,
           totalCurrencyPayout: round4(blRows.reduce((sum, r) => sum + Number(r.currency || 0), 0))
+        };
+        myToroxStats = {
+          offersCompleted: txRows.length,
+          totalCurrencyPayout: round4(txRows.reduce((sum, r) => sum + Number(r.currency || 0), 0))
         };
       }
 
@@ -6605,7 +6620,8 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         },
         myStats: {
           TheoremReach: myTheoremReachStats,
-          BitLabs: myBitLabsStats
+          BitLabs: myBitLabsStats,
+          Torox: myToroxStats
         }
       };
     } catch (err) {
@@ -7952,4 +7968,58 @@ export function mountEconomyRoutes(app: Express, service: EconomyPgService) {
   };
 
   app.all(['/api/bitlabs-postback', '/api/postback/bitlabs', '/api/offers/postback/bitlabs'], handleBitlabsCallback);
+
+  app.post('/api/torox-wall', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const result = await createToroxWallSessionForRequest(req, req.authUser!.uid);
+      return res.status(200).json({
+        success: true,
+        ...result
+      });
+    } catch (err) {
+      const httpErr = err as Partial<HttpError> & { status?: number };
+      const status = Number(httpErr?.status) || 500;
+      const publicError =
+        status === 401 || status === 403
+          ? httpErr.message || 'Misi belum bisa dibuka, coba lagi nanti'
+          : 'Misi belum bisa dibuka, coba lagi nanti';
+      return res.status(status).json({
+        success: false,
+        error: publicError
+      });
+    }
+  });
+
+  const handleToroxCallback = async (req: Request, res: Response) => {
+    try {
+      const mergedParams: Record<string, unknown> = {
+        ...(req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {}),
+        ...(req.query && typeof req.query === 'object' ? (req.query as Record<string, unknown>) : {})
+      };
+      const protoHeader = String(req.headers['x-forwarded-proto'] || req.protocol || 'https')
+        .split(',')[0]
+        .trim();
+      const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+        .split(',')[0]
+        .trim();
+
+      await processToroxPostback(
+        mergedParams,
+        {
+          protocol: protoHeader,
+          host: hostHeader,
+          originalUrl: req.originalUrl || req.url || ''
+        },
+        req.headers as Record<string, unknown>
+      );
+      return res.status(200).type('text/plain').send('OK');
+    } catch (err) {
+      const httpErr = err as Partial<HttpError> & { status?: number };
+      const status = Number(httpErr?.status) || 500;
+      const msg = err instanceof Error ? err.message : 'ERROR';
+      return res.status(status).type('text/plain').send(msg);
+    }
+  };
+
+  app.all(['/api/torox-postback', '/api/postback/torox', '/api/offers/postback/torox'], handleToroxCallback);
 }
