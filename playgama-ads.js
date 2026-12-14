@@ -1,6 +1,7 @@
 export const PLAYGAMA_PUBLISHER_ID = 'p_e9714611-5504-47e9-87d5-f547e2713698';
 const PLAYGAMA_BRIDGE_CDN = 'https://bridge.playgama.com/v2/stable/playgama-bridge.js';
-const ADSTERRA_SOCIAL_BAR_SRC = 'https://pl31224049.profitableratecpmnetwork.com/e4/13/8f/e4138fe2b379adb70789402622bf9a37.js';
+const PLAYGAMA_LOAD_TIMEOUT_MS = 3000;
+const PLAYGAMA_UNAVAILABLE_MSG = 'Iklan belum tersedia, coba lagi nanti';
 
 if (typeof window !== 'undefined') {
   window.PLAYGAMA_PUBLISHER_ID = PLAYGAMA_PUBLISHER_ID;
@@ -10,28 +11,173 @@ let sdkLoadPromise = null;
 let bridgeInitPromise = null;
 let activeRewardedPromise = null;
 let activeInterstitialPromise = null;
+let toastHideTimer = null;
 
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+function isPlaygamaInjectedNode(node) {
+  if (!node || node.nodeType !== 1) return false;
+  if (node.id === 'playgamaAdStatusToast') return false;
+  const idStr = String(node.id || '').toLowerCase();
+  const classStr = typeof node.className === 'string' ? node.className.toLowerCase() : '';
+  const srcStr = String(node.getAttribute?.('src') || '').toLowerCase();
+  if (
+    idStr.includes('playgama') ||
+    classStr.includes('playgama') ||
+    idStr.includes('pg-ad') ||
+    classStr.includes('pg-ad') ||
+    srcStr.includes('playgama') ||
+    node.hasAttribute?.('data-playgama') ||
+    node.id === 'adGateOverlay'
+  ) {
+    return true;
+  }
+  return false;
 }
 
-function ensureSocialBarLoaded() {
+function cleanupStuckPlaygamaDom(preExistingBodyNodes = null) {
   if (typeof document === 'undefined') return;
-  const alreadyLoaded = Array.from(document.querySelectorAll('script[src]')).some((s) =>
-    String(s.getAttribute('src') || '').includes('e4138fe2b379adb70789402622bf9a37')
-  );
-  if (alreadyLoaded) return;
-  const script = document.createElement('script');
-  script.src = ADSTERRA_SOCIAL_BAR_SRC;
-  script.async = true;
-  document.body.appendChild(script);
+
+  try {
+    const knownNodes = document.querySelectorAll(
+      '[id*="playgama" i], [class*="playgama" i], [data-playgama], iframe[src*="playgama" i], [id*="pg-ad" i], [class*="pg-ad" i], #adGateOverlay'
+    );
+    knownNodes.forEach((el) => {
+      if (el.id === 'playgamaAdStatusToast' || el.closest?.('#playgamaAdStatusToast')) return;
+      el.remove();
+    });
+
+    if (preExistingBodyNodes && document.body) {
+      Array.from(document.body.children).forEach((child) => {
+        if (preExistingBodyNodes.has(child)) return;
+        if (child.id === 'playgamaAdStatusToast') return;
+        const tag = String(child.tagName || '').toLowerCase();
+        if (tag === 'script' || tag === 'style' || tag === 'link') return;
+
+        const cs = window.getComputedStyle(child);
+        const rect = child.getBoundingClientRect();
+        const isFullscreenOverlay =
+          cs.position === 'fixed' &&
+          rect.width >= window.innerWidth * 0.7 &&
+          rect.height >= window.innerHeight * 0.7;
+
+        if (isFullscreenOverlay || isPlaygamaInjectedNode(child)) {
+          child.remove();
+        }
+      });
+    }
+
+    if (document.body) {
+      if (document.body.style.overflow === 'hidden') document.body.style.overflow = '';
+      if (document.body.style.pointerEvents === 'none') document.body.style.pointerEvents = '';
+    }
+    if (document.documentElement) {
+      if (document.documentElement.style.overflow === 'hidden') document.documentElement.style.overflow = '';
+      if (document.documentElement.style.pointerEvents === 'none') document.documentElement.style.pointerEvents = '';
+    }
+  } catch (_) {}
 }
 
-export function loadPlaygamaBridgeScript(timeoutMs = 5000) {
+function schedulePlaygamaCleanup(preExistingBodyNodes = null) {
+  cleanupStuckPlaygamaDom(preExistingBodyNodes);
+  setTimeout(() => cleanupStuckPlaygamaDom(preExistingBodyNodes), 120);
+  setTimeout(() => cleanupStuckPlaygamaDom(preExistingBodyNodes), 400);
+}
+
+function hidePlaygamaStatusToast() {
+  if (toastHideTimer) {
+    clearTimeout(toastHideTimer);
+    toastHideTimer = null;
+  }
+  if (typeof document === 'undefined') return;
+  const el = document.getElementById('playgamaAdStatusToast');
+  if (el) el.remove();
+}
+
+function showPlaygamaStatusToast(message, variant = 'loading', autoCloseMs = 0) {
+  if (typeof document === 'undefined' || !document.body) return;
+  hidePlaygamaStatusToast();
+
+  const wrap = document.createElement('div');
+  wrap.id = 'playgamaAdStatusToast';
+  wrap.setAttribute('role', 'status');
+  wrap.setAttribute('aria-live', 'polite');
+  // Non-blocking floating notice: dashboard & halaman tetap 100% bisa diklik
+  wrap.style.cssText = [
+    'position:fixed',
+    'right:20px',
+    'bottom:20px',
+    'z-index:2147483000',
+    'pointer-events:none',
+    'max-width:340px'
+  ].join(';');
+
+  const isWarn = variant === 'warn' || variant === 'error';
+  const card = document.createElement('div');
+  card.style.cssText = [
+    'pointer-events:auto',
+    'display:flex',
+    'align-items:center',
+    'gap:10px',
+    'padding:12px 16px',
+    'border-radius:10px',
+    'font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif',
+    'font-size:13px',
+    'font-weight:700',
+    'line-height:1.4',
+    'box-shadow:0 10px 28px rgba(15,23,42,0.22)',
+    isWarn
+      ? 'background:#fef2f2;color:#991b1b;border:1px solid #fca5a5'
+      : 'background:#0f172a;color:#f8fafc;border:1px solid #334155'
+  ].join(';');
+
+  const textSpan = document.createElement('span');
+  textSpan.textContent = message;
+  card.appendChild(textSpan);
+
+  if (isWarn) {
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = '×';
+    closeBtn.setAttribute('aria-label', 'Tutup pesan');
+    closeBtn.style.cssText =
+      'margin-left:auto;background:transparent;border:none;color:#991b1b;font-size:18px;font-weight:800;cursor:pointer;line-height:1;padding:0 2px;';
+    closeBtn.addEventListener('click', hidePlaygamaStatusToast);
+    card.appendChild(closeBtn);
+  }
+
+  wrap.appendChild(card);
+  document.body.appendChild(wrap);
+
+  if (autoCloseMs > 0) {
+    toastHideTimer = setTimeout(hidePlaygamaStatusToast, autoCloseMs);
+  }
+}
+
+function withTimeout(promise, timeoutMs, fallbackValue = null) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve(fallbackValue);
+    }, timeoutMs);
+
+    Promise.resolve(promise)
+      .then((val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(val);
+      })
+      .catch(() => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(fallbackValue);
+      });
+  });
+}
+
+export function loadPlaygamaBridgeScript(timeoutMs = PLAYGAMA_LOAD_TIMEOUT_MS) {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     return Promise.resolve(null);
   }
@@ -44,9 +190,17 @@ export function loadPlaygamaBridgeScript(timeoutMs = 5000) {
 
   sdkLoadPromise = new Promise((resolve) => {
     let settled = false;
+    let scriptEl = null;
+
     const finish = (val) => {
       if (settled) return;
       settled = true;
+      if (!val) {
+        sdkLoadPromise = null;
+        if (scriptEl && !window.bridge) {
+          try { scriptEl.remove(); } catch (_) {}
+        }
+      }
       resolve(val);
     };
 
@@ -72,33 +226,38 @@ export function loadPlaygamaBridgeScript(timeoutMs = 5000) {
       return;
     }
 
-    const script = document.createElement('script');
-    script.src = PLAYGAMA_BRIDGE_CDN;
-    script.async = true;
-    script.dataset.publisherId = PLAYGAMA_PUBLISHER_ID;
-    script.onload = () => {
+    scriptEl = document.createElement('script');
+    scriptEl.src = PLAYGAMA_BRIDGE_CDN;
+    scriptEl.async = true;
+    scriptEl.dataset.publisherId = PLAYGAMA_PUBLISHER_ID;
+    scriptEl.onload = () => {
       clearTimeout(timer);
       finish(window.bridge || null);
     };
-    script.onerror = () => {
+    scriptEl.onerror = () => {
       clearTimeout(timer);
       finish(null);
     };
-    document.head.appendChild(script);
+    document.head.appendChild(scriptEl);
   });
 
   return sdkLoadPromise;
 }
 
-export async function initPlaygamaAds() {
+export async function initPlaygamaAds(timeoutMs = PLAYGAMA_LOAD_TIMEOUT_MS) {
   if (typeof window === 'undefined') return null;
+  if (window.bridge && window.bridge.__esportbosInitialized) {
+    return window.bridge;
+  }
   if (bridgeInitPromise) return bridgeInitPromise;
+
+  const deadline = Date.now() + timeoutMs;
 
   bridgeInitPromise = (async () => {
     try {
       if (window.pgAds && typeof window.pgAds.init === 'function') {
         try {
-          await window.pgAds.init(PLAYGAMA_PUBLISHER_ID);
+          await withTimeout(window.pgAds.init(PLAYGAMA_PUBLISHER_ID), Math.max(500, deadline - Date.now()), null);
           if (typeof window.pgAds.updateTargeting === 'function') {
             window.pgAds.updateTargeting({
               gameId: 'esportbos-web',
@@ -108,91 +267,148 @@ export async function initPlaygamaAds() {
         } catch (_) {}
       }
 
-      const bridge = await loadPlaygamaBridgeScript();
-      if (!bridge) return null;
+      const remainingForScript = Math.max(300, deadline - Date.now());
+      const bridge = await loadPlaygamaBridgeScript(remainingForScript);
+      if (!bridge) {
+        bridgeInitPromise = null;
+        return null;
+      }
 
       if (typeof bridge.initialize === 'function' && !bridge.__esportbosInitialized) {
-        try {
-          await bridge.initialize({
-            publisherId: PLAYGAMA_PUBLISHER_ID
-          });
-          bridge.__esportbosInitialized = true;
-        } catch (initErr) {
-          console.warn('[Playgama] Bridge init fallback:', initErr?.message || initErr);
+        const remainingForInit = Math.max(300, deadline - Date.now());
+        const initOk = await withTimeout(
+          bridge.initialize({ publisherId: PLAYGAMA_PUBLISHER_ID }).then(() => true),
+          remainingForInit,
+          false
+        );
+        if (!initOk) {
+          bridgeInitPromise = null;
+          return null;
         }
+        bridge.__esportbosInitialized = true;
       }
 
       window.__PLAYGAMA_BRIDGE_READY__ = Boolean(bridge.__esportbosInitialized);
       return bridge;
     } catch (err) {
       console.warn('[Playgama] Init warning:', err?.message || err);
+      bridgeInitPromise = null;
       return null;
     }
   })();
 
-  return bridgeInitPromise;
+  const result = await bridgeInitPromise;
+  if (!result) {
+    bridgeInitPromise = null;
+  }
+  return result;
 }
 
-function isNativeBridgePlatform(bridge) {
+function isPlaygamaRewardedSupported(bridge) {
   if (!bridge || !bridge.advertisement) return false;
   const pid = String(bridge.platform?.id || '').toLowerCase();
-  // Pada platform 'mock' atau 'qa_tool' di browser standalone, gunakan modal Playgama web
-  if (!pid || pid === 'mock' || pid === 'qa_tool' || pid === 'unsupported') {
-    return false;
-  }
-  return true;
+  if (pid === 'unsupported') return false;
+  return Boolean(bridge.advertisement.isRewardedSupported);
 }
 
-function runNativeBridgeRewarded(bridge, placement = 'start_match') {
+function isPlaygamaInterstitialSupported(bridge) {
+  if (!bridge || !bridge.advertisement) return false;
+  const pid = String(bridge.platform?.id || '').toLowerCase();
+  if (pid === 'unsupported') return false;
+  return Boolean(bridge.advertisement.isInterstitialSupported);
+}
+
+function runNativeBridgeRewarded(
+  bridge,
+  placement = 'start_match',
+  loadTimeoutMs = PLAYGAMA_LOAD_TIMEOUT_MS,
+  preExistingBodyNodes = null
+) {
   return new Promise((resolve) => {
     const adv = bridge.advertisement;
     const eventName = bridge.EVENT_NAME?.REWARDED_STATE_CHANGED || 'rewarded_state_changed';
     let rewardedReached = false;
+    let adOpened = false;
     let settled = false;
 
     const cleanup = (result) => {
       if (settled) return;
       settled = true;
+      clearTimeout(loadTimer);
       clearTimeout(safetyTimer);
       try {
         if (typeof adv.off === 'function') {
           adv.off(eventName, onStateChanged);
         }
       } catch (_) {}
+
+      if (!result.rewarded && result.reason === 'unavailable') {
+        schedulePlaygamaCleanup(preExistingBodyNodes);
+        showPlaygamaStatusToast(PLAYGAMA_UNAVAILABLE_MSG, 'warn', 4500);
+      } else {
+        hidePlaygamaStatusToast();
+        schedulePlaygamaCleanup(preExistingBodyNodes);
+      }
       resolve(result);
+    };
+
+    const failUnavailable = () => {
+      cleanup({
+        rewarded: false,
+        completed: false,
+        shown: false,
+        reason: 'unavailable',
+        message: PLAYGAMA_UNAVAILABLE_MSG,
+        source: 'playgama-bridge',
+        publisherId: PLAYGAMA_PUBLISHER_ID
+      });
     };
 
     const onStateChanged = (state) => {
       const st = String(state || '').toLowerCase();
-      if (st === 'rewarded') {
+      if (st === 'opened') {
+        adOpened = true;
+        clearTimeout(loadTimer);
+        hidePlaygamaStatusToast();
+      } else if (st === 'rewarded') {
+        adOpened = true;
         rewardedReached = true;
+        clearTimeout(loadTimer);
+        hidePlaygamaStatusToast();
       } else if (st === 'closed') {
         cleanup({
           rewarded: rewardedReached,
           completed: rewardedReached,
+          shown: adOpened,
           reason: rewardedReached ? 'rewarded' : 'closed_early',
           source: 'playgama-bridge',
           publisherId: PLAYGAMA_PUBLISHER_ID
         });
       } else if (st === 'failed') {
+        failUnavailable();
+      }
+    };
+
+    // Kalau iklan gagal load atau tidak ada iklan dalam 3 detik, tutup loading & bersihkan layar hitam/logo
+    const loadTimer = setTimeout(() => {
+      if (!adOpened) {
+        failUnavailable();
+      }
+    }, Math.max(300, loadTimeoutMs));
+
+    const safetyTimer = setTimeout(() => {
+      if (!adOpened) {
+        failUnavailable();
+      } else {
         cleanup({
-          rewarded: false,
-          completed: false,
-          reason: 'failed',
+          rewarded: rewardedReached,
+          completed: rewardedReached,
+          shown: true,
+          reason: rewardedReached ? 'rewarded' : 'closed_early',
           source: 'playgama-bridge',
           publisherId: PLAYGAMA_PUBLISHER_ID
         });
       }
-    };
-
-    const safetyTimer = setTimeout(() => {
-      cleanup({
-        rewarded: rewardedReached,
-        completed: rewardedReached,
-        reason: rewardedReached ? 'rewarded' : 'failed',
-        source: 'playgama-bridge',
-        publisherId: PLAYGAMA_PUBLISHER_ID
-      });
     }, 65000);
 
     try {
@@ -202,53 +418,77 @@ function runNativeBridgeRewarded(bridge, placement = 'start_match') {
       const maybePromise = adv.showRewarded(placement);
       if (maybePromise && typeof maybePromise.catch === 'function') {
         maybePromise.catch(() => {
-          cleanup({
-            rewarded: false,
-            completed: false,
-            reason: 'failed',
-            source: 'playgama-bridge',
-            publisherId: PLAYGAMA_PUBLISHER_ID
-          });
+          if (!adOpened) failUnavailable();
         });
       }
     } catch (_) {
-      cleanup({
-        rewarded: false,
-        completed: false,
-        reason: 'failed',
-        source: 'playgama-bridge',
-        publisherId: PLAYGAMA_PUBLISHER_ID
-      });
+      failUnavailable();
     }
   });
 }
 
-function runNativeBridgeInterstitial(bridge, placement = 'level_complete_every_3') {
+function runNativeBridgeInterstitial(
+  bridge,
+  placement = 'level_complete_every_3',
+  loadTimeoutMs = PLAYGAMA_LOAD_TIMEOUT_MS,
+  preExistingBodyNodes = null
+) {
   return new Promise((resolve) => {
     const adv = bridge.advertisement;
     const eventName = bridge.EVENT_NAME?.INTERSTITIAL_STATE_CHANGED || 'interstitial_state_changed';
+    let adOpened = false;
     let settled = false;
 
     const cleanup = (reason = 'closed') => {
       if (settled) return;
       settled = true;
+      clearTimeout(loadTimer);
       clearTimeout(safetyTimer);
       try {
         if (typeof adv.off === 'function') {
           adv.off(eventName, onStateChanged);
         }
       } catch (_) {}
-      resolve({ shown: reason !== 'failed', reason, source: 'playgama-bridge' });
+
+      const shown = reason !== 'failed' && reason !== 'unavailable';
+      if (!shown) {
+        schedulePlaygamaCleanup(preExistingBodyNodes);
+        showPlaygamaStatusToast(PLAYGAMA_UNAVAILABLE_MSG, 'warn', 4500);
+      } else {
+        hidePlaygamaStatusToast();
+        schedulePlaygamaCleanup(preExistingBodyNodes);
+      }
+
+      resolve({
+        shown,
+        reason,
+        message: shown ? undefined : PLAYGAMA_UNAVAILABLE_MSG,
+        source: 'playgama-bridge'
+      });
     };
 
     const onStateChanged = (state) => {
       const st = String(state || '').toLowerCase();
-      if (st === 'closed' || st === 'failed') {
-        cleanup(st);
+      if (st === 'opened') {
+        adOpened = true;
+        clearTimeout(loadTimer);
+        hidePlaygamaStatusToast();
+      } else if (st === 'closed') {
+        cleanup('closed');
+      } else if (st === 'failed') {
+        cleanup('unavailable');
       }
     };
 
-    const safetyTimer = setTimeout(() => cleanup('timeout'), 35000);
+    const loadTimer = setTimeout(() => {
+      if (!adOpened) {
+        cleanup('unavailable');
+      }
+    }, Math.max(300, loadTimeoutMs));
+
+    const safetyTimer = setTimeout(() => {
+      cleanup(adOpened ? 'timeout' : 'unavailable');
+    }, 35000);
 
     try {
       if (typeof adv.on === 'function') {
@@ -256,211 +496,68 @@ function runNativeBridgeInterstitial(bridge, placement = 'level_complete_every_3
       }
       const maybePromise = adv.showInterstitial(placement);
       if (maybePromise && typeof maybePromise.catch === 'function') {
-        maybePromise.catch(() => cleanup('failed'));
+        maybePromise.catch(() => {
+          if (!adOpened) cleanup('unavailable');
+        });
       }
     } catch (_) {
-      cleanup('failed');
+      cleanup('unavailable');
     }
   });
 }
 
-function showStandaloneAdModal({
-  mode = 'rewarded',
-  actionLabel = 'Memulai Pertandingan',
-  actionIcon = '📺',
-  durationSeconds = 10,
-  placement = 'start_match',
-  levelNumber = null
-} = {}) {
-  ensureSocialBarLoaded();
-
-  return new Promise((resolve) => {
-    const existing = document.getElementById('adGateOverlay');
-    if (existing) existing.remove();
-
-    const isRewarded = mode === 'rewarded';
-    const total = Math.max(1, Math.floor(Number(durationSeconds || (isRewarded ? 10 : 5))));
-    let remaining = total;
-    let settled = false;
-
-    const overlay = document.createElement('div');
-    overlay.id = 'adGateOverlay';
-    overlay.className = 'ad-gate-overlay';
-    overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-labelledby', 'adGateTitle');
-
-    const titleText = isRewarded
-      ? `${escapeHtml(actionIcon)} Playgama Rewarded Ad`
-      : `📺 Playgama Interstitial (Level ${escapeHtml(String(levelNumber || ''))})`;
-
-    const messageText = isRewarded
-      ? 'Tonton iklan sampai selesai untuk mendapatkan reward & menjalankan match'
-      : 'Jeda iklan singkat setiap 3 level selesai sebelum melanjutkan permainan';
-
-    const subText = isRewarded
-      ? `Aktivitas: <strong style="color:#f8fafc;">${escapeHtml(actionLabel)}</strong>.<br>Jika iklan ditutup di tengah jalan atau gagal, <strong>reward tidak diberikan dan match tidak berjalan</strong>.`
-      : `Level ke-<strong>${escapeHtml(String(levelNumber || 3))}</strong> selesai! Tunggu <strong>${total} detik</strong> untuk lanjut.`;
-
-    overlay.innerHTML = `
-      <div class="ad-gate-modal">
-        <div class="ad-gate-head">
-          <h3 id="adGateTitle" class="ad-gate-title">${titleText}</h3>
-          <span class="status-chip warn tabular-nums" id="adGateStatusChip">${isRewarded ? `REWARDED ${total}S` : `IKLAN ${total}S`}</span>
-        </div>
-        <div class="ad-gate-body">
-          <p class="ad-gate-message">${messageText}</p>
-          <p class="ad-gate-sub">${subText}</p>
-          <div style="font-size:11px;color:#94a3b8;margin-bottom:10px;">
-            Playgama Ad Network • Publisher ID: <code style="color:#38bdf8;">${PLAYGAMA_PUBLISHER_ID}</code> • Placement: <code style="color:#cbd5e1;">${escapeHtml(placement)}</code>
-          </div>
-          <div class="ad-gate-timer-box">
-            <div id="adGateCountdown" class="ad-gate-countdown tabular-nums">${remaining}</div>
-            <div id="adGateTimerLabel" style="font-size:12px;color:#94a3b8;">Menayangkan iklan Playgama...</div>
-            <div class="ad-gate-progress-track">
-              <div id="adGateProgressFill" class="ad-gate-progress-fill" style="width:0%;"></div>
-            </div>
-          </div>
-          <div class="ad-gate-actions">
-            ${isRewarded
-              ? '<button type="button" id="adGateCancelBtn" class="ad-gate-btn-cancel">Tutup Iklan (Tanpa Reward)</button>'
-              : ''}
-            <button type="button" id="adGateProceedBtn" class="ad-gate-btn-proceed" disabled>
-              ⏳ Tunggu ${remaining} detik...
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
-
-    document.body.appendChild(overlay);
-
-    const countdownEl = document.getElementById('adGateCountdown');
-    const timerLabelEl = document.getElementById('adGateTimerLabel');
-    const progressEl = document.getElementById('adGateProgressFill');
-    const statusChipEl = document.getElementById('adGateStatusChip');
-    const cancelBtn = document.getElementById('adGateCancelBtn');
-    const proceedBtn = document.getElementById('adGateProceedBtn');
-
-    let timerId = null;
-
-    const cleanup = (accepted, reason) => {
-      if (settled) return;
-      settled = true;
-      if (timerId) {
-        clearInterval(timerId);
-        timerId = null;
-      }
-      document.removeEventListener('keydown', onKeyDown);
-      overlay.remove();
-      resolve({
-        rewarded: accepted,
-        completed: accepted,
-        shown: true,
-        reason,
-        source: 'playgama-web',
-        publisherId: PLAYGAMA_PUBLISHER_ID
-      });
-    };
-
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape' && isRewarded) {
-        cleanup(false, 'closed_early');
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-
-    const updateUI = () => {
-      const elapsed = total - remaining;
-      const pct = Math.max(0, Math.min(100, Math.round((elapsed / total) * 100)));
-
-      if (progressEl) {
-        progressEl.style.width = `${pct}%`;
-      }
-
-      if (remaining > 0) {
-        if (countdownEl) countdownEl.textContent = String(remaining);
-        if (proceedBtn) {
-          proceedBtn.disabled = true;
-          proceedBtn.textContent = `⏳ Tunggu ${remaining} detik...`;
-        }
-      } else {
-        if (countdownEl) {
-          countdownEl.textContent = '✓';
-          countdownEl.classList.add('ready');
-        }
-        if (timerLabelEl) {
-          timerLabelEl.textContent = isRewarded
-            ? 'Iklan selesai ditonton! Klik tombol di bawah untuk klaim reward.'
-            : 'Iklan selesai! Silakan lanjutkan permainan.';
-          timerLabelEl.style.color = '#4ade80';
-        }
-        if (progressEl) {
-          progressEl.style.width = '100%';
-          progressEl.classList.add('ready');
-        }
-        if (statusChipEl) {
-          statusChipEl.textContent = isRewarded ? 'REWARD SIAP' : 'SELESAI';
-          statusChipEl.className = 'status-chip ok tabular-nums';
-        }
-        if (proceedBtn) {
-          proceedBtn.disabled = false;
-          proceedBtn.classList.add('ready');
-          proceedBtn.textContent = isRewarded ? `▶ Klaim & ${actionLabel}` : '▶ Lanjut Sekarang';
-        }
-      }
-    };
-
-    updateUI();
-
-    timerId = setInterval(() => {
-      remaining = Math.max(0, remaining - 1);
-      updateUI();
-      if (remaining <= 0 && timerId) {
-        clearInterval(timerId);
-        timerId = null;
-      }
-    }, 1000);
-
-    cancelBtn?.addEventListener('click', () => cleanup(false, 'closed_early'));
-    proceedBtn?.addEventListener('click', () => {
-      if (remaining > 0 || proceedBtn.disabled) return;
-      cleanup(true, isRewarded ? 'rewarded' : 'closed');
-    });
-  });
-}
-
 /**
- * Tampilkan iklan Playgama Rewarded.
- * HANYA mengembalikan `{ rewarded: true }` jika iklan selesai ditonton sampai habis.
- * Jika iklan gagal dimuat atau ditutup di tengah jalan -> `{ rewarded: false }`.
+ * Tampilkan iklan Playgama Rewarded HANYA saat pemain klik tombol.
+ * - Loading non-blocking (tidak memblokir dashboard / halaman).
+ * - Jika iklan gagal load atau tidak ada iklan dalam 3 detik, otomatis tutup & tampilkan
+ *   "Iklan belum tersedia, coba lagi nanti".
  */
 export async function showPlaygamaRewarded({
-  placement = 'start_match',
-  actionLabel = 'Lanjutkan',
-  actionIcon = '📺',
-  durationSeconds = 10
+  placement = 'start_match'
 } = {}) {
   if (activeRewardedPromise) return activeRewardedPromise;
 
   activeRewardedPromise = (async () => {
+    const preExistingBodyNodes =
+      typeof document !== 'undefined' && document.body
+        ? new Set(Array.from(document.body.children))
+        : null;
+    const startedAt = Date.now();
+
     try {
-      const bridge = await initPlaygamaAds();
-      if (isNativeBridgePlatform(bridge) && bridge.advertisement.isRewardedSupported) {
-        return await runNativeBridgeRewarded(bridge, placement);
+      showPlaygamaStatusToast('Memuat iklan Playgama...', 'loading');
+      const bridge = await initPlaygamaAds(PLAYGAMA_LOAD_TIMEOUT_MS);
+
+      if (!isPlaygamaRewardedSupported(bridge)) {
+        const elapsed = Date.now() - startedAt;
+        const remainingWait = Math.max(0, PLAYGAMA_LOAD_TIMEOUT_MS - elapsed);
+        if (remainingWait > 0) {
+          await new Promise((r) => setTimeout(r, remainingWait));
+        }
+        schedulePlaygamaCleanup(preExistingBodyNodes);
+        showPlaygamaStatusToast(PLAYGAMA_UNAVAILABLE_MSG, 'warn', 4500);
+        return {
+          rewarded: false,
+          completed: false,
+          shown: false,
+          reason: 'unavailable',
+          message: PLAYGAMA_UNAVAILABLE_MSG,
+          source: 'playgama-bridge',
+          publisherId: PLAYGAMA_PUBLISHER_ID
+        };
       }
-      return await showStandaloneAdModal({
-        mode: 'rewarded',
-        actionLabel,
-        actionIcon,
-        durationSeconds,
-        placement
-      });
+
+      const remainingLoadBudget = Math.max(500, PLAYGAMA_LOAD_TIMEOUT_MS - (Date.now() - startedAt));
+      return await runNativeBridgeRewarded(bridge, placement, remainingLoadBudget, preExistingBodyNodes);
     } catch (_) {
+      schedulePlaygamaCleanup(preExistingBodyNodes);
+      showPlaygamaStatusToast(PLAYGAMA_UNAVAILABLE_MSG, 'warn', 4500);
       return {
         rewarded: false,
         completed: false,
-        reason: 'failed',
+        shown: false,
+        reason: 'unavailable',
+        message: PLAYGAMA_UNAVAILABLE_MSG,
         source: 'playgama-error',
         publisherId: PLAYGAMA_PUBLISHER_ID
       };
@@ -473,31 +570,51 @@ export async function showPlaygamaRewarded({
 }
 
 /**
- * Tampilkan iklan Playgama Interstitial (dipakai tiap 3 level selesai).
+ * Tampilkan iklan Playgama Interstitial secara manual (hanya jika dipanggil eksplisit).
  */
 export async function showPlaygamaInterstitial({
-  placement = 'level_complete_every_3',
-  levelNumber = 3,
-  durationSeconds = 5
+  placement = 'level_complete_every_3'
 } = {}) {
   if (activeInterstitialPromise) return activeInterstitialPromise;
 
   activeInterstitialPromise = (async () => {
+    const preExistingBodyNodes =
+      typeof document !== 'undefined' && document.body
+        ? new Set(Array.from(document.body.children))
+        : null;
+    const startedAt = Date.now();
+
     try {
-      const bridge = await initPlaygamaAds();
-      if (isNativeBridgePlatform(bridge) && bridge.advertisement.isInterstitialSupported) {
-        return await runNativeBridgeInterstitial(bridge, placement);
+      showPlaygamaStatusToast('Memuat iklan Playgama...', 'loading');
+      const bridge = await initPlaygamaAds(PLAYGAMA_LOAD_TIMEOUT_MS);
+
+      if (!isPlaygamaInterstitialSupported(bridge)) {
+        const elapsed = Date.now() - startedAt;
+        const remainingWait = Math.max(0, PLAYGAMA_LOAD_TIMEOUT_MS - elapsed);
+        if (remainingWait > 0) {
+          await new Promise((r) => setTimeout(r, remainingWait));
+        }
+        schedulePlaygamaCleanup(preExistingBodyNodes);
+        showPlaygamaStatusToast(PLAYGAMA_UNAVAILABLE_MSG, 'warn', 4500);
+        return {
+          shown: false,
+          reason: 'unavailable',
+          message: PLAYGAMA_UNAVAILABLE_MSG,
+          source: 'playgama-bridge'
+        };
       }
-      return await showStandaloneAdModal({
-        mode: 'interstitial',
-        actionLabel: 'Lanjut',
-        actionIcon: '📺',
-        durationSeconds,
-        placement,
-        levelNumber
-      });
+
+      const remainingLoadBudget = Math.max(500, PLAYGAMA_LOAD_TIMEOUT_MS - (Date.now() - startedAt));
+      return await runNativeBridgeInterstitial(bridge, placement, remainingLoadBudget, preExistingBodyNodes);
     } catch (_) {
-      return { shown: false, reason: 'failed', source: 'playgama-error' };
+      schedulePlaygamaCleanup(preExistingBodyNodes);
+      showPlaygamaStatusToast(PLAYGAMA_UNAVAILABLE_MSG, 'warn', 4500);
+      return {
+        shown: false,
+        reason: 'unavailable',
+        message: PLAYGAMA_UNAVAILABLE_MSG,
+        source: 'playgama-error'
+      };
     } finally {
       activeInterstitialPromise = null;
     }

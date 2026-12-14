@@ -38,9 +38,7 @@ import { getLatestDailyState, refreshDailyHud } from './daily-hud.js';
 import {
   buildSolokSharePayload,
   detectSharePlatform,
-  initPlaygamaAds,
   PLAYGAMA_PUBLISHER_ID,
-  showPlaygamaInterstitial,
   showPlaygamaRewarded,
   triggerNativePlatformShare
 } from './playgama-ads.js';
@@ -423,23 +421,6 @@ function openSolokLevelCompleteModal(summary) {
 
 async function handleSolokContinue() {
   const overlay = document.getElementById('solokLevelCompleteOverlay');
-  const continueBtn = document.getElementById('btnSolokContinue');
-  const levelNum = Number(activeLevelSummary?.levelNumber || 1);
-
-  if (continueBtn) {
-    continueBtn.disabled = true;
-    continueBtn.textContent = 'Memuat...';
-  }
-
-  // Interstitial tiap 3 level sekali (Level 3, 6, 9, ...)
-  if (levelNum > 0 && levelNum % 3 === 0) {
-    await showPlaygamaInterstitial({
-      placement: 'level_complete_every_3',
-      levelNumber: levelNum,
-      durationSeconds: 5
-    });
-  }
-
   detachLiveLeaderboardListener();
   if (overlay) overlay.style.display = 'none';
 }
@@ -457,10 +438,11 @@ async function handleSolokBonusX2() {
   });
 
   if (!adRes || adRes.rewarded !== true || adRes.completed !== true) {
+    const isClosedEarly = adRes?.reason === 'closed_early';
     setSolokModalNotice(
-      adRes?.reason === 'failed'
-        ? '❌ Iklan Bonus x2 gagal dimuat. Bonus x2 tidak diberikan.'
-        : '⚠️ Iklan ditutup di tengah jalan. Tonton iklan sampai habis untuk mendapatkan Bonus x2.',
+      isClosedEarly
+        ? '⚠️ Iklan ditutup di tengah jalan. Tonton iklan sampai habis untuk mendapatkan Bonus x2.'
+        : (adRes?.message || 'Iklan belum tersedia, coba lagi nanti'),
       'warn'
     );
     return;
@@ -600,11 +582,12 @@ async function simulateMatch() {
   });
 
   if (!adRes || adRes.rewarded !== true || adRes.completed !== true) {
+    const isClosedEarly = adRes?.reason === 'closed_early';
     setMatchAdNotice(
-      adRes?.reason === 'failed'
-        ? '❌ Iklan Playgama gagal dimuat. Reward tidak diberikan dan pertandingan tidak dijalankan.'
-        : '⚠️ Iklan ditutup di tengah jalan. Reward tidak diberikan dan pertandingan tidak dijalankan.',
-      adRes?.reason === 'failed' ? 'error' : 'warn'
+      isClosedEarly
+        ? '⚠️ Iklan ditutup di tengah jalan. Reward tidak diberikan dan pertandingan tidak dijalankan.'
+        : (adRes?.message || 'Iklan belum tersedia, coba lagi nanti'),
+      isClosedEarly ? 'warn' : 'error'
     );
     return;
   }
@@ -850,7 +833,6 @@ async function loadMatchHistory() {
 }
 
 document.addEventListener('DOMContentLoaded', async function() {
-  initPlaygamaAds().catch(() => {});
   try {
     economyConfig = await loadEconomyConfig();
     const user = await getCurrentUserOnce();
