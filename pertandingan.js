@@ -35,13 +35,66 @@ import {
   startServerMatch
 } from './economy-client.js';
 import { getLatestDailyState, refreshDailyHud } from './daily-hud.js';
-import {
-  buildSolokSharePayload,
-  detectSharePlatform,
-  PLAYGAMA_PUBLISHER_ID,
-  showPlaygamaRewarded,
-  triggerNativePlatformShare
-} from './playgama-ads.js';
+
+function detectSharePlatform() {
+  if (typeof window === 'undefined') return 'web';
+  if (window.FBInstant) return 'facebook';
+  if (window.Telegram?.WebApp) return 'telegram';
+  return 'web';
+}
+
+function buildSolokSharePayload({
+  teamName = 'My Club',
+  score = 0,
+  rank = 1,
+  matchScoreText = '',
+  resultText = 'MENANG',
+  periodLabel = 'Harian',
+  referralCode = ''
+} = {}) {
+  const baseUrl = 'https://esportbos.com';
+  const shareUrl = referralCode ? `${baseUrl}/?ref=${encodeURIComponent(referralCode)}` : baseUrl;
+  const telegramBotUrl = referralCode
+    ? `https://t.me/EsportBosBot?start=${encodeURIComponent(referralCode)}`
+    : 'https://t.me/EsportBosBot';
+
+  const scoreFmt = Number(score || 0).toLocaleString('id-ID');
+  const text = `🏆 [${teamName}] baru ${resultText}${matchScoreText ? ` (${matchScoreText})` : ''} di EsportBos! Skor ${periodLabel}: ${scoreFmt} Poin (Rank #${rank}). Berani kalahkan timku? Main sekarang:`;
+
+  return {
+    text,
+    shareUrl,
+    telegramBotUrl,
+    whatsappHref: `https://wa.me/?text=${encodeURIComponent(`${text} ${shareUrl}`)}`,
+    facebookFeedHref: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}&quote=${encodeURIComponent(text)}`,
+    facebookInboxHref: `https://www.facebook.com/dialog/send?app_id=966242223397117&link=${encodeURIComponent(shareUrl)}&redirect_uri=${encodeURIComponent(shareUrl)}`,
+    telegramShareHref: `https://t.me/share/url?url=${encodeURIComponent(telegramBotUrl)}&text=${encodeURIComponent(text)}`
+  };
+}
+
+async function triggerNativePlatformShare(payload) {
+  const platform = detectSharePlatform();
+
+  if (platform === 'facebook' && window.FBInstant && typeof window.FBInstant.shareAsync === 'function') {
+    try {
+      await window.FBInstant.shareAsync({
+        intent: 'SHARE',
+        text: payload.text,
+        data: { url: payload.shareUrl }
+      });
+      return { shared: true, platform: 'facebook', method: 'fbinstant' };
+    } catch (_) {}
+  }
+
+  if (platform === 'telegram' && window.Telegram?.WebApp && typeof window.Telegram.WebApp.openTelegramLink === 'function') {
+    try {
+      window.Telegram.WebApp.openTelegramLink(payload.telegramShareHref);
+      return { shared: true, platform: 'telegram', method: 'tg_webapp' };
+    } catch (_) {}
+  }
+
+  return { shared: false, platform, method: 'links' };
+}
 
 let currentUserId = null;
 let currentTeamId = null;
@@ -391,10 +444,7 @@ function openSolokLevelCompleteModal(summary) {
   if (titleEl) titleEl.textContent = `🏆 Level Selesai — ${summary.resultText}!`;
   if (subEl) subEl.textContent = `${currentTeamName} vs ${summary.opponent} • Standar Solok Studio`;
   if (badgeEl) {
-    const isInterstitialLevel = summary.levelNumber > 0 && summary.levelNumber % 3 === 0;
-    badgeEl.textContent = isInterstitialLevel
-      ? `Level #${summary.levelNumber} (Interstitial)`
-      : `Level #${summary.levelNumber}`;
+    badgeEl.textContent = `Level #${summary.levelNumber}`;
   }
   if (matchScoreEl) matchScoreEl.textContent = `${summary.homeScore} - ${summary.awayScore}`;
   if (scoreAddedEl) scoreAddedEl.textContent = `+${Number(summary.scoreEarned || 0).toLocaleString('id-ID')} Poin`;
@@ -430,24 +480,6 @@ async function handleSolokBonusX2() {
   const bonusBtn = document.getElementById('btnSolokBonusX2');
   setSolokModalNotice('');
 
-  const adRes = await showPlaygamaRewarded({
-    placement: 'bonus_x2',
-    actionLabel: 'Klaim Bonus x2',
-    actionIcon: '🎁',
-    durationSeconds: 10
-  });
-
-  if (!adRes || adRes.rewarded !== true || adRes.completed !== true) {
-    const isClosedEarly = adRes?.reason === 'closed_early';
-    setSolokModalNotice(
-      isClosedEarly
-        ? '⚠️ Iklan ditutup di tengah jalan. Tonton iklan sampai habis untuk mendapatkan Bonus x2.'
-        : (adRes?.message || 'Iklan belum tersedia, coba lagi nanti'),
-      'warn'
-    );
-    return;
-  }
-
   if (bonusBtn) {
     bonusBtn.disabled = true;
     bonusBtn.textContent = '⏳ Memproses Bonus x2...';
@@ -456,7 +488,6 @@ async function handleSolokBonusX2() {
   try {
     const resp = await claimServerMatchBonusX2({
       matchId: activeLevelSummary.matchId,
-      adCompleted: true,
       teamName: currentTeamName
     });
 
@@ -573,25 +604,6 @@ async function simulateMatch() {
 
   setMatchAdNotice('');
 
-  // WAJIB tonton iklan Playgama Rewarded sampai selesai dulu!
-  const adRes = await showPlaygamaRewarded({
-    placement: 'start_match',
-    actionLabel: 'Mulai Pertandingan',
-    actionIcon: '⚔️',
-    durationSeconds: 10
-  });
-
-  if (!adRes || adRes.rewarded !== true || adRes.completed !== true) {
-    const isClosedEarly = adRes?.reason === 'closed_early';
-    setMatchAdNotice(
-      isClosedEarly
-        ? '⚠️ Iklan ditutup di tengah jalan. Reward tidak diberikan dan pertandingan tidak dijalankan.'
-        : (adRes?.message || 'Iklan belum tersedia, coba lagi nanti'),
-      isClosedEarly ? 'warn' : 'error'
-    );
-    return;
-  }
-
   const btn = document.getElementById('simulateButton');
   btn.disabled = true;
   btn.textContent = '⚽ Memverifikasi Waktu Server...';
@@ -629,9 +641,7 @@ async function simulateMatch() {
   let startRes;
   try {
     startRes = await startServerMatch({
-      teamId: currentTeamId,
-      adCompleted: true,
-      publisherId: PLAYGAMA_PUBLISHER_ID
+      teamId: currentTeamId
     });
   } catch (err) {
     setMatchAdNotice(`⚠️ ${err.message || 'Server menolak memulai pertandingan.'}`, 'error');
@@ -682,7 +692,6 @@ async function simulateMatch() {
       result,
       opponent: randomOpponent,
       matchId: serverMatch.matchId,
-      adCompleted: true,
       teamName: currentTeamName
     });
   } catch (err) {

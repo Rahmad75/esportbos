@@ -1756,14 +1756,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     }
   }
 
-  async function startMatch(authUser: AuthUser, body: Record<string, unknown> = {}, reqMeta: RequestMetaInput = {}) {
-    if (body?.adCompleted !== true) {
-      throw createHttpError(
-        400,
-        'Tonton iklan Rewarded Playgama sampai habis terlebih dahulu untuk memulai pertandingan dan mendapatkan reward.',
-        'REWARDED_AD_REQUIRED'
-      );
-    }
+  async function startMatch(authUser: AuthUser, _body: Record<string, unknown> = {}, reqMeta: RequestMetaInput = {}) {
     try {
       await ensureDailyLoopSchemaOnce();
       const cfg = loadConfig();
@@ -1903,13 +1896,6 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
   }
 
   async function claimMatchReward(authUser: AuthUser, body: Record<string, unknown> = {}, reqMeta: RequestMetaInput = {}) {
-    if (body?.adCompleted !== true) {
-      throw createHttpError(
-        400,
-        'Iklan Rewarded belum selesai ditonton. Reward pertandingan dibatalkan.',
-        'REWARDED_AD_REQUIRED'
-      );
-    }
     try {
       await ensureReferralSchemaOnce();
       await ensureDailyLoopSchemaOnce();
@@ -6860,13 +6846,6 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     body: Record<string, unknown> = {},
     reqMeta: RequestMetaInput = {}
   ) {
-    if (body?.adCompleted !== true) {
-      throw createHttpError(
-        400,
-        'Tonton iklan Rewarded Playgama sampai habis untuk mengklaim Bonus x2.',
-        'REWARDED_AD_REQUIRED'
-      );
-    }
     const matchId = String(body?.matchId || '').trim().slice(0, 128);
     if (!matchId) {
       throw createHttpError(400, 'Match ID wajib diisi untuk Bonus x2.', 'MISSING_MATCH_ID');
@@ -6940,7 +6919,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           saldo_sebelum: beforeCurrency,
           saldo_sesudah: afterCurrency,
           ref_id: matchId,
-          keterangan: `Bonus x2 Playgama Rewarded Ad (Match ${matchId} vs ${matchRow.opponent})`
+          keterangan: `Bonus x2 Reward Pertandingan (Match ${matchId} vs ${matchRow.opponent})`
         });
 
         return {
