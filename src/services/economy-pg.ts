@@ -6846,7 +6846,8 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     body: Record<string, unknown> = {},
     reqMeta: RequestMetaInput = {}
   ) {
-    const matchId = String(body?.matchId || '').trim().slice(0, 128);
+    const rawMatchId = body?.matchId ?? body?.match_id ?? '';
+    const matchId = typeof rawMatchId === 'string' ? rawMatchId.trim().slice(0, 128) : '';
     if (!matchId) {
       throw createHttpError(400, 'Match ID wajib diisi untuk Bonus x2.', 'MISSING_MATCH_ID');
     }
@@ -6875,7 +6876,19 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         }
 
         const bonusList = Array.isArray(sec.bonusX2MatchIds) ? sec.bonusX2MatchIds : [];
-        if (bonusList.includes(matchId)) {
+        const [existingBonusLedger] = await tx
+          .select({ id: ledger.id })
+          .from(ledger)
+          .where(
+            and(
+              eq(ledger.userId, authUser.uid),
+              eq(ledger.kategori, 'match_bonus_x2'),
+              eq(ledger.refId, matchId)
+            )
+          )
+          .limit(1);
+
+        if (bonusList.includes(matchId) || existingBonusLedger) {
           throw createHttpError(409, 'Bonus x2 untuk pertandingan ini sudah pernah diklaim.', 'BONUS_X2_ALREADY_CLAIMED');
         }
 

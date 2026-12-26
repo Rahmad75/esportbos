@@ -475,10 +475,41 @@ async function handleSolokContinue() {
   if (overlay) overlay.style.display = 'none';
 }
 
+let isBonusX2InFlight = false;
+
 async function handleSolokBonusX2() {
-  if (!activeLevelSummary || activeLevelSummary.bonusX2Claimed) return;
+  if (!activeLevelSummary || activeLevelSummary.bonusX2Claimed || isBonusX2InFlight) return;
   const bonusBtn = document.getElementById('btnSolokBonusX2');
+  isBonusX2InFlight = true;
   setSolokModalNotice('');
+
+  if (bonusBtn) {
+    bonusBtn.disabled = true;
+    bonusBtn.textContent = 'Memuat iklan...';
+  }
+
+  let rewarded = false;
+  try {
+    if (typeof window.showPlaygamaRewarded === 'function') {
+      rewarded = (await window.showPlaygamaRewarded()) === true;
+    } else {
+      console.log('[PlaygamaAd] window.showPlaygamaRewarded not available');
+      rewarded = false;
+    }
+  } catch (adErr) {
+    console.log('[PlaygamaAd] showPlaygamaRewarded threw:', adErr?.message || adErr);
+    rewarded = false;
+  }
+
+  if (!rewarded) {
+    setSolokModalNotice('Iklan belum tersedia, coba lagi nanti.', 'warn');
+    if (bonusBtn) {
+      bonusBtn.disabled = false;
+      bonusBtn.textContent = '🎁 Bonus x2';
+    }
+    isBonusX2InFlight = false;
+    return;
+  }
 
   if (bonusBtn) {
     bonusBtn.disabled = true;
@@ -526,6 +557,8 @@ async function handleSolokBonusX2() {
       bonusBtn.disabled = false;
       bonusBtn.textContent = '🎁 Bonus x2';
     }
+  } finally {
+    isBonusX2InFlight = false;
   }
 }
 
