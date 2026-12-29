@@ -7,7 +7,7 @@
     <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
     <link rel="manifest" href="site.webmanifest">
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>EsportBos - Solitaire Nusantara</title>
     <meta name="description" content="Mainkan Solitaire Nusantara langsung di EsportBos dan raih +2% Energi serta skor tertinggi di Leaderboard.">
     <style>
@@ -18,28 +18,28 @@
             margin: 0;
             padding: 0;
             width: 100%;
+            width: 100dvw;
+            max-width: 100dvw;
             height: 100vh;
             height: 100dvh;
             overflow: hidden;
             background: #0f172a;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            display: flex;
-            flex-direction: column;
         }
         .mgp-topbar {
-            flex: 0 0 48px;
             height: 48px;
             width: 100%;
+            width: 100dvw;
+            max-width: 100dvw;
             background: #0f4c81;
             color: #ffffff;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 8px;
-            padding: 0 10px;
+            padding: 0 8px;
             margin: 0;
             border-bottom: 1px solid rgba(255, 255, 255, 0.16);
-            z-index: 10;
         }
         .mgp-back {
             display: inline-flex;
@@ -61,6 +61,7 @@
         }
         .mgp-title {
             margin: 0;
+            min-width: 0;
             font-size: 15px;
             font-weight: 700;
             color: #ffffff;
@@ -88,6 +89,8 @@
         .mgp-iframe {
             display: block;
             width: 100%;
+            width: 100dvw;
+            max-width: 100dvw;
             height: calc(100vh - 48px);
             height: calc(100dvh - 48px);
             margin: 0;
