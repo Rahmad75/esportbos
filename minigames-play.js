@@ -30,6 +30,7 @@ let isProcessingRescueAd = false;
 let lastScore = 0;
 let lastRank = 0;
 let rescueToastTimer = null;
+let signalBannerTimer = null;
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -55,15 +56,29 @@ function updateEnergyBadge() {
 }
 
 function syncAdminTestButton() {
-  const btn = document.getElementById('btnMgpTestWin');
-  if (!btn) return;
-  if (isAdminUser) {
-    btn.hidden = false;
-    btn.style.display = 'inline-flex';
-  } else {
-    btn.hidden = true;
-    btn.style.display = 'none';
-  }
+  const ids = ['btnMgpTestWin', 'btnMgpTestRescue'];
+  ids.forEach((id) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    if (isAdminUser) {
+      btn.hidden = false;
+      btn.style.display = 'inline-flex';
+    } else {
+      btn.hidden = true;
+      btn.style.display = 'none';
+    }
+  });
+}
+
+function showSignalBanner(text, kind = 'ok') {
+  const el = document.getElementById('mgpSignalBar');
+  if (!el) return;
+  el.textContent = text;
+  el.className = `mgp-signal-bar is-open is-${kind}`;
+  clearTimeout(signalBannerTimer);
+  signalBannerTimer = setTimeout(() => {
+    el.className = 'mgp-signal-bar';
+  }, 10000);
 }
 
 function showRescueToast(text) {
@@ -277,9 +292,11 @@ async function handleRescueRequest(kind) {
         { type: 'SOLITAIRE_RESCUE_GRANTED', kind },
         SOLITAIRE_ORIGIN
       );
+      showSignalBanner(`Sinyal dikirim: SOLITAIRE_RESCUE_GRANTED (kind: ${String(kind || '-')})`, 'ok');
     }
   } else {
-    showRescueToast('Iklan belum tersedia, coba lagi');
+    showRescueToast('Iklan belum tersedia');
+    showSignalBanner('Iklan belum tersedia', 'reject');
   }
 }
 
@@ -450,8 +467,14 @@ async function handleWatchAdAndClaim() {
 }
 
 function triggerSolitaireWinSignal(rawScore, rawTime) {
-  if (winHandledForSession) return;
-  if (!Number.isFinite(rawScore) || !Number.isFinite(rawTime)) return;
+  if (winHandledForSession) {
+    showSignalBanner('Sinyal masuk: SOLITAIRE_WIN (sudah diproses di sesi ini)', 'ok');
+    return;
+  }
+  if (!Number.isFinite(rawScore) || !Number.isFinite(rawTime)) {
+    showSignalBanner(`Sinyal ditolak: score/timeSeconds tidak valid (${String(rawScore)}, ${String(rawTime)})`, 'reject');
+    return;
+  }
 
   const score = Math.max(0, Math.min(50000, Math.round(rawScore)));
   const timeSeconds = Math.max(1, Math.min(86400, Math.round(rawTime)));
@@ -461,21 +484,43 @@ function triggerSolitaireWinSignal(rawScore, rawTime) {
 }
 
 function onIframeMessage(event) {
-  if (event.origin !== SOLITAIRE_ORIGIN) return;
-  const iframe = document.getElementById('solitaireFrame');
-  if (!iframe || !iframe.contentWindow || event.source !== iframe.contentWindow) return;
-
   const data = event.data;
-  if (!data || typeof data !== 'object') return;
+  const msgType = data && typeof data === 'object' && 'type' in data ? String(data.type) : '';
 
-  if (data.type === 'SOLITAIRE_RESCUE') {
+  if (event.origin !== SOLITAIRE_ORIGIN) {
+    if (event.source === window) return;
+    const typeInfo = msgType ? ` [type: ${msgType}]` : '';
+    showSignalBanner(
+      `Sinyal ditolak: origin tidak cocok (${event.origin || 'kosong'})${typeInfo}`,
+      'reject'
+    );
+    return;
+  }
+
+  const iframe = document.getElementById('solitaireFrame');
+  if (!iframe || !iframe.contentWindow || event.source !== iframe.contentWindow) {
+    showSignalBanner('Sinyal ditolak: sumber bukan iframe Solitaire', 'reject');
+    return;
+  }
+
+  if (!data || typeof data !== 'object' || !msgType) {
+    showSignalBanner('Sinyal ditolak: format pesan tidak memiliki type', 'reject');
+    return;
+  }
+
+  if (msgType === 'SOLITAIRE_RESCUE') {
+    showSignalBanner(`Sinyal masuk: ${msgType}`, 'ok');
     handleRescueRequest(data.kind);
     return;
   }
 
-  if (data.type === 'SOLITAIRE_WIN') {
+  if (msgType === 'SOLITAIRE_WIN') {
+    showSignalBanner(`Sinyal masuk: ${msgType}`, 'ok');
     triggerSolitaireWinSignal(Number(data.score), Number(data.timeSeconds));
+    return;
   }
+
+  showSignalBanner(`Sinyal ditolak: type tidak cocok (${msgType})`, 'reject');
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -487,7 +532,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('btnMgpShare')?.addEventListener('click', handleShare);
   document.getElementById('btnMgpTestWin')?.addEventListener('click', () => {
     if (!isAdminUser) return;
-    triggerSolitaireWinSignal(500, 180);
+    showSignalBanner('Sinyal masuk: SOLITAIRE_WIN (tes admin)', 'ok');
+    triggerSolitaireWinSignal(7203, 106);
+  });
+  document.getElementById('btnMgpTestRescue')?.addEventListener('click', () => {
+    if (!isAdminUser) return;
+    showSignalBanner('Sinyal masuk: SOLITAIRE_RESCUE (tes admin: reshuffle)', 'ok');
+    handleRescueRequest('reshuffle');
   });
 
   try {
