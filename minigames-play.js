@@ -10,8 +10,11 @@ import {
   fetchSolitaireLeaderboard
 } from './economy-client.js?v=20261229e';
 
-const SOLITAIRE_ORIGIN = 'https://solitaire-nusantara.vercel.app';
 const SOLITAIRE_URL = 'https://solitaire-nusantara.vercel.app/';
+const ALLOWED_SOLITAIRE_ORIGINS = [
+  'https://solitaire-nusantara.vercel.app',
+  'https://eighth-thought-94cnq.firebaseapp.com'
+];
 const SHARE_URL = 'https://esportbos.com/minigames.html';
 
 let currentTeamName = 'EsportBos Club';
@@ -267,7 +270,7 @@ async function handleShare() {
   setWinMsg(ok ? 'Link disalin' : 'Salin manual: esportbos.com/minigames.html', ok ? 'success' : 'warn');
 }
 
-async function handleRescueRequest(kind) {
+async function handleRescueRequest(kind, targetOrigin = 'https://solitaire-nusantara.vercel.app') {
   if (isProcessingRescueAd) return;
   isProcessingRescueAd = true;
 
@@ -287,12 +290,15 @@ async function handleRescueRequest(kind) {
 
   if (rewarded) {
     const iframe = document.getElementById('solitaireFrame');
+    const safeTargetOrigin = ALLOWED_SOLITAIRE_ORIGINS.includes(targetOrigin)
+      ? targetOrigin
+      : 'https://solitaire-nusantara.vercel.app';
     if (iframe && iframe.contentWindow) {
       iframe.contentWindow.postMessage(
         { type: 'SOLITAIRE_RESCUE_GRANTED', kind },
-        SOLITAIRE_ORIGIN
+        safeTargetOrigin
       );
-      showSignalBanner(`Sinyal dikirim: SOLITAIRE_RESCUE_GRANTED (kind: ${String(kind || '-')})`, 'ok');
+      showSignalBanner(`Sinyal dikirim: SOLITAIRE_RESCUE_GRANTED -> ${safeTargetOrigin} (kind: ${String(kind || '-')})`, 'ok');
     }
   } else {
     showRescueToast('Iklan belum tersedia');
@@ -487,7 +493,7 @@ function onIframeMessage(event) {
   const data = event.data;
   const msgType = data && typeof data === 'object' && 'type' in data ? String(data.type) : '';
 
-  if (event.origin !== SOLITAIRE_ORIGIN) {
+  if (!ALLOWED_SOLITAIRE_ORIGINS.includes(event.origin)) {
     if (event.source === window) return;
     const typeInfo = msgType ? ` [type: ${msgType}]` : '';
     showSignalBanner(
@@ -499,7 +505,11 @@ function onIframeMessage(event) {
 
   const iframe = document.getElementById('solitaireFrame');
   if (!iframe || !iframe.contentWindow || event.source !== iframe.contentWindow) {
-    showSignalBanner('Sinyal ditolak: sumber bukan iframe Solitaire', 'reject');
+    const typeInfo = msgType ? ` [type: ${msgType}]` : '';
+    showSignalBanner(
+      `Sinyal ditolak: sumber bukan iframe Solitaire (${event.origin})${typeInfo}`,
+      'reject'
+    );
     return;
   }
 
@@ -509,13 +519,13 @@ function onIframeMessage(event) {
   }
 
   if (msgType === 'SOLITAIRE_RESCUE') {
-    showSignalBanner(`Sinyal masuk: ${msgType}`, 'ok');
-    handleRescueRequest(data.kind);
+    showSignalBanner(`Sinyal masuk: ${msgType} (${event.origin})`, 'ok');
+    handleRescueRequest(data.kind, event.origin);
     return;
   }
 
   if (msgType === 'SOLITAIRE_WIN') {
-    showSignalBanner(`Sinyal masuk: ${msgType}`, 'ok');
+    showSignalBanner(`Sinyal masuk: ${msgType} (${event.origin})`, 'ok');
     triggerSolitaireWinSignal(Number(data.score), Number(data.timeSeconds));
     return;
   }
