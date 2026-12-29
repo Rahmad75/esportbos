@@ -7309,7 +7309,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
 
   async function finishSolitaireSession(
     authUser: AuthUser,
-    body: { sessionId?: string; teamName?: string },
+    body: { sessionId?: string; score?: number; timeSeconds?: number; teamName?: string },
     metaInput: RequestMetaInput
   ) {
     if (!isDatabaseConfigured()) {
@@ -7351,9 +7351,19 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           if (rawElapsed < SOLITAIRE_MIN_ELAPSED_SEC) {
             throw createHttpError(400, 'Waktu permainan terlalu singkat untuk divalidasi.', 'GAME_TOO_FAST');
           }
-          elapsedSec = Math.max(SOLITAIRE_MIN_ELAPSED_SEC, Math.min(86400, rawElapsed));
-          const timeBonus = Math.max(0, SOLITAIRE_PAR_SECONDS - Math.min(SOLITAIRE_PAR_SECONDS, elapsedSec));
-          savedScore = SOLITAIRE_BASE_WIN_SCORE + timeBonus;
+
+          const hasClientTime = body?.timeSeconds !== undefined && Number.isFinite(Number(body.timeSeconds));
+          elapsedSec = hasClientTime
+            ? Math.max(1, Math.min(86400, Math.round(Number(body.timeSeconds))))
+            : Math.max(SOLITAIRE_MIN_ELAPSED_SEC, Math.min(86400, rawElapsed));
+
+          const hasClientScore = body?.score !== undefined && Number.isFinite(Number(body.score));
+          if (hasClientScore) {
+            savedScore = Math.max(0, Math.min(50000, Math.round(Number(body.score))));
+          } else {
+            const timeBonus = Math.max(0, SOLITAIRE_PAR_SECONDS - Math.min(SOLITAIRE_PAR_SECONDS, elapsedSec));
+            savedScore = SOLITAIRE_BASE_WIN_SCORE + timeBonus;
+          }
 
           session.won = true;
           session.completedAtMs = nowMs;

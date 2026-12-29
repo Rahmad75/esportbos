@@ -214,61 +214,16 @@
                 <div class="sol-energy-readout tabular-nums" id="solTopEnergy">⚡ --/100</div>
             </header>
 
-            <!-- Compact Stats + Action Controls -->
-            <div class="sol-hud-row">
-                <div class="sol-hud-stats">
-                    <div class="sol-stat-box">
-                        <span class="sol-stat-lbl">Skor</span>
-                        <strong id="solScoreVal" class="tabular-nums">0</strong>
-                    </div>
-                    <div class="sol-stat-box">
-                        <span class="sol-stat-lbl">Waktu</span>
-                        <strong id="solTimerVal" class="tabular-nums">00:00</strong>
-                    </div>
-                    <div class="sol-stat-box">
-                        <span class="sol-stat-lbl">Bonus</span>
-                        <strong id="solBonusVal" class="tabular-nums">600</strong>
-                    </div>
-                </div>
-                <div class="sol-hud-actions">
-                    <button type="button" class="sol-ctrl-btn" id="btnSolUndo" title="Batalkan langkah terakhir">↶ Undo</button>
-                    <button type="button" class="sol-ctrl-btn sol-ctrl-btn--primary" id="btnSolNewGame">↻ Game Baru</button>
-                    <button type="button" class="sol-ctrl-btn sol-ctrl-btn--icon" id="btnSolMute" title="Suara" aria-label="Toggle suara">🔊</button>
-                </div>
+            <div class="sol-iframe-wrap" aria-label="Area permainan Solitaire Nusantara">
+                <iframe
+                    id="solitaireIframe"
+                    class="sol-iframe"
+                    src="about:blank"
+                    title="Solitaire Nusantara"
+                    allow="autoplay; fullscreen; clipboard-write"
+                    referrerpolicy="strict-origin-when-cross-origin"
+                ></iframe>
             </div>
-
-            <div class="sol-notice-bar" id="solNoticeBar" style="display:none;"></div>
-
-            <!-- Playable Board (Bright Nusantara Felt + Uniform Cards) -->
-            <section class="sol-board-wrap" aria-label="Papan Solitaire Nusantara">
-                <div class="sol-top-piles">
-                    <div class="sol-pile-group">
-                        <button type="button" class="sol-slot sol-stock-slot" id="solStockSlot" aria-label="Tumpukan ambil kartu"></button>
-                        <div class="sol-slot sol-waste-slot" id="solWasteSlot" aria-label="Kartu terbuka"></div>
-                    </div>
-                    <div class="sol-spacer-slot" aria-hidden="true"></div>
-                    <div class="sol-foundations-group" id="solFoundationsRow">
-                        <div class="sol-slot sol-foundation-slot" data-foundation="0" aria-label="Foundation Sekop"></div>
-                        <div class="sol-slot sol-foundation-slot" data-foundation="1" aria-label="Foundation Hati"></div>
-                        <div class="sol-slot sol-foundation-slot" data-foundation="2" aria-label="Foundation Wajik"></div>
-                        <div class="sol-slot sol-foundation-slot" data-foundation="3" aria-label="Foundation Keriting"></div>
-                    </div>
-                </div>
-
-                <div class="sol-tableau-row" id="solTableauRow">
-                    <div class="sol-col" data-col="0"></div>
-                    <div class="sol-col" data-col="1"></div>
-                    <div class="sol-col" data-col="2"></div>
-                    <div class="sol-col" data-col="3"></div>
-                    <div class="sol-col" data-col="4"></div>
-                    <div class="sol-col" data-col="5"></div>
-                    <div class="sol-col" data-col="6"></div>
-                </div>
-
-                <div class="sol-autocomplete-wrap" id="solAutoCompleteWrap" style="display:none;">
-                    <button type="button" class="sol-autocomplete-btn" id="btnSolAutoComplete">✨ Selesaikan Otomatis</button>
-                </div>
-            </section>
 
             <!-- Leaderboard Shortcut + Full Leaderboard Section Below Game -->
             <div class="sol-lb-jump-row">

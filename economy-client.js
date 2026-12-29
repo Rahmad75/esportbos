@@ -140,8 +140,11 @@ export async function startSolitaireSession() {
   return economyRequest('/api/minigames/solitaire/start', 'POST', {});
 }
 
-export async function finishSolitaireSession({ sessionId, teamName = '' }) {
-  return economyRequest('/api/minigames/solitaire/finish', 'POST', { sessionId, teamName });
+export async function finishSolitaireSession({ sessionId, score, timeSeconds, teamName = '' }) {
+  const payload = { sessionId, teamName };
+  if (Number.isFinite(Number(score))) payload.score = Math.round(Number(score));
+  if (Number.isFinite(Number(timeSeconds))) payload.timeSeconds = Math.round(Number(timeSeconds));
+  return economyRequest('/api/minigames/solitaire/finish', 'POST', payload);
 }
 
 export async function fetchSolitaireLeaderboard(period = 'daily') {
