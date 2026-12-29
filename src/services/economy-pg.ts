@@ -118,6 +118,7 @@ interface SecurityState {
   minigames?: {
     solitaireClaimsDate: string;
     solitaireClaimsToday: number;
+    solitaireLastClaimAtMs?: number;
     solitaireSessions: Array<{
       sessionId: string;
       startedAtMs: number;
@@ -126,8 +127,12 @@ interface SecurityState {
       score?: number;
       elapsedSec?: number;
       energyClaimed?: boolean;
+      leaderboardOnly?: boolean;
+      matchId?: string | null;
     }>;
     solitaireClaimedSessionIds: string[];
+    solitaireClaimedMatchIds?: string[];
+    solitaireRecordedWinMatchIds?: string[];
     solitaireLeaderboard?: {
       dailyKey: string;
       dailyBestScore: number;
@@ -508,10 +513,14 @@ function normalizeSecurity(raw: unknown): SecurityState {
 
 const MIN_MATCH_ENERGY = 40;
 const SOLITAIRE_MAX_CLAIMS_PER_DAY = 20;
-const SOLITAIRE_ENERGY_REWARD = 2;
+const SOLITAIRE_ENERGY_REWARD = 2; // Klaim tertunda lama tetap +2%
+const SOLITAIRE_REWARDED_ENERGY_REWARD = 3; // Klaim baru format "rewarded" = +3%
+const SOLITAIRE_BANNER_ENERGY_REWARD = 1; // Klaim baru format "banner" = +1%
+const SOLITAIRE_CLAIM_COOLDOWN_SEC = 120; // Jeda 120 detik antar klaim energi
 const SOLITAIRE_PAR_SECONDS = 600;
 const SOLITAIRE_BASE_WIN_SCORE = 520;
 const SOLITAIRE_MIN_ELAPSED_SEC = 5;
+const SOLITAIRE_MATCH_ID_RE = /^[a-zA-Z0-9._:-]{3,120}$/;
 
 function normalizeMinigamesState(raw: unknown): NonNullable<SecurityState['minigames']> {
   const m = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
@@ -525,7 +534,9 @@ function normalizeMinigamesState(raw: unknown): NonNullable<SecurityState['minig
       won: Boolean(item.won),
       score: Number.isFinite(Number(item.score)) ? Math.max(0, Math.floor(Number(item.score))) : 0,
       elapsedSec: Number.isFinite(Number(item.elapsedSec)) ? Math.max(0, Math.floor(Number(item.elapsedSec))) : 0,
-      energyClaimed: Boolean(item.energyClaimed)
+      energyClaimed: Boolean(item.energyClaimed),
+      leaderboardOnly: Boolean(item.leaderboardOnly),
+      matchId: typeof item.matchId === 'string' && item.matchId.trim() ? item.matchId.trim().slice(0, 120) : null
     }))
     .filter((item) => item.sessionId.length > 0 && item.startedAtMs > 0)
     .slice(-40);
@@ -539,9 +550,18 @@ function normalizeMinigamesState(raw: unknown): NonNullable<SecurityState['minig
     solitaireClaimsToday: Number.isFinite(Number(m.solitaireClaimsToday))
       ? Math.max(0, Math.floor(Number(m.solitaireClaimsToday)))
       : 0,
+    solitaireLastClaimAtMs: Number.isFinite(Number(m.solitaireLastClaimAtMs))
+      ? Math.max(0, Math.floor(Number(m.solitaireLastClaimAtMs)))
+      : 0,
     solitaireSessions: sessions,
     solitaireClaimedSessionIds: Array.isArray(m.solitaireClaimedSessionIds)
-      ? m.solitaireClaimedSessionIds.map(String).filter(Boolean).slice(-80)
+      ? m.solitaireClaimedSessionIds.map(String).filter(Boolean).slice(-200)
+      : [],
+    solitaireClaimedMatchIds: Array.isArray(m.solitaireClaimedMatchIds)
+      ? m.solitaireClaimedMatchIds.map(String).filter(Boolean).slice(-200)
+      : [],
+    solitaireRecordedWinMatchIds: Array.isArray(m.solitaireRecordedWinMatchIds)
+      ? m.solitaireRecordedWinMatchIds.map(String).filter(Boolean).slice(-200)
       : [],
     solitaireLeaderboard: rawLb
       ? {
@@ -7227,7 +7247,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
   function buildPendingSolitaireClaims(mg: ReturnType<typeof normalizeMinigamesState>) {
     const claimedSet = new Set(mg.solitaireClaimedSessionIds || []);
     return (mg.solitaireSessions || [])
-      .filter((s) => s && s.won && !s.energyClaimed && !claimedSet.has(s.sessionId))
+      .filter((s) => s && s.won && !s.energyClaimed && !s.leaderboardOnly && !claimedSet.has(s.sessionId))
       .sort((a, b) => Number(b.completedAtMs || b.startedAtMs || 0) - Number(a.completedAtMs || a.startedAtMs || 0))
       .map((s) => ({
         sessionId: s.sessionId,
@@ -7452,10 +7472,10 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         });
         const claimedSet = new Set(mg.solitaireClaimedSessionIds || []);
         const pendingSessions = mg.solitaireSessions.filter(
-          (s) => s.won && !s.energyClaimed && !claimedSet.has(s.sessionId)
+          (s) => s.won && !s.energyClaimed && !s.leaderboardOnly && !claimedSet.has(s.sessionId)
         );
         const otherSessions = mg.solitaireSessions.filter(
-          (s) => !(s.won && !s.energyClaimed && !claimedSet.has(s.sessionId))
+          (s) => !(s.won && !s.energyClaimed && !s.leaderboardOnly && !claimedSet.has(s.sessionId))
         );
         mg.solitaireSessions = [...pendingSessions.slice(-20), ...otherSessions.slice(-20)];
         sec.minigames = mg;
@@ -7475,7 +7495,8 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           energy: round2(Number(row.energy ?? maxEnergy)),
           maxEnergy,
           claimsToday: mg.solitaireClaimsToday,
-          maxClaimsPerDay: null,
+          maxClaimsPerDay: SOLITAIRE_MAX_CLAIMS_PER_DAY,
+          cooldownSec: SOLITAIRE_CLAIM_COOLDOWN_SEC,
           isAdmin: isAllowedAdminEmail(authUser.email, cfg)
         };
       });
@@ -7625,7 +7646,14 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
 
   async function claimSolitaireWin(
     authUser: AuthUser,
-    body: { sessionId?: string; score?: number; timeSeconds?: number; teamName?: string },
+    body: {
+      sessionId?: string;
+      score?: number;
+      timeSeconds?: number;
+      teamName?: string;
+      matchId?: string;
+      recordOnly?: boolean;
+    },
     metaInput: RequestMetaInput
   ) {
     if (!isDatabaseConfigured()) {
@@ -7635,6 +7663,12 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     if (!sessionId || !/^SOL-\d+-[A-F0-9]+$/i.test(sessionId)) {
       throw createHttpError(400, 'ID sesi Solitaire tidak valid.', 'INVALID_SESSION_ID');
     }
+
+    const rawMatchId = typeof body?.matchId === 'string' ? body.matchId.trim() : '';
+    if (rawMatchId && !SOLITAIRE_MATCH_ID_RE.test(rawMatchId)) {
+      throw createHttpError(400, 'matchId Solitaire tidak valid.', 'INVALID_MATCH_ID');
+    }
+    const isLeaderboardOnlyMatch = Boolean(rawMatchId && body?.recordOnly === true);
 
     const rawScore = Number(body?.score);
     const rawTime = Number(body?.timeSeconds);
@@ -7673,6 +7707,11 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           mg.solitaireClaimsToday = 0;
         }
 
+        const recordedMatchIds = mg.solitaireRecordedWinMatchIds || [];
+        if (rawMatchId && recordedMatchIds.includes(rawMatchId)) {
+          throw createHttpError(409, 'Skor untuk matchId ini sudah tersimpan di Leaderboard.', 'MATCH_ALREADY_RECORDED');
+        }
+
         const session = mg.solitaireSessions.find((s) => s.sessionId === sessionId);
         if (!session) {
           throw createHttpError(404, 'Sesi main Solitaire tidak ditemukan.', 'SESSION_NOT_FOUND');
@@ -7701,15 +7740,28 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         const isAdminReq = isAllowedAdminEmail(authUser.email, cfg);
         if (!session.won) {
           const rawElapsed = Math.floor((nowMs - Number(session.startedAtMs || nowMs)) / 1000);
-          if (!isAdminReq && rawElapsed < SOLITAIRE_MIN_ELAPSED_SEC) {
-            throw createHttpError(400, 'Waktu permainan terlalu singkat untuk divalidasi.', 'GAME_TOO_FAST');
+          if (!isAdminReq) {
+            if (isLeaderboardOnlyMatch) {
+              if (elapsedSec < SOLITAIRE_MIN_ELAPSED_SEC) {
+                throw createHttpError(400, 'Waktu permainan terlalu singkat untuk divalidasi.', 'GAME_TOO_FAST');
+              }
+            } else if (rawElapsed < SOLITAIRE_MIN_ELAPSED_SEC) {
+              throw createHttpError(400, 'Waktu permainan terlalu singkat untuk divalidasi.', 'GAME_TOO_FAST');
+            }
           }
 
           session.won = true;
           session.energyClaimed = false;
+          session.leaderboardOnly = isLeaderboardOnlyMatch;
+          session.matchId = rawMatchId || null;
           session.completedAtMs = nowMs;
           session.score = savedScore;
           session.elapsedSec = elapsedSec;
+
+          if (rawMatchId) {
+            recordedMatchIds.push(rawMatchId);
+            mg.solitaireRecordedWinMatchIds = recordedMatchIds.slice(-200);
+          }
 
           const prevLb = mg.solitaireLeaderboard || {
             dailyKey: londonInfo.londonDate,
@@ -7760,7 +7812,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         const maxEnergy = Math.max(10, Math.min(100, Number(row.maxEnergy || dl.energyMax || 100)));
         const currentEnergy = round2(Number(row.energy ?? maxEnergy));
 
-        // Jangan tambah energi di sini — energi HANYA ditambah setelah iklan rewarded selesai ditonton.
+        // Jangan tambah energi di sini — energi diklaim lewat /claim-energy.
         sec.minigames = mg;
         recordContextIntoSecurity(sec, meta);
 
@@ -7777,6 +7829,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
 
         return {
           sessionId,
+          matchId: rawMatchId || null,
           energyAdded: 0,
           energyClaimed: false,
           energyReward: SOLITAIRE_ENERGY_REWARD,
@@ -7785,7 +7838,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           savedScore: Number(session.score ?? savedScore),
           elapsedSec: Number(session.elapsedSec ?? elapsedSec),
           claimsToday: mg.solitaireClaimsToday,
-          maxClaimsPerDay: null,
+          maxClaimsPerDay: SOLITAIRE_MAX_CLAIMS_PER_DAY,
           pendingClaims,
           leaderboard
         };
@@ -7805,18 +7858,38 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
 
   async function claimSolitaireEnergy(
     authUser: AuthUser,
-    body: { sessionId?: string; adCompleted?: boolean },
+    body: { sessionId?: string; matchId?: string; format?: string; adCompleted?: boolean },
     metaInput: RequestMetaInput
   ) {
     if (!isDatabaseConfigured()) {
       throw createHttpError(503, 'Database belum terhubung.', 'DB_NOT_CONFIGURED');
     }
-    const sessionId = String(body?.sessionId || '').trim();
-    if (!sessionId || !/^SOL-\d+-[A-F0-9]+$/i.test(sessionId)) {
-      throw createHttpError(400, 'ID sesi Solitaire tidak valid.', 'INVALID_SESSION_ID');
-    }
-    if (body?.adCompleted !== true) {
-      throw createHttpError(400, 'Iklan rewarded belum selesai ditonton.', 'AD_NOT_COMPLETED');
+
+    const matchId = typeof body?.matchId === 'string' ? body.matchId.trim() : '';
+    const isMatchClaim = matchId.length > 0;
+    let format: 'rewarded' | 'banner' = 'rewarded';
+    let sessionId = '';
+
+    if (isMatchClaim) {
+      if (!SOLITAIRE_MATCH_ID_RE.test(matchId)) {
+        throw createHttpError(400, 'matchId Solitaire tidak valid.', 'INVALID_MATCH_ID');
+      }
+      const rawFormat = String(body?.format || '').trim().toLowerCase();
+      if (rawFormat !== 'rewarded' && rawFormat !== 'banner') {
+        throw createHttpError(400, 'Format iklan harus rewarded atau banner.', 'INVALID_AD_FORMAT');
+      }
+      format = rawFormat;
+      if (format === 'rewarded' && body?.adCompleted !== true) {
+        throw createHttpError(400, 'Iklan rewarded belum selesai ditonton.', 'AD_NOT_COMPLETED');
+      }
+    } else {
+      sessionId = String(body?.sessionId || '').trim();
+      if (!sessionId || !/^SOL-\d+-[A-F0-9]+$/i.test(sessionId)) {
+        throw createHttpError(400, 'ID sesi Solitaire tidak valid.', 'INVALID_SESSION_ID');
+      }
+      if (body?.adCompleted !== true) {
+        throw createHttpError(400, 'Iklan rewarded belum selesai ditonton.', 'AD_NOT_COMPLETED');
+      }
     }
 
     await ensureDailyLoopSchemaOnce();
@@ -7849,29 +7922,87 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           mg.solitaireClaimsToday = 0;
         }
 
-        const session = mg.solitaireSessions.find((s) => s.sessionId === sessionId);
-        if (!session || !session.won) {
-          throw createHttpError(404, 'Sesi kemenangan Solitaire tidak ditemukan.', 'SESSION_NOT_COMPLETED');
+        if (mg.solitaireClaimsToday >= SOLITAIRE_MAX_CLAIMS_PER_DAY) {
+          throw createHttpError(
+            429,
+            `Batas klaim harian tercapai (${SOLITAIRE_MAX_CLAIMS_PER_DAY} klaim/hari). Coba lagi besok.`,
+            'DAILY_CLAIM_LIMIT_REACHED',
+            { claimsToday: mg.solitaireClaimsToday, maxClaimsPerDay: SOLITAIRE_MAX_CLAIMS_PER_DAY }
+          );
         }
 
-        const [existingLedger] = await tx
-          .select({ id: ledger.id })
-          .from(ledger)
-          .where(
-            and(
-              eq(ledger.userId, authUser.uid),
-              eq(ledger.kategori, 'minigame_energy_reward'),
-              eq(ledger.refId, sessionId)
-            )
-          )
-          .limit(1);
+        const lastClaimAtMs = Number(mg.solitaireLastClaimAtMs || 0);
+        if (lastClaimAtMs > 0) {
+          const elapsedMs = nowMs - lastClaimAtMs;
+          const cooldownMs = SOLITAIRE_CLAIM_COOLDOWN_SEC * 1000;
+          if (elapsedMs < cooldownMs) {
+            const waitSec = Math.max(1, Math.ceil((cooldownMs - elapsedMs) / 1000));
+            throw createHttpError(
+              429,
+              `Tunggu ${waitSec} detik sebelum klaim energi berikutnya.`,
+              'CLAIM_COOLDOWN',
+              { waitSec, cooldownSec: SOLITAIRE_CLAIM_COOLDOWN_SEC }
+            );
+          }
+        }
 
-        if (
-          session.energyClaimed ||
-          mg.solitaireClaimedSessionIds.includes(sessionId) ||
-          existingLedger
-        ) {
-          throw createHttpError(409, 'Hadiah energi untuk sesi ini sudah pernah diklaim.', 'SESSION_ALREADY_CLAIMED');
+        const refId = isMatchClaim ? matchId : sessionId;
+        let rewardAmount = SOLITAIRE_ENERGY_REWARD; // Klaim tertunda lama tetap +2%
+        let targetSession: (typeof mg.solitaireSessions)[number] | null = null;
+
+        if (isMatchClaim) {
+          const claimedMatchIds = mg.solitaireClaimedMatchIds || [];
+          const [existingLedger] = await tx
+            .select({ id: ledger.id })
+            .from(ledger)
+            .where(
+              and(
+                eq(ledger.userId, authUser.uid),
+                eq(ledger.kategori, 'minigame_energy_reward'),
+                eq(ledger.refId, refId)
+              )
+            )
+            .limit(1);
+
+          if (
+            claimedMatchIds.includes(refId) ||
+            mg.solitaireClaimedSessionIds.includes(refId) ||
+            existingLedger
+          ) {
+            throw createHttpError(409, 'Hadiah energi untuk matchId ini sudah pernah diklaim.', 'MATCH_ALREADY_CLAIMED');
+          }
+
+          rewardAmount = format === 'rewarded'
+            ? SOLITAIRE_REWARDED_ENERGY_REWARD
+            : SOLITAIRE_BANNER_ENERGY_REWARD;
+        } else {
+          targetSession = mg.solitaireSessions.find((s) => s.sessionId === sessionId) || null;
+          if (!targetSession || !targetSession.won) {
+            throw createHttpError(404, 'Sesi kemenangan Solitaire tidak ditemukan.', 'SESSION_NOT_COMPLETED');
+          }
+          if (targetSession.leaderboardOnly) {
+            throw createHttpError(409, 'Sesi ini khusus pencatatan Leaderboard.', 'SESSION_LEADERBOARD_ONLY');
+          }
+
+          const [existingLedger] = await tx
+            .select({ id: ledger.id })
+            .from(ledger)
+            .where(
+              and(
+                eq(ledger.userId, authUser.uid),
+                eq(ledger.kategori, 'minigame_energy_reward'),
+                eq(ledger.refId, refId)
+              )
+            )
+            .limit(1);
+
+          if (
+            targetSession.energyClaimed ||
+            mg.solitaireClaimedSessionIds.includes(refId) ||
+            existingLedger
+          ) {
+            throw createHttpError(409, 'Hadiah energi untuk sesi ini sudah pernah diklaim.', 'SESSION_ALREADY_CLAIMED');
+          }
         }
 
         const maxEnergy = Math.max(10, Math.min(100, Number(row.maxEnergy || dl.energyMax || 100)));
@@ -7880,14 +8011,21 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           throw createHttpError(400, 'Energi kamu sudah penuh.', 'ENERGY_FULL');
         }
 
-        const afterEnergy = Math.min(maxEnergy, round2(beforeEnergy + SOLITAIRE_ENERGY_REWARD));
+        const afterEnergy = Math.min(maxEnergy, round2(beforeEnergy + rewardAmount));
         const energyAdded = round2(afterEnergy - beforeEnergy);
 
-        session.energyClaimed = true;
-        mg.solitaireClaimedSessionIds.push(sessionId);
-        mg.solitaireClaimedSessionIds = mg.solitaireClaimedSessionIds.slice(-200);
+        if (isMatchClaim) {
+          const claimedMatchIds = mg.solitaireClaimedMatchIds || [];
+          claimedMatchIds.push(refId);
+          mg.solitaireClaimedMatchIds = claimedMatchIds.slice(-200);
+        } else if (targetSession) {
+          targetSession.energyClaimed = true;
+          mg.solitaireClaimedSessionIds.push(refId);
+          mg.solitaireClaimedSessionIds = mg.solitaireClaimedSessionIds.slice(-200);
+        }
         mg.solitaireClaimsToday += 1;
         mg.solitaireClaimsDate = londonInfo.londonDate;
+        mg.solitaireLastClaimAtMs = nowMs;
         sec.minigames = mg;
         recordContextIntoSecurity(sec, meta);
 
@@ -7912,19 +8050,24 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           fee: 0,
           saldo_sebelum: curCurrency,
           saldo_sesudah: curCurrency,
-          ref_id: sessionId,
-          keterangan: `+${energyAdded}% Energi Mini Game Solitaire Nusantara (${beforeEnergy}% -> ${afterEnergy}/${maxEnergy}%)`
+          ref_id: refId,
+          keterangan: isMatchClaim
+            ? `+${energyAdded}% Energi Mini Game Solitaire Nusantara (${format}, matchId: ${refId}) (${beforeEnergy}% -> ${afterEnergy}/${maxEnergy}%)`
+            : `+${energyAdded}% Energi Mini Game Solitaire Nusantara (${beforeEnergy}% -> ${afterEnergy}/${maxEnergy}%)`
         });
 
         const pendingClaims = buildPendingSolitaireClaims(mg);
 
         return {
-          sessionId,
+          sessionId: isMatchClaim ? null : sessionId,
+          matchId: isMatchClaim ? matchId : null,
+          format: isMatchClaim ? format : 'rewarded',
           energyAdded,
           energy: afterEnergy,
           maxEnergy,
           claimsToday: mg.solitaireClaimsToday,
-          maxClaimsPerDay: null,
+          maxClaimsPerDay: SOLITAIRE_MAX_CLAIMS_PER_DAY,
+          cooldownSec: SOLITAIRE_CLAIM_COOLDOWN_SEC,
           pendingClaims,
           wallet: profileToWallet(updatedRow)
         };

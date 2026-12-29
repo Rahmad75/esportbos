@@ -158,10 +158,11 @@ export async function createSolitaireSession() {
   return economyRequest('/api/minigames/solitaire/session', 'POST', {});
 }
 
-export async function claimSolitaireWin({ sessionId, score, timeSeconds, teamName = '', recordOnly = false }) {
+export async function claimSolitaireWin({ sessionId, score, timeSeconds, teamName = '', matchId = '', recordOnly = false }) {
   const payload = { sessionId, teamName };
   if (Number.isFinite(Number(score))) payload.score = Math.round(Number(score));
   if (Number.isFinite(Number(timeSeconds))) payload.timeSeconds = Math.round(Number(timeSeconds));
+  if (typeof matchId === 'string' && matchId.trim()) payload.matchId = matchId.trim();
   if (recordOnly) payload.recordOnly = true;
   return economyRequest('/api/minigames/solitaire/win', 'POST', payload);
 }
@@ -177,7 +178,15 @@ export async function fetchMiniGameLeaderboard(gameId, period = 'daily') {
   );
 }
 
-export async function claimSolitaireEnergy({ sessionId, adCompleted, adEmpty = false }) {
+export async function claimSolitaireEnergy({ sessionId, matchId = '', format = '', adCompleted, adEmpty = false }) {
+  if (typeof matchId === 'string' && matchId.trim()) {
+    return economyRequest('/api/minigames/solitaire/claim-energy', 'POST', {
+      matchId: matchId.trim(),
+      format: String(format || '').trim().toLowerCase(),
+      adCompleted: adCompleted === true,
+      adEmpty: adEmpty === true
+    });
+  }
   return economyRequest('/api/minigames/solitaire/claim-energy', 'POST', {
     sessionId,
     adCompleted: adCompleted === true,
