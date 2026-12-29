@@ -8407,6 +8407,15 @@ body.minigame-playing .dashboard-wrapper {
   transform: translateY(-1px);
 }
 
+.dash-mg-group-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #0f5132;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-bottom: 7px;
+}
+
 .dash-mg-top-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -8436,6 +8445,8 @@ body.minigame-playing .dashboard-wrapper {
   width: 100%;
   padding: 0;
   text-align: left;
+  text-decoration: none;
+  color: inherit;
   border-radius: 12px;
   overflow: hidden;
   border: 1.5px solid #cbd5e1;

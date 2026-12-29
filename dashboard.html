@@ -27,7 +27,7 @@
     <meta name="twitter:title" content="EsportBos - Dashboard Manager">
     <meta name="twitter:description" content="Kelola markas utama klub esports-mu di EsportBos! Pantau performa tim, keuangan klub, jadwal pertandingan, dan peringkat manager dunia.">
     <meta name="twitter:image" content="https://esportbos.com/logo-esportbos-banner.jpeg">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=20261229">
 </head>
 <body class="dashboard-body">
     <nav class="top-navbar">
@@ -116,14 +116,80 @@
                 <div class="dash-mg-header">
                     <div>
                         <h3 class="dash-mg-title">🎮 Mini Games - Menang dapat +2% Energi</h3>
-                        <div class="dash-mg-sub" id="dashMgMonthLabel">Peringkat game terbanyak dimainkan bulan ini</div>
+                        <div class="dash-mg-sub" id="dashMgMonthLabel">4 Terlaris Bulan Ini • reset tiap bulan</div>
                     </div>
                     <a href="minigames.html" class="dash-mg-see-all">Lihat Semua →</a>
                 </div>
+                <div class="dash-mg-group-label">🔥 4 Terlaris Bulan Ini</div>
                 <div class="dash-mg-top-grid" id="dashMgTop4Grid">
-                    <div class="dash-mg-loading">Memuat daftar mini games...</div>
+                    <a href="minigames.html?play=solitaire" class="dash-mg-card is-released" data-game-id="solitaire">
+                        <div class="dash-mg-art theme-solitaire">
+                            <span class="dash-mg-badge rank-1">#1</span>
+                            <div class="dash-mg-sol-mini" aria-hidden="true"><span class="m-back"></span><span class="m-face red">A♥</span></div>
+                        </div>
+                        <div class="dash-mg-info">
+                            <div class="dash-mg-name">Solitaire Nusantara</div>
+                            <div class="dash-mg-meta tabular-nums" data-play-count="solitaire">Baru Rilis • Klik untuk main</div>
+                        </div>
+                    </a>
+                    <button type="button" class="dash-mg-card is-soon" data-game-id="solok-maze" data-teaser-name="Solok Maze" data-teaser-icon="🧭" data-teaser-desc="Jelajahi labirin misterius Solok dan kumpulkan energi ekstra sebelum waktu habis.">
+                        <div class="dash-mg-art theme-maze is-blurred-bg">
+                            <span class="dash-mg-badge rank-n">#2</span>
+                            <span class="dash-mg-emoji is-blurred" aria-hidden="true">🧭</span>
+                            <span class="dash-mg-lock-pill">Segera Hadir</span>
+                        </div>
+                        <div class="dash-mg-info">
+                            <div class="dash-mg-name">Solok Maze</div>
+                            <div class="dash-mg-meta">Akan Rilis</div>
+                        </div>
+                    </button>
+                    <button type="button" class="dash-mg-card is-soon" data-game-id="cacing-solok" data-teaser-name="Cacing Solok" data-teaser-icon="🐛" data-teaser-desc="Game arcade cacing klasik seru dengan arena Nusantara dan skor kompetitif.">
+                        <div class="dash-mg-art theme-worm is-blurred-bg">
+                            <span class="dash-mg-badge rank-n">#3</span>
+                            <span class="dash-mg-emoji is-blurred" aria-hidden="true">🐛</span>
+                            <span class="dash-mg-lock-pill">Segera Hadir</span>
+                        </div>
+                        <div class="dash-mg-info">
+                            <div class="dash-mg-name">Cacing Solok</div>
+                            <div class="dash-mg-meta">Akan Rilis</div>
+                        </div>
+                    </button>
+                    <button type="button" class="dash-mg-card is-soon" data-game-id="catur-kilat" data-teaser-name="Catur Kilat" data-teaser-icon="♟️" data-teaser-desc="Adu strategi kilat 3 menit untuk mengasah taktik manajer esports terbaik.">
+                        <div class="dash-mg-art theme-chess is-blurred-bg">
+                            <span class="dash-mg-badge rank-n">#4</span>
+                            <span class="dash-mg-emoji is-blurred" aria-hidden="true">♟️</span>
+                            <span class="dash-mg-lock-pill">Segera Hadir</span>
+                        </div>
+                        <div class="dash-mg-info">
+                            <div class="dash-mg-name">Catur Kilat</div>
+                            <div class="dash-mg-meta">Akan Rilis</div>
+                        </div>
+                    </button>
                 </div>
-                <div class="dash-mg-bottom-grid" id="dashMgBottomGrid"></div>
+                <div class="dash-mg-bottom-grid" id="dashMgBottomGrid">
+                    <button type="button" class="dash-mg-card is-soon is-wide" data-game-id="kuis-esports" data-teaser-name="Kuis Esports" data-teaser-icon="🧠" data-teaser-desc="Uji pengetahuan seputar dunia esports global dan sejarah turnamen. Slot Baru Rilis berikutnya!">
+                        <div class="dash-mg-art theme-quiz is-blurred-bg">
+                            <span class="dash-mg-badge new-rel">Baru Rilis</span>
+                            <span class="dash-mg-emoji is-blurred" aria-hidden="true">🧠</span>
+                            <span class="dash-mg-lock-pill">Segera Hadir</span>
+                        </div>
+                        <div class="dash-mg-info">
+                            <div class="dash-mg-name">Kuis Esports</div>
+                            <div class="dash-mg-meta">Akan Rilis • Slot Baru Berikutnya</div>
+                        </div>
+                    </button>
+                    <button type="button" class="dash-mg-card is-soon is-wide" data-game-id="adu-penalti" data-teaser-name="Adu Penalti" data-teaser-icon="⚽" data-teaser-desc="Tendang penalti penentuan dan kumpulkan skor tertinggi harian.">
+                        <div class="dash-mg-art theme-soccer is-blurred-bg">
+                            <span class="dash-mg-badge soon">Akan Rilis</span>
+                            <span class="dash-mg-emoji is-blurred" aria-hidden="true">⚽</span>
+                            <span class="dash-mg-lock-pill">Segera Hadir</span>
+                        </div>
+                        <div class="dash-mg-info">
+                            <div class="dash-mg-name">Adu Penalti</div>
+                            <div class="dash-mg-meta">Akan Rilis</div>
+                        </div>
+                    </button>
+                </div>
             </section>
             <div class="transfer-grid">
                 <div class="panel raised"><h3>💸 Transfer Pemain Terbaru</h3><div class="transfer-table" id="latestTransfersTable"><div class="table-header"><span>Pos</span><span>Dari</span><span>Ke</span><span>Nilai Bid</span></div><div class="table-row" style="justify-content:center;color:#222222;padding:15px;">Memuat data...</div></div></div>
@@ -153,8 +219,8 @@
         </div>
     </div>
 
-    <script type="module" src="dashboard.js"></script>
-<script type="module" src="daily-hud.js"></script>
+    <script type="module" src="dashboard.js?v=20261229"></script>
+    <script type="module" src="daily-hud.js?v=20261229"></script>
     <script src="i18n.js"></script>
     <script defer src="/_vercel/insights/script.js"></script>
 </body>

@@ -13,7 +13,7 @@ import {
   buyShopConsumable,
   fetchDailyState,
   useInventoryConsumable
-} from './economy-client.js';
+} from './economy-client.js?v=20261229';
 
 let latestDailyPayload = null;
 let dropdownOpen = false;

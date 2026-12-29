@@ -16,7 +16,7 @@ import {
   handleFirestoreError,
   OperationType
 } from './firebase-config.js';
-import { fetchMinigamesCatalog } from './economy-client.js';
+import { fetchMinigamesCatalog } from './economy-client.js?v=20261229';
 
 function handleLogout() {
   signOut(auth).then(() => {
@@ -237,6 +237,23 @@ function renderDashboardMiniGames(data, topGrid, bottomGrid, monthLabel) {
   );
 }
 
+function bindStaticDashTeaserButtons() {
+  document.querySelectorAll('#miniGamesDashboardSection [data-teaser-name]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      openDashTeaserPopup({
+        name: btn.getAttribute('data-teaser-name') || 'Game Berikutnya',
+        artTheme: btn.getAttribute('data-game-id') === 'solok-maze' ? 'maze'
+          : btn.getAttribute('data-game-id') === 'cacing-solok' ? 'worm'
+            : btn.getAttribute('data-game-id') === 'catur-kilat' ? 'chess'
+              : btn.getAttribute('data-game-id') === 'kuis-esports' ? 'quiz'
+                : btn.getAttribute('data-game-id') === 'adu-penalti' ? 'soccer'
+                  : 'generic',
+        description: btn.getAttribute('data-teaser-desc') || ''
+      });
+    });
+  });
+}
+
 async function loadDashboardMiniGames() {
   const topGrid = document.getElementById('dashMgTop4Grid');
   const bottomGrid = document.getElementById('dashMgBottomGrid');
@@ -250,17 +267,19 @@ async function loadDashboardMiniGames() {
     if (e.target === modal) closeDashTeaserPopup();
   });
 
-  // Render 6 kartu langsung dari data cadangan agar tidak pernah stuck "Memuat..."
-  renderDashboardMiniGames(FALLBACK_MINIGAMES_CATALOG, topGrid, bottomGrid, monthLabel);
+  // Kartu statis sudah tampil dari HTML — langsung aktifkan popup teaser untuk kartu Akan Rilis.
+  bindStaticDashTeaserButtons();
 
   try {
     const timeoutPromise = new Promise((_, reject) =>
       setTimeout(() => reject(new Error('Timeout katalog mini games')), 4500)
     );
     const data = await Promise.race([fetchMinigamesCatalog(), timeoutPromise]);
-    renderDashboardMiniGames(data, topGrid, bottomGrid, monthLabel);
+    if (data && Array.isArray(data.top4) && data.top4.length > 0) {
+      renderDashboardMiniGames(data, topGrid, bottomGrid, monthLabel);
+    }
   } catch (err) {
-    console.warn('[Dashboard MiniGames] Pakai data cadangan:', err?.message || err);
+    console.warn('[Dashboard MiniGames] Pakai kartu statis HTML:', err?.message || err);
   }
 }
 

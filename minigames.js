@@ -14,8 +14,8 @@ import {
   fetchMinigamesState,
   finishSolitaireSession,
   startSolitaireSession
-} from './economy-client.js';
-import { refreshDailyHud } from './daily-hud.js';
+} from './economy-client.js?v=20261229';
+import { refreshDailyHud } from './daily-hud.js?v=20261229';
 
 const SOLITAIRE_ORIGIN = 'https://solitaire-nusantara.vercel.app';
 const SOLITAIRE_IFRAME_URL = 'https://solitaire-nusantara.vercel.app/';
@@ -280,17 +280,75 @@ const FALLBACK_HUB_GAMES = {
   ]
 };
 
+function bindStaticCatalogEvents() {
+  const grid = document.getElementById('hubGamesGrid');
+  if (!grid) return;
+
+  grid.querySelectorAll('[data-action="play"]').forEach((btn) => {
+    btn.addEventListener('click', (ev) => {
+      if (btn.getAttribute('data-game-id') === 'solitaire') {
+        ev.preventDefault();
+        enterPlayMode();
+      }
+    });
+  });
+
+  grid.querySelectorAll('[data-action="teaser"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const gameId = btn.closest('[data-game-id]')?.getAttribute('data-game-id') || '';
+      const themeMap = {
+        'solok-maze': 'maze',
+        'cacing-solok': 'worm',
+        'catur-kilat': 'chess',
+        'kuis-esports': 'quiz',
+        'adu-penalti': 'soccer'
+      };
+      openTeaserPopup({
+        name: btn.getAttribute('data-teaser-name') || 'Game Berikutnya',
+        artTheme: themeMap[gameId] || 'generic',
+        description: btn.getAttribute('data-teaser-desc') || ''
+      });
+    });
+  });
+
+  grid.querySelectorAll('[data-action="lb"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const gId = btn.getAttribute('data-game-id') || 'solitaire';
+      const gName = btn.getAttribute('data-game-name') || 'Solitaire Nusantara';
+      activeLbGameId = gId;
+      activeLbGameName = gName;
+      const heading = document.querySelector('#hubLeaderboardSection .mg-lb-header h3');
+      if (heading) heading.textContent = `🏆 Leaderboard ${gName}`;
+      loadLeaderboard('hub', activePeriodHub, gId);
+      document.getElementById('hubLeaderboardSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+}
+
 async function loadCatalog() {
   try {
     const data = await fetchMinigamesCatalog();
     if (Array.isArray(data?.allGames) && data.allGames.length > 0) {
-      renderCatalogCards(data);
-    } else {
-      renderCatalogCards(FALLBACK_HUB_GAMES);
+      // Perbarui angka jumlah dimainkan pada kartu statis; render ulang penuh hanya jika daftar berbeda.
+      const existingIds = Array.from(document.querySelectorAll('#hubGamesGrid [data-game-id]'))
+        .map((el) => el.getAttribute('data-game-id'))
+        .join(',');
+      const incomingIds = data.allGames.map((g) => g.id).join(',');
+      if (existingIds === incomingIds) {
+        data.allGames.forEach((g) => {
+          if (g.status === 'released') {
+            const countEl = document.querySelector(`#hubGamesGrid [data-play-count="${g.id}"]`);
+            if (countEl) {
+              countEl.textContent = `Dimainkan ${Number(g.monthlyPlays || 0).toLocaleString('id-ID')}x bulan ini`;
+            }
+          }
+        });
+      } else {
+        renderCatalogCards(data);
+      }
     }
   } catch (err) {
-    console.warn('[MiniGames] Catalog fallback:', err?.message || err);
-    renderCatalogCards(FALLBACK_HUB_GAMES);
+    console.warn('[MiniGames] Pakai kartu statis HTML:', err?.message || err);
   }
 }
 
@@ -376,8 +434,9 @@ async function loadLeaderboard(scope, period, gameId = null) {
     lastLeaderboardByScope[scope] = res;
     renderLeaderboardTable(bodyId, res, 10);
   } catch (err) {
+    console.warn('[MiniGames] Leaderboard load error:', err?.message || err);
     if (bodyEl) {
-      bodyEl.innerHTML = `<div class="mg-lb-empty">${escapeHtml(err?.message || 'Gagal memuat leaderboard.')}</div>`;
+      bodyEl.innerHTML = '<div class="mg-lb-empty">Belum ada skor. Jadilah yang pertama!</div>';
     }
   }
 }
@@ -549,9 +608,10 @@ async function handleVictory(score, timeSeconds) {
     if (rankEl) rankEl.textContent = winFinalRank > 0 ? `#${winFinalRank}` : '#-';
     updateEnergyAndClaimsUI();
   } catch (err) {
+    console.warn('[MiniGames] Win save/leaderboard error:', err?.message || err);
     if (rankEl) rankEl.textContent = '#-';
-    if (winLbEl) winLbEl.innerHTML = '<div class="mg-lb-empty">Leaderboard belum tersedia.</div>';
-    setWinMessage(err?.message || 'Gagal menyimpan skor ke server.', 'error');
+    if (winLbEl) winLbEl.innerHTML = '<div class="mg-lb-empty">Belum ada skor. Jadilah yang pertama!</div>';
+    setWinMessage('', '');
   } finally {
     winSaving = false;
     refreshClaimButtonState();
@@ -792,6 +852,14 @@ window.addEventListener('esportbos:daily-state', (ev) => {
 
 document.addEventListener('DOMContentLoaded', async () => {
   bindEvents();
+  bindStaticCatalogEvents();
+
+  // Jika dibuka langsung dari dashboard (?play=solitaire), langsung aktifkan mode HP portrait.
+  const initParams = new URLSearchParams(window.location.search);
+  const autoPlaySolitaire = initParams.get('play') === 'solitaire';
+  if (autoPlaySolitaire) {
+    enterPlayMode();
+  }
 
   try {
     const user = await getCurrentUserOnce();
@@ -810,7 +878,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const userNameEl = document.getElementById('userName');
       if (userNameEl) userNameEl.textContent = username;
       const navAvatar = document.getElementById('navAvatar');
-      if (navAvatar) navAvatar.src = getSafeUserAvatarUrl(profile.avatar_url);
+      if (navAvatar) navAvatar.src = getSafeUserAvatarUrl(profile, username);
       if (profile.club_name) currentTeamName = profile.club_name;
     }
     if (team) {
@@ -834,12 +902,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       loadCatalog(),
       loadLeaderboard('hub', 'daily', 'solitaire')
     ]);
-
-    // Auto-launch portrait game if opened directly from dashboard Mini Games card (?play=solitaire)
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('play') === 'solitaire') {
-      enterPlayMode();
-    }
   } catch (err) {
     console.error('[MiniGames] Init error:', err);
   }
