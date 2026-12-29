@@ -734,18 +734,8 @@ function handleIframeMessage(event) {
   handleVictory(score, timeSeconds);
 }
 
-function enterPlayMode() {
-  const overlay = document.getElementById('solitaireGameOverlay');
-  if (!overlay) return;
-  const vp = getViewportMeta();
-  if (vp) vp.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1');
-  document.body.classList.add('minigame-playing');
-  overlay.style.display = 'block';
-  overlay.setAttribute('aria-hidden', 'false');
-  isPlaying = true;
-  window.scrollTo({ top: 0, behavior: 'auto' });
-
-  reloadSolitaireGame();
+function enterPlayMode(gameId = 'solitaire') {
+  window.location.href = `minigames-play.html?game=${encodeURIComponent(gameId)}`;
 }
 
 function exitPlayMode() {

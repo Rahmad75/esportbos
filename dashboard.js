@@ -105,7 +105,7 @@ function buildDashMiniGameCard(game, opts = {}) {
 
   if (isReleased) {
     card.addEventListener('click', () => {
-      window.location.href = `minigames.html?play=${encodeURIComponent(game.id)}`;
+      window.location.href = `minigames-play.html?game=${encodeURIComponent(game.id)}`;
     });
   } else {
     card.addEventListener('click', () => openDashTeaserPopup(game));

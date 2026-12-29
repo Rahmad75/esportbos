@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+    <link rel="manifest" href="site.webmanifest">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>EsportBos - Main Solitaire Nusantara</title>
+    <meta name="description" content="Mainkan Solitaire Nusantara full layar di EsportBos dan klaim +2% Energi gratis!">
+    <link rel="stylesheet" href="style.css?v=20261229c">
+    <script src="https://playgama.com/ads/v0.3.js?clid=p_f1822c44-4977-4815-ad0b-b67f1fe6378e"></script>
+</head>
+<body class="mgp-body">
+    <a href="minigames.html" class="mgp-back-btn" id="btnMgpBack">← Kembali</a>
+
+    <iframe
+        id="solitaireIframe"
+        class="mgp-iframe"
+        src="https://solitaire-nusantara.vercel.app/"
+        title="Solitaire Nusantara"
+        loading="eager"
+        allow="autoplay; fullscreen; clipboard-write"
+        referrerpolicy="strict-origin-when-cross-origin"
+    ></iframe>
+
+    <!-- Win Popup Modal -->
+    <div id="solWinModal" class="sol-modal-backdrop" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="solWinTitle">
+        <div class="sol-modal-card">
+            <div class="sol-win-badge">🏆</div>
+            <h2 id="solWinTitle" class="sol-win-title">Menang! Tonton iklan buat +2% Energi</h2>
+            <div class="sol-win-summary">
+                <div class="sol-win-stat">
+                    <span>Skor Akhir</span>
+                    <strong id="solWinScore" class="tabular-nums">0</strong>
+                </div>
+                <div class="sol-win-stat">
+                    <span>Waktu</span>
+                    <strong id="solWinTime" class="tabular-nums">00:00</strong>
+                </div>
+                <div class="sol-win-stat">
+                    <span>Rank Harian</span>
+                    <strong id="solWinRank" class="tabular-nums">#-</strong>
+                </div>
+            </div>
+            <div class="sol-win-lb-box">
+                <div class="sol-win-lb-title">🏆 Leaderboard Solitaire (Top 5 Harian)</div>
+                <div id="solWinLeaderboardBody" class="mg-lb-body sol-win-lb-list">
+                    <div class="mg-lb-empty">Belum ada skor. Jadilah yang pertama!</div>
+                </div>
+            </div>
+            <div id="solWinMessage" class="sol-win-msg" style="display:none;"></div>
+            <div class="sol-win-actions">
+                <button type="button" class="sol-win-btn sol-win-btn--claim" id="btnWinClaimEnergy">⚡ Klaim +2% Energi</button>
+                <button type="button" class="sol-win-btn sol-win-btn--share" id="btnWinShare">🔗 Share</button>
+                <button type="button" class="sol-win-btn sol-win-btn--replay" id="btnWinPlayAgain">↻ Main Lagi</button>
+            </div>
+            <div class="sol-win-footnote tabular-nums" id="solWinFootnote">Skor otomatis tersimpan di Leaderboard • Energi maks 100%</div>
+        </div>
+    </div>
+
+    <script>
+      (function () {
+        async function initPlaygamaOnce() {
+          if (window.__pgAdsInitialized) {
+            console.log('[PlaygamaAd] Already initialized, skipping.');
+            return true;
+          }
+          if (window.__pgAdsInitPromise) {
+            return window.__pgAdsInitPromise;
+          }
+          if (!window.pgAds || typeof window.pgAds.init !== 'function') {
+            console.log('[PlaygamaAd] window.pgAds not available.');
+            return false;
+          }
+          window.__pgAdsInitPromise = (async () => {
+            try {
+              console.log('[PlaygamaAd] init() start');
+              await window.pgAds.init();
+              window.pgAds.setGameId('esportbos');
+              window.__pgAdsInitialized = true;
+              console.log('[PlaygamaAd] init() done, gameId=esportbos');
+              return true;
+            } catch (err) {
+              console.log('[PlaygamaAd] init() error:', err && err.message ? err.message : err);
+              window.__pgAdsInitPromise = null;
+              return false;
+            }
+          })();
+          return window.__pgAdsInitPromise;
+        }
+
+        function attachAdEvent(ad, eventName, handler) {
+          if (typeof ad.on === 'function') {
+            ad.on(eventName, handler);
+            return function () {
+              if (typeof ad.off === 'function') ad.off(eventName, handler);
+            };
+          }
+          if (typeof ad.addEventListener === 'function') {
+            ad.addEventListener(eventName, handler);
+            return function () {
+              if (typeof ad.removeEventListener === 'function') ad.removeEventListener(eventName, handler);
+            };
+          }
+          return function () {};
+        }
+
+        if (typeof window.showPlaygamaRewarded !== 'function') {
+          window.showPlaygamaRewarded = async function showPlaygamaRewarded() {
+            console.log('[PlaygamaAd] showPlaygamaRewarded() called');
+            const ready = await initPlaygamaOnce();
+            if (!ready || !window.pgAds || typeof window.pgAds.requestOutOfPageAd !== 'function') {
+              console.log('[PlaygamaAd] SDK not ready, returning false');
+              return false;
+            }
+
+            let ad;
+            try {
+              console.log('[PlaygamaAd] requesting out-of-page ad: rewarded');
+              ad = await window.pgAds.requestOutOfPageAd('rewarded');
+            } catch (err) {
+              console.log('[PlaygamaAd] requestOutOfPageAd error:', err && err.message ? err.message : err);
+              return false;
+            }
+
+            if (!ad) {
+              console.log('[PlaygamaAd] empty ad object, returning false');
+              return false;
+            }
+
+            return new Promise((resolve) => {
+              let settled = false;
+              let isRewarded = false;
+              let showCalled = false;
+              const removers = [];
+
+              const cleanup = () => {
+                while (removers.length > 0) {
+                  const fn = removers.pop();
+                  try { fn(); } catch (_) {}
+                }
+              };
+
+              const finish = (result, reason) => {
+                if (settled) return;
+                settled = true;
+                console.log('[PlaygamaAd] resolved:', result, 'reason:', reason);
+                resolve(result);
+              };
+
+              const triggerShow = () => {
+                if (showCalled || settled) return;
+                showCalled = true;
+                console.log('[PlaygamaAd] calling ad.show()');
+                try {
+                  const maybePromise = ad.show();
+                  if (maybePromise && typeof maybePromise.catch === 'function') {
+                    maybePromise.catch((err) => {
+                      console.log('[PlaygamaAd] ad.show() rejected:', err && err.message ? err.message : err);
+                      cleanup();
+                      finish(false, 'show_error');
+                    });
+                  }
+                } catch (err) {
+                  console.log('[PlaygamaAd] ad.show() error:', err && err.message ? err.message : err);
+                  cleanup();
+                  finish(false, 'show_error');
+                }
+              };
+
+              removers.push(
+                attachAdEvent(ad, 'ready', () => {
+                  console.log('[PlaygamaAd] event: ready');
+                  triggerShow();
+                })
+              );
+
+              removers.push(
+                attachAdEvent(ad, 'empty', () => {
+                  console.log('[PlaygamaAd] event: empty');
+                  cleanup();
+                  finish(false, 'empty');
+                })
+              );
+
+              removers.push(
+                attachAdEvent(ad, 'rewarded', () => {
+                  isRewarded = true;
+                  console.log('[PlaygamaAd] event: rewarded');
+                  finish(true, 'rewarded');
+                })
+              );
+
+              removers.push(
+                attachAdEvent(ad, 'closed', () => {
+                  console.log('[PlaygamaAd] event: closed (rewarded=' + isRewarded + ')');
+                  cleanup();
+                  if (!isRewarded) {
+                    finish(false, 'closed_without_reward');
+                  }
+                })
+              );
+
+              removers.push(
+                attachAdEvent(ad, 'error', (err) => {
+                  console.log('[PlaygamaAd] event: error', err || '');
+                  cleanup();
+                  finish(false, 'error');
+                })
+              );
+
+              console.log('[PlaygamaAd] initial ad.state:', ad.state);
+              if (ad.state === 'ready') {
+                triggerShow();
+              } else if (ad.state === 'empty') {
+                console.log('[PlaygamaAd] initial state is empty, returning false');
+                cleanup();
+                finish(false, 'empty');
+              } else {
+                console.log('[PlaygamaAd] waiting for ready event...');
+              }
+            });
+          };
+        }
+
+        if (!window.__pgAdsBootstrapped) {
+          window.__pgAdsBootstrapped = true;
+          if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => { initPlaygamaOnce(); }, { once: true });
+          } else {
+            initPlaygamaOnce();
+          }
+        }
+      })();
+    </script>
+    <script type="module" src="minigames-play.js?v=20261229c"></script>
+</body>
+</html>
