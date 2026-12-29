@@ -113,6 +113,130 @@ function buildDashMiniGameCard(game, opts = {}) {
   return card;
 }
 
+const FALLBACK_MINIGAMES_CATALOG = {
+  monthKey: '',
+  top4: [
+    {
+      id: 'solitaire',
+      name: 'Solitaire Nusantara',
+      status: 'released',
+      releaseDate: '2026-12-01',
+      monthlyPlays: 0,
+      rewardEnergy: 2,
+      artTheme: 'solitaire',
+      hasLeaderboard: true,
+      description: 'Mainkan Solitaire Klondike klasik tema Nusantara. Menang dapat +2% Energi!'
+    },
+    {
+      id: 'solok-maze',
+      name: 'Solok Maze',
+      status: 'coming_soon',
+      releaseDate: '2027-01-15',
+      monthlyPlays: 0,
+      rewardEnergy: 2,
+      artTheme: 'maze',
+      hasLeaderboard: true,
+      description: 'Jelajahi labirin misterius Solok dan kumpulkan energi ekstra sebelum waktu habis.'
+    },
+    {
+      id: 'cacing-solok',
+      name: 'Cacing Solok',
+      status: 'coming_soon',
+      releaseDate: '2027-02-01',
+      monthlyPlays: 0,
+      rewardEnergy: 2,
+      artTheme: 'worm',
+      hasLeaderboard: true,
+      description: 'Game arcade cacing klasik seru dengan arena Nusantara dan skor kompetitif.'
+    },
+    {
+      id: 'catur-kilat',
+      name: 'Catur Kilat',
+      status: 'coming_soon',
+      releaseDate: '2027-03-01',
+      monthlyPlays: 0,
+      rewardEnergy: 2,
+      artTheme: 'chess',
+      hasLeaderboard: true,
+      description: 'Adu strategi kilat 3 menit untuk mengasah taktik manajer esports terbaik.'
+    }
+  ],
+  newRelease: {
+    id: 'kuis-esports',
+    name: 'Kuis Esports',
+    status: 'coming_soon',
+    releaseDate: '2027-04-01',
+    monthlyPlays: 0,
+    rewardEnergy: 2,
+    artTheme: 'quiz',
+    hasLeaderboard: true,
+    description: 'Uji pengetahuan seputar dunia esports global dan sejarah turnamen.'
+  },
+  comingSoon: {
+    id: 'adu-penalti',
+    name: 'Adu Penalti',
+    status: 'coming_soon',
+    releaseDate: '2027-05-01',
+    monthlyPlays: 0,
+    rewardEnergy: 2,
+    artTheme: 'soccer',
+    hasLeaderboard: true,
+    description: 'Tendang penalti penentuan dan kumpulkan skor tertinggi harian.'
+  }
+};
+
+function renderDashboardMiniGames(data, topGrid, bottomGrid, monthLabel) {
+  const src = data && typeof data === 'object' ? data : FALLBACK_MINIGAMES_CATALOG;
+  const fallbackTop = FALLBACK_MINIGAMES_CATALOG.top4;
+
+  if (monthLabel) {
+    monthLabel.textContent = src.monthKey
+      ? `Terbanyak dimainkan bulan ${src.monthKey} (reset tiap bulan)`
+      : 'Terbanyak dimainkan bulan ini (reset tiap bulan)';
+  }
+
+  const rawTop = Array.isArray(src.top4) && src.top4.length > 0 ? src.top4 : fallbackTop;
+  const top4 = [];
+  for (let i = 0; i < 4; i++) {
+    top4.push(rawTop[i] || fallbackTop[i]);
+  }
+
+  topGrid.innerHTML = '';
+  top4.forEach((game, idx) => {
+    topGrid.appendChild(
+      buildDashMiniGameCard(game, {
+        badge: `#${idx + 1}`,
+        badgeClass: idx === 0 ? 'rank-1' : 'rank-n'
+      })
+    );
+  });
+
+  bottomGrid.innerHTML = '';
+  const newRel = src.newRelease || {
+    id: 'upcoming-new-release',
+    name: 'Baru Rilis Berikutnya',
+    status: 'coming_soon',
+    artTheme: 'quiz',
+    description: 'Solitaire Nusantara saat ini sudah masuk 4 besar! Game baru berikutnya segera meluncur.'
+  };
+  bottomGrid.appendChild(
+    buildDashMiniGameCard(newRel, {
+      badge: 'Baru Rilis',
+      badgeClass: 'new-rel',
+      wide: true
+    })
+  );
+
+  const soonGame = src.comingSoon || FALLBACK_MINIGAMES_CATALOG.comingSoon;
+  bottomGrid.appendChild(
+    buildDashMiniGameCard(soonGame, {
+      badge: 'Akan Rilis',
+      badgeClass: 'coming-soon',
+      wide: true
+    })
+  );
+}
+
 async function loadDashboardMiniGames() {
   const topGrid = document.getElementById('dashMgTop4Grid');
   const bottomGrid = document.getElementById('dashMgBottomGrid');
@@ -126,67 +250,17 @@ async function loadDashboardMiniGames() {
     if (e.target === modal) closeDashTeaserPopup();
   });
 
+  // Render 6 kartu langsung dari data cadangan agar tidak pernah stuck "Memuat..."
+  renderDashboardMiniGames(FALLBACK_MINIGAMES_CATALOG, topGrid, bottomGrid, monthLabel);
+
   try {
-    const data = await fetchMinigamesCatalog();
-    if (monthLabel && data.monthKey) {
-      monthLabel.textContent = `Terbanyak dimainkan bulan ${data.monthKey} (reset tiap bulan)`;
-    }
-
-    topGrid.innerHTML = '';
-    const top4 = Array.isArray(data.top4) ? data.top4.slice(0, 4) : [];
-    top4.forEach((game, idx) => {
-      topGrid.appendChild(
-        buildDashMiniGameCard(game, {
-          badge: `#${idx + 1}`,
-          badgeClass: idx === 0 ? 'rank-1' : 'rank-n'
-        })
-      );
-    });
-
-    bottomGrid.innerHTML = '';
-    const newRel = data.newRelease || null;
-    if (newRel) {
-      bottomGrid.appendChild(
-        buildDashMiniGameCard(newRel, {
-          badge: 'Baru Rilis',
-          badgeClass: 'new-rel',
-          wide: true
-        })
-      );
-    } else {
-      const placeholderNew = {
-        id: 'upcoming-new-release',
-        name: 'Baru Rilis Berikutnya',
-        status: 'coming_soon',
-        artTheme: 'generic',
-        description: 'Solitaire Nusantara saat ini sudah masuk 4 besar! Game baru berikutnya segera meluncur.'
-      };
-      bottomGrid.appendChild(
-        buildDashMiniGameCard(placeholderNew, {
-          badge: 'Baru Rilis',
-          badgeClass: 'new-rel',
-          wide: true
-        })
-      );
-    }
-
-    const soonGame = data.comingSoon || {
-      id: 'upcoming-soon',
-      name: 'Game Misterius',
-      status: 'coming_soon',
-      artTheme: 'maze',
-      description: 'Mini game seru baru sedang dikembangkan oleh Solok Studio.'
-    };
-    bottomGrid.appendChild(
-      buildDashMiniGameCard(soonGame, {
-        badge: 'Akan Rilis',
-        badgeClass: 'coming-soon',
-        wide: true
-      })
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Timeout katalog mini games')), 4500)
     );
+    const data = await Promise.race([fetchMinigamesCatalog(), timeoutPromise]);
+    renderDashboardMiniGames(data, topGrid, bottomGrid, monthLabel);
   } catch (err) {
-    topGrid.innerHTML = '<div class="dash-mg-loading">Gagal memuat daftar mini games. <a href="minigames.html">Buka halaman Mini Games</a></div>';
-    console.warn('[Dashboard MiniGames]', err?.message || err);
+    console.warn('[Dashboard MiniGames] Pakai data cadangan:', err?.message || err);
   }
 }
 
@@ -235,6 +309,7 @@ async function loadTransferData() {
 }
 
 document.addEventListener('DOMContentLoaded', async function() {
+  loadDashboardMiniGames();
   try {
     const user = await getCurrentUserOnce();
     if (!user) {
@@ -335,7 +410,7 @@ document.addEventListener('DOMContentLoaded', async function() {
       { topic: "Strategi taktik 4-3-3 untuk pemula", time: "3 Jam lalu" }
     ].map(post => '<div class="forum-item"><span class="forum-topic">' + post.topic + '</span><span class="forum-time">' + post.time + '</span></div>').join('');
 
-    await Promise.all([loadTransferData(), loadDashboardMiniGames()]);
+    await loadTransferData();
   } catch (error) {
     console.error('Dashboard error:', error);
   }

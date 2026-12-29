@@ -85,18 +85,14 @@ function updateEnergyAndClaimsUI() {
 
   const hubEnergy = document.getElementById('hubEnergyText');
   const hubEnergyBar = document.getElementById('hubEnergyBar');
-  const hubClaims = document.getElementById('hubClaimsText');
   const solTopEnergy = document.getElementById('solTopEnergy');
-  const solClaimsMeta = document.getElementById('solClaimsMeta');
   const winFootnote = document.getElementById('solWinFootnote');
 
   if (hubEnergy) hubEnergy.textContent = `Energi ${eVal}%/${maxE}%`;
   if (hubEnergyBar) hubEnergyBar.style.width = `${pct}%`;
-  if (hubClaims) hubClaims.textContent = `Klaim hari ini ${claimsToday}/${maxClaimsPerDay}`;
   if (solTopEnergy) solTopEnergy.textContent = `⚡ ${eVal}%`;
-  if (solClaimsMeta) solClaimsMeta.textContent = `Klaim hari ini ${claimsToday}/${maxClaimsPerDay}`;
   if (winFootnote) {
-    winFootnote.textContent = `Klaim hari ini: ${claimsToday}/${maxClaimsPerDay} • Energi maks ${maxE}%`;
+    winFootnote.textContent = `Skor otomatis tersimpan di Leaderboard • Energi maks ${maxE}%`;
   }
 
   const sbEnergy = document.getElementById('sidebarEnergyText');
@@ -219,15 +215,82 @@ function renderCatalogCards(catalogData) {
   });
 }
 
+const FALLBACK_HUB_GAMES = {
+  allGames: [
+    {
+      id: 'solitaire',
+      name: 'Solitaire Nusantara',
+      status: 'released',
+      rewardEnergy: 2,
+      monthlyPlays: 0,
+      artTheme: 'solitaire',
+      hasLeaderboard: true,
+      description: 'Mainkan Solitaire Klondike klasik tema Nusantara. Menang dapat +2% Energi!'
+    },
+    {
+      id: 'solok-maze',
+      name: 'Solok Maze',
+      status: 'coming_soon',
+      rewardEnergy: 2,
+      monthlyPlays: 0,
+      artTheme: 'maze',
+      hasLeaderboard: true,
+      description: 'Jelajahi labirin misterius Solok dan kumpulkan energi ekstra sebelum waktu habis.'
+    },
+    {
+      id: 'cacing-solok',
+      name: 'Cacing Solok',
+      status: 'coming_soon',
+      rewardEnergy: 2,
+      monthlyPlays: 0,
+      artTheme: 'worm',
+      hasLeaderboard: true,
+      description: 'Game arcade cacing klasik seru dengan arena Nusantara dan skor kompetitif.'
+    },
+    {
+      id: 'catur-kilat',
+      name: 'Catur Kilat',
+      status: 'coming_soon',
+      rewardEnergy: 2,
+      monthlyPlays: 0,
+      artTheme: 'chess',
+      hasLeaderboard: true,
+      description: 'Adu strategi kilat 3 menit untuk mengasah taktik manajer esports terbaik.'
+    },
+    {
+      id: 'kuis-esports',
+      name: 'Kuis Esports',
+      status: 'coming_soon',
+      rewardEnergy: 2,
+      monthlyPlays: 0,
+      artTheme: 'quiz',
+      hasLeaderboard: true,
+      description: 'Uji pengetahuan seputar dunia esports global dan sejarah turnamen.'
+    },
+    {
+      id: 'adu-penalti',
+      name: 'Adu Penalti',
+      status: 'coming_soon',
+      rewardEnergy: 2,
+      monthlyPlays: 0,
+      artTheme: 'soccer',
+      hasLeaderboard: true,
+      description: 'Tendang penalti penentuan dan kumpulkan skor tertinggi harian.'
+    }
+  ]
+};
+
 async function loadCatalog() {
   try {
     const data = await fetchMinigamesCatalog();
-    renderCatalogCards(data);
-  } catch (err) {
-    const grid = document.getElementById('hubGamesGrid');
-    if (grid) {
-      grid.innerHTML = `<div class="mg-lb-empty">${escapeHtml(err?.message || 'Gagal memuat katalog mini games.')}</div>`;
+    if (Array.isArray(data?.allGames) && data.allGames.length > 0) {
+      renderCatalogCards(data);
+    } else {
+      renderCatalogCards(FALLBACK_HUB_GAMES);
     }
+  } catch (err) {
+    console.warn('[MiniGames] Catalog fallback:', err?.message || err);
+    renderCatalogCards(FALLBACK_HUB_GAMES);
   }
 }
 
@@ -413,9 +476,6 @@ function refreshClaimButtonState() {
   if (winClaimed) {
     claimBtn.disabled = true;
     claimBtn.textContent = '✓ +2% Energi Diklaim';
-  } else if (claimsToday >= maxClaimsPerDay) {
-    claimBtn.disabled = true;
-    claimBtn.textContent = `Batas ${maxClaimsPerDay}/${maxClaimsPerDay} Tercapai`;
   } else if (playerEnergy >= playerMaxEnergy) {
     claimBtn.disabled = true;
     claimBtn.textContent = 'Energi Sudah Penuh (100%)';
@@ -579,7 +639,15 @@ function reloadSolitaireGame() {
   beginNewSession();
   const iframe = document.getElementById('solitaireIframe');
   if (iframe) {
-    iframe.src = `${SOLITAIRE_IFRAME_URL}?t=${Date.now()}`;
+    const currentSrc = iframe.getAttribute('src') || '';
+    if (currentSrc === SOLITAIRE_IFRAME_URL) {
+      iframe.src = 'about:blank';
+      requestAnimationFrame(() => {
+        iframe.src = SOLITAIRE_IFRAME_URL;
+      });
+    } else {
+      iframe.src = SOLITAIRE_IFRAME_URL;
+    }
   }
 }
 

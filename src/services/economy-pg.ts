@@ -7245,7 +7245,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           energy: round2(Number(row.energy ?? maxEnergy)),
           maxEnergy,
           claimsToday,
-          maxClaimsPerDay: SOLITAIRE_MAX_CLAIMS_PER_DAY,
+          maxClaimsPerDay: null,
           energyReward: SOLITAIRE_ENERGY_REWARD,
           todayStr: londonInfo.londonDate,
           weekKey: londonInfo.londonWeekKey,
@@ -7450,7 +7450,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           energy: round2(Number(row.energy ?? maxEnergy)),
           maxEnergy,
           claimsToday: mg.solitaireClaimsToday,
-          maxClaimsPerDay: SOLITAIRE_MAX_CLAIMS_PER_DAY
+          maxClaimsPerDay: null
         };
       });
     } catch (err) {
@@ -7589,7 +7589,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           energy: round2(Number(row.energy ?? maxEnergy)),
           maxEnergy,
           claimsToday: mg.solitaireClaimsToday,
-          maxClaimsPerDay: SOLITAIRE_MAX_CLAIMS_PER_DAY
+          maxClaimsPerDay: null
         };
       });
     } catch (err) {
@@ -7666,14 +7666,6 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           throw createHttpError(409, 'Hadiah energi untuk sesi ini sudah pernah diklaim.', 'SESSION_ALREADY_CLAIMED');
         }
 
-        if (mg.solitaireClaimsToday >= SOLITAIRE_MAX_CLAIMS_PER_DAY) {
-          throw createHttpError(
-            429,
-            `Batas klaim energi mini game hari ini (${SOLITAIRE_MAX_CLAIMS_PER_DAY}/${SOLITAIRE_MAX_CLAIMS_PER_DAY}) sudah tercapai.`,
-            'DAILY_CLAIM_LIMIT_REACHED'
-          );
-        }
-
         const maxEnergy = Math.max(10, Number(row.maxEnergy || dl.energyMax));
         const beforeEnergy = round2(Number(row.energy ?? maxEnergy));
         if (beforeEnergy >= maxEnergy) {
@@ -7722,7 +7714,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           energy: afterEnergy,
           maxEnergy,
           claimsToday: mg.solitaireClaimsToday,
-          maxClaimsPerDay: SOLITAIRE_MAX_CLAIMS_PER_DAY,
+          maxClaimsPerDay: null,
           wallet: profileToWallet(updatedRow)
         };
       });
@@ -8355,14 +8347,16 @@ export function mountEconomyRoutes(app: Express, service: EconomyPgService) {
     }
   });
 
-  app.get('/api/minigames/catalog', async (_req: Request, res: Response) => {
+  const handleGetMinigamesCatalog = async (_req: Request, res: Response) => {
     try {
       const result = await service.getMinigamesCatalog();
       return res.json({ success: true, ...result });
     } catch (err) {
       return handleRouteError(res, err);
     }
-  });
+  };
+  app.get('/api/minigames/catalog', handleGetMinigamesCatalog);
+  app.get('/api/minigames/dashboard', handleGetMinigamesCatalog);
 
   app.post('/api/minigames/play', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     try {

@@ -9,18 +9,18 @@
     <meta charset="UTF-8">
     <meta id="mgViewportMeta" name="viewport" content="width=1200">
     <title>EsportBos - Mini Games &amp; Solitaire Nusantara</title>
-    <meta name="description" content="Mainkan Mini Games seru di EsportBos! Coba Solitaire Nusantara tema batik cerah, raih skor tertinggi di Leaderboard, dan klaim +1 Energi.">
+    <meta name="description" content="Mainkan Mini Games seru di EsportBos! Coba Solitaire Nusantara tema batik cerah, raih skor tertinggi di Leaderboard, dan klaim +2% Energi.">
     <link rel="canonical" href="https://esportbos.com/minigames.html">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="EsportBos">
     <meta property="og:locale" content="id_ID">
     <meta property="og:url" content="https://esportbos.com/minigames.html">
     <meta property="og:title" content="EsportBos - Mini Games &amp; Solitaire Nusantara">
-    <meta property="og:description" content="Mainkan Solitaire Nusantara di EsportBos, pecahkan rekor Leaderboard, dan klaim +1 Energi!">
+    <meta property="og:description" content="Mainkan Solitaire Nusantara di EsportBos, pecahkan rekor Leaderboard, dan klaim +2% Energi!">
     <meta property="og:image" content="https://esportbos.com/logo-esportbos-banner.jpeg">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="EsportBos - Mini Games &amp; Solitaire Nusantara">
-    <meta name="twitter:description" content="Mainkan Solitaire Nusantara di EsportBos, pecahkan rekor Leaderboard, dan klaim +1 Energi!">
+    <meta name="twitter:description" content="Mainkan Solitaire Nusantara di EsportBos, pecahkan rekor Leaderboard, dan klaim +2% Energi!">
     <meta name="twitter:image" content="https://esportbos.com/logo-esportbos-banner.jpeg">
     <link rel="stylesheet" href="style.css">
     <script src="https://playgama.com/ads/v0.3.js?clid=p_f1822c44-4977-4815-ad0b-b67f1fe6378e"></script>
@@ -100,12 +100,6 @@
                         <div class="mg-status-bar-fill" id="hubEnergyBar" style="width:0%;"></div>
                     </div>
                 </div>
-                <div class="mg-status-divider"></div>
-                <div class="mg-status-block">
-                    <div class="mg-status-label">🎟️ Klaim Hari Ini</div>
-                    <div class="mg-status-value tabular-nums" id="hubClaimsText">Klaim hari ini -/20</div>
-                    <div class="mg-status-sub">Reset setiap 00:00 waktu server (London)</div>
-                </div>
             </section>
 
             <section class="mg-games-grid" id="hubGamesGrid">
@@ -158,6 +152,7 @@
                     class="sol-iframe"
                     src="about:blank"
                     title="Solitaire Nusantara"
+                    loading="eager"
                     allow="autoplay; fullscreen; clipboard-write"
                     referrerpolicy="strict-origin-when-cross-origin"
                 ></iframe>
@@ -165,7 +160,6 @@
 
             <!-- Leaderboard Shortcut + Full Leaderboard Section Below Game -->
             <div class="sol-lb-jump-row">
-                <span class="sol-claims-meta tabular-nums" id="solClaimsMeta">Klaim hari ini -/20</span>
                 <button type="button" class="sol-lb-toggle-btn" id="btnJumpGameLeaderboard">🏆 Leaderboard</button>
             </div>
 
@@ -217,7 +211,7 @@
                     <button type="button" class="sol-win-btn sol-win-btn--share" id="btnWinShare">🔗 Share</button>
                     <button type="button" class="sol-win-btn sol-win-btn--replay" id="btnWinPlayAgain">↻ Main Lagi</button>
                 </div>
-                <div class="sol-win-footnote tabular-nums" id="solWinFootnote">Klaim hari ini: -/20 • Skor otomatis tersimpan di Leaderboard</div>
+                <div class="sol-win-footnote tabular-nums" id="solWinFootnote">Skor otomatis tersimpan di Leaderboard • Energi maks 100%</div>
             </div>
         </div>
     </div>
