@@ -7603,3 +7603,1011 @@ body.legal-body {
   color: #ffffff;
 }
 
+/* =========================================================================
+   Mini Games Hub & Solitaire Nusantara (Bright Nusantara Batik Theme)
+   ========================================================================= */
+
+.mg-status-banner {
+  display: flex;
+  align-items: stretch;
+  gap: 20px;
+  padding: 18px 22px;
+  margin-bottom: 18px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fffdf6 0%, #f1fbf4 100%);
+  border: 1.5px solid #cfe7d5;
+  box-shadow: 0 6px 18px rgba(15, 76, 48, 0.06);
+}
+
+.mg-status-block {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+
+.mg-status-divider {
+  width: 1px;
+  background: #d5e6d9;
+}
+
+.mg-status-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f6b4b;
+  letter-spacing: 0.2px;
+}
+
+.mg-status-value {
+  font-size: 24px;
+  font-weight: 800;
+  color: #1c2b22;
+}
+
+.mg-status-sub {
+  font-size: 12px;
+  color: #4f6356;
+}
+
+.mg-status-bar-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: #dcebe0;
+  overflow: hidden;
+}
+
+.mg-status-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #16a34a 0%, #0d9488 100%);
+  transition: width 260ms ease;
+}
+
+.mg-games-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.mg-game-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1.5px solid #e6dfd0;
+  box-shadow: 0 6px 18px rgba(92, 62, 24, 0.07);
+}
+
+.mg-game-card--featured {
+  border-color: #d99b38;
+  box-shadow: 0 10px 24px rgba(180, 118, 20, 0.14);
+}
+
+.mg-game-card--soon {
+  opacity: 0.9;
+  background: #fafaf7;
+}
+
+.mg-card-art {
+  height: 128px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.mg-card-art--solitaire {
+  background:
+    radial-gradient(circle at 20% 20%, rgba(251, 191, 36, 0.25), transparent 55%),
+    linear-gradient(135deg, #e7f6ea 0%, #fef4de 100%);
+  gap: 10px;
+}
+
+.mg-art-card {
+  width: 52px;
+  height: 74px;
+  border-radius: 7px;
+  border: 1.5px solid #c9b99b;
+  box-shadow: 0 4px 10px rgba(32, 22, 8, 0.16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+}
+
+.mg-art-card--back {
+  border-color: #b45309;
+  background-color: #d97706;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%23b45309'/%3E%3Ccircle cx='12' cy='12' r='9' fill='none' stroke='%23fde68a' stroke-width='1.4'/%3E%3Cpath d='M12 3L21 12L12 21L3 12Z' fill='none' stroke='%23fef3c7' stroke-width='1.2'/%3E%3Ccircle cx='12' cy='12' r='3' fill='%230f766e' stroke='%23fef3c7' stroke-width='1'/%3E%3C/svg%3E");
+  background-size: 16px 16px;
+}
+
+.mg-art-card--tilt {
+  transform: rotate(7deg);
+}
+
+.mg-art-rank {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.mg-art-suit {
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+.mg-art-rank.red,
+.mg-art-suit.red {
+  color: #c81e1e;
+}
+
+.mg-art-rank.black,
+.mg-art-suit.black {
+  color: #1f2937;
+}
+
+.mg-card-art--maze {
+  background: linear-gradient(135deg, #eef6ff 0%, #e0f2fe 100%);
+}
+
+.mg-card-art--worm {
+  background: linear-gradient(135deg, #f3f9e8 0%, #fef9c3 100%);
+}
+
+.mg-art-emoji {
+  font-size: 46px;
+}
+
+.mg-card-body {
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+
+.mg-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mg-card-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: #1f2937;
+}
+
+.mg-reward-tag {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+  white-space: nowrap;
+}
+
+.mg-soon-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+  white-space: nowrap;
+}
+
+.mg-card-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #4b5563;
+  flex: 1;
+}
+
+.mg-card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.mg-btn-play {
+  flex: 1;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mg-btn-play:hover {
+  background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+}
+
+.mg-btn-secondary {
+  padding: 10px 12px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #1f2937;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mg-btn-disabled {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #e2e8f0;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: not-allowed;
+}
+
+/* Shared Leaderboard Styling */
+.mg-hub-leaderboard-panel {
+  margin-bottom: 20px;
+}
+
+.mg-lb-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.mg-lb-header h3,
+.mg-lb-header h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #1c2b22;
+}
+
+.mg-btn-share-sm {
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid #0284c7;
+  background: #e0f2fe;
+  color: #075985;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mg-btn-share-sm:hover {
+  background: #bae6fd;
+}
+
+.mg-lb-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.mg-lb-tab {
+  flex: 1;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid #d5dfd8;
+  background: #f8faf8;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mg-lb-tab.active {
+  background: #0f766e;
+  border-color: #0f766e;
+  color: #ffffff;
+}
+
+.mg-lb-head-row,
+.mg-lb-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 54px 66px;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+}
+
+.mg-lb-head-row {
+  font-size: 11px;
+  font-weight: 700;
+  color: #5b6d62;
+  border-bottom: 1px solid #dce6df;
+  text-transform: uppercase;
+}
+
+.mg-lb-row {
+  border-bottom: 1px solid #edf2ee;
+  color: #1f2937;
+}
+
+.mg-lb-row.is-me {
+  background: #ecfdf5;
+  border: 1px solid #6ee7b7;
+  border-radius: 7px;
+  margin: 2px 0;
+}
+
+.mg-lb-row.is-outside {
+  background: #fefce8;
+  border-color: #fcd34d;
+}
+
+.mg-lb-rank {
+  font-weight: 800;
+}
+
+.mg-lb-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.mg-lb-name em {
+  font-style: normal;
+  font-size: 11px;
+  color: #0f766e;
+  font-weight: 700;
+}
+
+.mg-lb-time {
+  color: #4b5563;
+  font-size: 11.5px;
+  text-align: center;
+}
+
+.mg-lb-score {
+  color: #0f766e;
+  text-align: right;
+}
+
+.mg-lb-sep {
+  text-align: center;
+  font-size: 11px;
+  color: #6b7280;
+  padding: 4px 0;
+}
+
+.mg-lb-empty,
+.mg-lb-my-note {
+  padding: 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: #4b5563;
+}
+
+.mg-share-toast {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: #dcfce7;
+  border: 1px solid #86efac;
+  color: #166534;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* =========================================================================
+   Solitaire Nusantara Portrait Game Mode (max-width: 430px centered)
+   ========================================================================= */
+
+body.minigame-playing {
+  overflow-x: hidden;
+  background:
+    radial-gradient(circle at top center, #fef6e4 0%, #e7f6ea 55%, #d6ede0 100%);
+}
+
+body.minigame-playing .top-navbar,
+body.minigame-playing .dashboard-wrapper {
+  display: none !important;
+}
+
+.sol-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(251, 191, 36, 0.22), transparent 45%),
+    radial-gradient(circle at 82% 88%, rgba(16, 185, 129, 0.16), transparent 45%),
+    linear-gradient(180deg, #fffaf0 0%, #edf9f0 100%);
+}
+
+.sol-portrait-shell {
+  width: 100%;
+  max-width: 430px;
+  min-height: 100vh;
+  padding: 8px 8px 28px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: linear-gradient(180deg, #fffdf7 0%, #f3fbf4 100%);
+  box-shadow: 0 0 32px rgba(15, 76, 48, 0.12);
+  --sol-gap: 5px;
+}
+
+.sol-topbar {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ffffff 0%, #fef5e2 100%);
+  border: 1.5px solid #e6d5b2;
+}
+
+.sol-back-btn {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #d1c09b;
+  background: #ffffff;
+  color: #3f2d14;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sol-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
+  color: #0f5132;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sol-energy-readout {
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: #dcfce7;
+  border: 1px solid #86efac;
+  color: #14532d;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.sol-hud-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sol-hud-stats {
+  display: flex;
+  gap: 5px;
+}
+
+.sol-stat-box {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #d7e5da;
+  min-width: 50px;
+}
+
+.sol-stat-lbl {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #5b6d62;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+.sol-stat-box strong {
+  font-size: 13px;
+  color: #1c2b22;
+  line-height: 1.2;
+}
+
+.sol-hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sol-ctrl-btn {
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid #c9d8cd;
+  background: #ffffff;
+  color: #1f2937;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sol-ctrl-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sol-ctrl-btn--primary {
+  background: #d97706;
+  border-color: #b45309;
+  color: #ffffff;
+}
+
+.sol-ctrl-btn--icon {
+  padding: 7px 8px;
+}
+
+.sol-notice-bar {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #78350f;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.sol-notice-bar.is-error {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+/* Bright Nusantara Table Felt */
+.sol-board-wrap {
+  position: relative;
+  padding: 10px 7px 14px;
+  border-radius: 14px;
+  border: 2px solid #9bd1ae;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(254, 243, 199, 0.55) 0%, transparent 55%),
+    linear-gradient(180deg, #dff5e4 0%, #c8ead2 100%);
+  box-shadow: inset 0 2px 8px rgba(15, 81, 50, 0.08);
+  min-height: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sol-top-piles {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--sol-gap);
+  width: 100%;
+}
+
+.sol-pile-group {
+  grid-column: 1 / span 2;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sol-gap);
+}
+
+.sol-spacer-slot {
+  grid-column: 3;
+}
+
+.sol-foundations-group {
+  grid-column: 4 / span 4;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sol-gap);
+}
+
+.sol-tableau-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--sol-gap);
+  width: 100%;
+  align-items: start;
+}
+
+.sol-col {
+  position: relative;
+  width: 100%;
+  min-height: 68px;
+}
+
+/* Uniform exact card dimensions — zero aspect drift, zero zoom scaling */
+.sol-slot {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  height: auto;
+  border-radius: 6px;
+  border: 1.5px dashed rgba(15, 81, 50, 0.32);
+  background: rgba(255, 255, 255, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.sol-stock-slot {
+  cursor: pointer;
+  border-style: solid;
+  border-color: rgba(180, 83, 9, 0.45);
+  background: rgba(255, 250, 235, 0.72);
+}
+
+.sol-slot-icon {
+  font-size: 20px;
+  color: rgba(15, 81, 50, 0.55);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.sol-slot-icon--suit {
+  font-size: 22px;
+  color: rgba(15, 81, 50, 0.32);
+}
+
+.sol-card {
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  height: auto;
+  border-radius: 6px;
+  padding: 0;
+  margin: 0;
+  box-sizing: border-box;
+  position: relative;
+  cursor: pointer;
+  border: 1.25px solid #c9bfaa;
+  box-shadow: 0 2px 5px rgba(24, 32, 24, 0.14);
+  background: #ffffff;
+  font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform;
+}
+
+/* Zero scale/zoom on focus, hover, active, or glide */
+.sol-card:hover,
+.sol-card:active,
+.sol-card:focus {
+  transform: none;
+  outline: none;
+}
+
+.sol-card.is-gliding {
+  z-index: 90 !important;
+  box-shadow: 0 8px 18px rgba(24, 32, 24, 0.22);
+}
+
+@keyframes solCardShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-4px, 0, 0); }
+  75% { transform: translate3d(4px, 0, 0); }
+}
+
+.sol-card.is-shaking {
+  animation: solCardShake 220ms ease;
+}
+
+/* Bright Nusantara Batik Card Back */
+.sol-card--back {
+  cursor: default;
+  border: 1.5px solid #92400e;
+  background-color: #d97706;
+  background-image:
+    linear-gradient(0deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.16)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%23c2670a'/%3E%3Ccircle cx='12' cy='12' r='10' fill='none' stroke='%23fde68a' stroke-width='1.5'/%3E%3Cpath d='M12 2L22 12L12 22L2 12Z' fill='none' stroke='%23fef3c7' stroke-width='1.2'/%3E%3Ccircle cx='12' cy='12' r='3.5' fill='%230f766e' stroke='%23fef9c3' stroke-width='1'/%3E%3Ccircle cx='0' cy='0' r='3' fill='%23fef3c7'/%3E%3Ccircle cx='24' cy='0' r='3' fill='%23fef3c7'/%3E%3Ccircle cx='0' cy='24' r='3' fill='%23fef3c7'/%3E%3Ccircle cx='24' cy='24' r='3' fill='%23fef3c7'/%3E%3C/svg%3E");
+  background-size: 16px 16px;
+  box-shadow: inset 0 0 0 2px rgba(254, 243, 199, 0.85), 0 2px 5px rgba(24, 32, 24, 0.16);
+}
+
+.sol-card--static {
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sol-stock-count {
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: rgba(255, 253, 245, 0.92);
+  color: #78350f;
+  font-size: 11px;
+  font-weight: 800;
+  border: 1px solid #d97706;
+}
+
+.sol-card--face {
+  display: block;
+  background: linear-gradient(180deg, #ffffff 0%, #fffdf8 100%);
+  overflow: hidden;
+}
+
+.sol-card--face.is-red {
+  color: #c81e1e;
+}
+
+.sol-card--face.is-black {
+  color: #172026;
+}
+
+.sol-card-corner {
+  position: absolute;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1px;
+  line-height: 1;
+}
+
+.sol-card-corner--tl {
+  top: 3px;
+  left: 3px;
+}
+
+.sol-card-corner--br {
+  bottom: 3px;
+  right: 3px;
+  transform: rotate(180deg);
+}
+
+.sol-rank {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: -0.4px;
+}
+
+.sol-suit-sm {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.sol-card-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 23px;
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+.sol-card--face.is-stacked-under .sol-card-center {
+  opacity: 0.35;
+}
+
+.sol-autocomplete-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.sol-autocomplete-btn {
+  padding: 9px 18px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(180, 83, 9, 0.3);
+}
+
+.sol-lb-jump-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.sol-claims-meta {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f5132;
+}
+
+.sol-lb-toggle-btn {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #9bd1ae;
+  background: #ffffff;
+  color: #0f5132;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.sol-leaderboard-card {
+  padding: 12px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1.5px solid #d5e6d9;
+  box-shadow: 0 4px 14px rgba(15, 76, 48, 0.06);
+}
+
+/* Win Popup Modal */
+.sol-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 45, 30, 0.5);
+  backdrop-filter: blur(3px);
+}
+
+.sol-modal-card {
+  width: 100%;
+  max-width: 370px;
+  border-radius: 16px;
+  padding: 20px 18px 16px;
+  background: linear-gradient(180deg, #fffef9 0%, #f1fbf4 100%);
+  border: 2px solid #eab308;
+  box-shadow: 0 18px 40px rgba(15, 45, 30, 0.25);
+  text-align: center;
+}
+
+.sol-win-badge {
+  font-size: 40px;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.sol-win-title {
+  margin: 0 0 14px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #0f5132;
+  line-height: 1.3;
+}
+
+.sol-win-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.sol-win-stat {
+  padding: 8px 6px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #d5e6d9;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sol-win-stat span {
+  font-size: 10px;
+  font-weight: 700;
+  color: #5b6d62;
+  text-transform: uppercase;
+}
+
+.sol-win-stat strong {
+  font-size: 16px;
+  color: #0f766e;
+}
+
+.sol-win-msg {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 700;
+  background: #fef3c7;
+  color: #78350f;
+  border: 1px solid #fcd34d;
+}
+
+.sol-win-msg.is-success {
+  background: #dcfce7;
+  color: #166534;
+  border-color: #86efac;
+}
+
+.sol-win-msg.is-error {
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+
+.sol-win-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sol-win-btn {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: none;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.sol-win-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.sol-win-btn--claim {
+  background: linear-gradient(135deg, #16a34a 0%, #0f766e 100%);
+  color: #ffffff;
+}
+
+.sol-win-btn--share {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+.sol-win-btn--replay {
+  background: #ffffff;
+  color: #1f2937;
+  border: 1.5px solid #cbd5e1;
+}
+
+.sol-win-footnote {
+  margin-top: 10px;
+  font-size: 11px;
+  color: #4b5563;
+}
+
+@media (max-width: 960px) {
+  .mg-games-grid {
+    grid-template-columns: 1fr;
+  }
+  .mg-status-banner {
+    flex-direction: column;
+  }
+  .mg-status-divider {
+    width: 100%;
+    height: 1px;
+  }
+}
+
+

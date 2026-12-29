@@ -61,6 +61,31 @@ function injectShopSidebarLink() {
   }
 }
 
+function injectMinigamesSidebarLink() {
+  const menu = document.querySelector('.sidebar-menu');
+  if (!menu) return;
+  const existing = menu.querySelector('a[href="minigames.html"]');
+  const isMinigamesPage = window.location.pathname.toLowerCase().endsWith('minigames.html');
+  if (existing) {
+    if (isMinigamesPage) existing.classList.add('active');
+    return;
+  }
+
+  const link = document.createElement('a');
+  link.href = 'minigames.html';
+  link.className = 'menu-item' + (isMinigamesPage ? ' active' : '');
+  link.textContent = '🎮 Mini Games';
+
+  const shopLink = menu.querySelector('a[href="shop-konsumsi.html"]');
+  const latihanLink = menu.querySelector('a[href="latihan.html"]');
+  const anchor = shopLink || latihanLink;
+  if (anchor && anchor.nextSibling) {
+    menu.insertBefore(link, anchor.nextSibling);
+  } else {
+    menu.appendChild(link);
+  }
+}
+
 function ensureSidebarEnergyWidget() {
   const stats = document.querySelector('.team-info-panel .team-stats');
   if (!stats) return null;
@@ -396,6 +421,7 @@ export function getLatestDailyState() {
 
 document.addEventListener('DOMContentLoaded', () => {
   injectShopSidebarLink();
+  injectMinigamesSidebarLink();
   ensureSidebarEnergyWidget();
   ensureNotificationDropdown();
 

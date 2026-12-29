@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+    <link rel="manifest" href="site.webmanifest">
+    <meta charset="UTF-8">
+    <meta id="mgViewportMeta" name="viewport" content="width=1200">
+    <title>EsportBos - Mini Games &amp; Solitaire Nusantara</title>
+    <meta name="description" content="Mainkan Mini Games seru di EsportBos! Coba Solitaire Nusantara tema batik cerah, raih skor tertinggi di Leaderboard, dan klaim +1 Energi.">
+    <link rel="canonical" href="https://esportbos.com/minigames.html">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="EsportBos">
+    <meta property="og:locale" content="id_ID">
+    <meta property="og:url" content="https://esportbos.com/minigames.html">
+    <meta property="og:title" content="EsportBos - Mini Games &amp; Solitaire Nusantara">
+    <meta property="og:description" content="Mainkan Solitaire Nusantara di EsportBos, pecahkan rekor Leaderboard, dan klaim +1 Energi!">
+    <meta property="og:image" content="https://esportbos.com/logo-esportbos-banner.jpeg">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="EsportBos - Mini Games &amp; Solitaire Nusantara">
+    <meta name="twitter:description" content="Mainkan Solitaire Nusantara di EsportBos, pecahkan rekor Leaderboard, dan klaim +1 Energi!">
+    <meta name="twitter:image" content="https://esportbos.com/logo-esportbos-banner.jpeg">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://playgama.com/ads/v0.3.js?clid=p_f1822c44-4977-4815-ad0b-b67f1fe6378e"></script>
+</head>
+<body class="dashboard-body">
+    <nav class="top-navbar">
+        <div class="navbar-left">
+            <img src="logo-esportbos-banner.jpeg" alt="EsportBos" class="top-logo">
+            <div class="search-box"><input type="text" placeholder="🔍 Cari Pemain/Manager/Tim..."></div>
+        </div>
+        <div class="navbar-right">
+            <a href="dashboard.html" class="stat-badge notif">Lobby</a>
+            <a href="dana-klub.html" class="stat-badge notif">💰 Dana Klub</a>
+            <div class="stat-badge notif">🔔 Pembaruan (0)</div>
+            <a href="financial-market.html" class="stat-badge market-badge">📈 Market</a>
+            <a href="offers.html" class="stat-badge offers-nav-badge">🎁 Gratis Currency</a>
+            <div class="stat-badge message">✉️ Pesan (0)</div>
+            <div class="user-profile">
+                <img src="https://randomuser.me/api/portraits/men/32.jpg" alt="User" id="navAvatar" onerror="this.onerror=null;this.src='https://randomuser.me/api/portraits/men/32.jpg';">
+                <span id="userName">Loading...</span>
+                <button onclick="handleLogout()" style="margin-left:10px;padding:5px 10px;background:#ff6b6b;color:white;border:none;border-radius:5px;cursor:pointer;">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard-wrapper">
+        <aside class="sidebar">
+            <div class="jam-sidebar-box" style="text-align:center;"><div style="font-size:11px;color:#111111;font-weight:700;letter-spacing:0.4px;margin-bottom:2px;">🕒 Server Time (London)</div><div id="jamServerFinal" style="font-family:monospace;font-size:20px;color:#0f4c81;font-weight:bold;">--:--:--</div><div id="jamResetInfo" style="font-size:10px;color:#222222;margin-top:2px;">Reset harian: 00:00 London</div></div>
+            <script>let serverEpochMs=null,syncPerfMs=null;function tampilJam(){const el=document.getElementById('jamServerFinal');if(!el)return;if(serverEpochMs===null||syncPerfMs===null){el.innerText=window.__SERVER_TIME_SYNCED__===false?'SYNC ERROR':'--:--:--';return;}const waktu=new Date(serverEpochMs+(performance.now()-syncPerfMs));el.innerText=waktu.toLocaleTimeString('en-GB',{timeZone:'Europe/London',hour12:false,timeZoneName:'short'});}setInterval(tampilJam,1000);async function sync(){try{const h=location.hostname.toLowerCase();const isLocal=h==='localhost'||h==='127.0.0.1'||h.endsWith('.run.app')||h.endsWith('.aistudio.google.com');const base=typeof window.__ESPORTBOS_API_BASE__==='string'?window.__ESPORTBOS_API_BASE__.replace(/\/+$/,''):(isLocal?'':'https://esportbos-i2du.vercel.app');const url=base?(base.endsWith('/api')?base+'/server-time':base+'/api/server-time'):'/api/server-time';const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const data=await r.json();const server=Number(data.nowMs)||new Date(data.dateTime).getTime();if(!data?.success||!Number.isFinite(server)||server<=0)throw new Error('Invalid server time');serverEpochMs=server;syncPerfMs=performance.now();window.__SERVER_TIME_SYNCED__=true;const infoEl=document.getElementById('jamResetInfo');if(infoEl&&data.wibResetTime)infoEl.innerText='Reset: 00:00 London ('+data.wibResetTime+')';console.log('[Server Time]',data.timeZone,data.londonDate,data.londonTime,data.londonZoneAbbr,'| UTC:',data.utcIso);tampilJam();}catch(e){serverEpochMs=null;syncPerfMs=null;window.__SERVER_TIME_SYNCED__=false;const el=document.getElementById('jamServerFinal');if(el)el.innerText='SYNC ERROR';console.error('Gagal sync waktu server. Transaksi ditolak:',e.message);}}sync();</script>
+
+            <div class="team-info-panel">
+                <div class="team-logo">🏆</div>
+                <h3 class="team-name" id="clubName">My Club</h3>
+                <div class="team-rank" id="clubRank">-</div>
+                <div class="team-popularity"><span id="popularityText">Popularitas Klub: 0%</span><div class="pop-bar"><div class="pop-fill" id="popularityBar" style="width:0%;"></div></div></div>
+                <div class="team-moral"><span id="moralText">Moral Tim: 0%</span><div class="moral-bar"><div class="moral-fill" id="moralBar" style="width:0%;"></div></div></div>
+                <div class="team-stats">
+                    <div class="stat-row">💎 Diamond: <strong id="diamondBalance">0</strong></div>
+                    <div class="stat-row">🟡 Gold: <strong id="goldBalance">0</strong></div>
+                    <div class="stat-row">🎟️ Currency: <strong id="currencyBalance">0</strong></div>
+                </div>
+                <button class="btn-pendanaan" onclick="window.location.href='pendanaan-klub.html'">💼 Pendanaan Klub</button>
+            </div>
+
+            <nav class="sidebar-menu">
+                <a href="pemain.html" class="menu-item">👥 Pemain</a>
+                <a href="taktik.html" class="menu-item">🧠 Taktik</a>
+                <a href="pertandingan.html" class="menu-item">⚔️ Pertandingan</a>
+                <a href="latihan.html" class="menu-item">💪 Latihan</a>
+                <a href="shop-konsumsi.html" class="menu-item">🛒 Shop Konsumsi</a>
+                <a href="minigames.html" class="menu-item active">🎮 Mini Games</a>
+                <a href="offers.html" class="menu-item">🎁 Gratis Currency</a>
+                <a href="offerwall-bitlabs.html" class="menu-item">🧩 Offerwall BitLabs</a>
+                <a href="transfer.html" class="menu-item">💰 Transfer</a>
+                <a href="akademi.html" class="menu-item">🎓 Akademi Muda</a>
+                <a href="kantor.html" class="menu-item">🏢 Kantor</a>
+                <a href="tim-teknis.html" class="menu-item">👨‍💻 Tim Teknis</a>
+                <a href="stadion.html" class="menu-item">🏟️ Stadion</a>
+                <a href="prediksi.html" class="menu-item">🎯 Liga Prediksi</a>
+                <a href="lelang-referral.html" class="menu-item">🔨 Lelang Referral</a>
+                <a href="akun.html" class="menu-item">👤 Akun Saya</a>
+            </nav>
+            <div class="social-icons"><a href="#">📘</a><a href="#">💬</a><a href="#">📷</a></div>
+        </aside>
+
+        <main class="main-content" id="minigamesHubView">
+            <div class="info-bar">
+                <span>🎮 Mini Games Nusantara</span>
+                <span>Kumpulkan energi ekstra sambil santai bermain!</span>
+            </div>
+
+            <section class="mg-status-banner">
+                <div class="mg-status-block">
+                    <div class="mg-status-label">⚡ Energi Player</div>
+                    <div class="mg-status-value tabular-nums" id="hubEnergyText">Energi --/100</div>
+                    <div class="mg-status-bar-track">
+                        <div class="mg-status-bar-fill" id="hubEnergyBar" style="width:0%;"></div>
+                    </div>
+                </div>
+                <div class="mg-status-divider"></div>
+                <div class="mg-status-block">
+                    <div class="mg-status-label">🎟️ Klaim Hari Ini</div>
+                    <div class="mg-status-value tabular-nums" id="hubClaimsText">Klaim hari ini -/20</div>
+                    <div class="mg-status-sub">Reset setiap 00:00 waktu server (London)</div>
+                </div>
+            </section>
+
+            <section class="mg-games-grid">
+                <article class="mg-game-card mg-game-card--featured">
+                    <div class="mg-card-art mg-card-art--solitaire" aria-hidden="true">
+                        <div class="mg-art-card mg-art-card--back"></div>
+                        <div class="mg-art-card mg-art-card--front">
+                            <span class="mg-art-rank red">A</span>
+                            <span class="mg-art-suit red">♥</span>
+                        </div>
+                        <div class="mg-art-card mg-art-card--front mg-art-card--tilt">
+                            <span class="mg-art-rank black">K</span>
+                            <span class="mg-art-suit black">♠</span>
+                        </div>
+                    </div>
+                    <div class="mg-card-body">
+                        <div class="mg-card-head">
+                            <h3>Solitaire Nusantara</h3>
+                            <span class="mg-reward-tag">+1 Energi</span>
+                        </div>
+                        <p class="mg-card-desc">
+                            Klondike Solitaire klasik ambil 1 kartu dengan sentuhan motif batik cerah.
+                            Tap kartu untuk pindah otomatis, kejar waktu tercepat, dan duduki puncak Leaderboard!
+                        </p>
+                        <div class="mg-card-actions">
+                            <button type="button" class="mg-btn-play" id="btnPlaySolitaire">▶ Main</button>
+                            <button type="button" class="mg-btn-secondary" id="btnOpenHubLeaderboard">🏆 Leaderboard</button>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="mg-game-card mg-game-card--soon">
+                    <div class="mg-card-art mg-card-art--maze" aria-hidden="true">
+                        <span class="mg-art-emoji">🧭</span>
+                    </div>
+                    <div class="mg-card-body">
+                        <div class="mg-card-head">
+                            <h3>Solok Maze</h3>
+                            <span class="mg-soon-tag">Segera hadir</span>
+                        </div>
+                        <p class="mg-card-desc">
+                            Tantangan labirin penuh strategi untuk menguji fokus dan kecepatan refleks manager.
+                        </p>
+                        <div class="mg-card-actions">
+                            <button type="button" class="mg-btn-disabled" disabled>Segera hadir</button>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="mg-game-card mg-game-card--soon">
+                    <div class="mg-card-art mg-card-art--worm" aria-hidden="true">
+                        <span class="mg-art-emoji">🐛</span>
+                    </div>
+                    <div class="mg-card-body">
+                        <div class="mg-card-head">
+                            <h3>Cacing Solok</h3>
+                            <span class="mg-soon-tag">Segera hadir</span>
+                        </div>
+                        <p class="mg-card-desc">
+                            Kumpulkan poin sebanyak mungkin dan pecahkan rekor panjang terbaik di arena Nusantara.
+                        </p>
+                        <div class="mg-card-actions">
+                            <button type="button" class="mg-btn-disabled" disabled>Segera hadir</button>
+                        </div>
+                    </div>
+                </article>
+            </section>
+
+            <section class="panel raised mg-hub-leaderboard-panel" id="hubLeaderboardSection">
+                <div class="mg-lb-header">
+                    <h3>🏆 Leaderboard Solitaire Nusantara</h3>
+                    <button type="button" class="mg-btn-share-sm" id="btnShareHubLeaderboard">🔗 Share Skor Saya</button>
+                </div>
+                <div class="mg-lb-tabs" role="tablist" aria-label="Periode Leaderboard">
+                    <button type="button" class="mg-lb-tab active" data-lb-scope="hub" data-period="daily">Harian</button>
+                    <button type="button" class="mg-lb-tab" data-lb-scope="hub" data-period="weekly">Mingguan</button>
+                    <button type="button" class="mg-lb-tab" data-lb-scope="hub" data-period="all_time">All-Time</button>
+                </div>
+                <div id="hubLeaderboardBody" class="mg-lb-body">
+                    <div class="mg-lb-empty">Memuat peringkat...</div>
+                </div>
+                <div id="hubShareFeedback" class="mg-share-toast" style="display:none;"></div>
+            </section>
+
+            <footer class="dashboard-footer">
+                <div class="dashboard-footer-brand">
+                    <div class="dashboard-footer-copy">Copyright &copy; 2026 EsportBos.com - All Rights Reserved</div>
+                    <div class="dashboard-footer-studio">Diproduksi oleh Solok Studio</div>
+                </div>
+                <ul class="dashboard-footer-links">
+                    <li><a href="about.html">Tentang Kami</a></li>
+                    <li><a href="privacy-policy.html">Privacy Policy</a></li>
+                    <li><a href="terms-of-service.html">Terms of Service</a></li>
+                </ul>
+            </footer>
+        </main>
+    </div>
+
+    <!-- Mobile Portrait Solitaire Nusantara Game Mode (max-width: 430px centered) -->
+    <div id="solitaireGameOverlay" class="sol-overlay" style="display:none;" aria-hidden="true">
+        <div class="sol-portrait-shell">
+            <!-- Only Kembali, Title, and Player Energy at the top -->
+            <header class="sol-topbar">
+                <button type="button" class="sol-back-btn" id="btnSolBack">← Kembali</button>
+                <h1 class="sol-title">Solitaire Nusantara</h1>
+                <div class="sol-energy-readout tabular-nums" id="solTopEnergy">⚡ --/100</div>
+            </header>
+
+            <!-- Compact Stats + Action Controls -->
+            <div class="sol-hud-row">
+                <div class="sol-hud-stats">
+                    <div class="sol-stat-box">
+                        <span class="sol-stat-lbl">Skor</span>
+                        <strong id="solScoreVal" class="tabular-nums">0</strong>
+                    </div>
+                    <div class="sol-stat-box">
+                        <span class="sol-stat-lbl">Waktu</span>
+                        <strong id="solTimerVal" class="tabular-nums">00:00</strong>
+                    </div>
+                    <div class="sol-stat-box">
+                        <span class="sol-stat-lbl">Bonus</span>
+                        <strong id="solBonusVal" class="tabular-nums">600</strong>
+                    </div>
+                </div>
+                <div class="sol-hud-actions">
+                    <button type="button" class="sol-ctrl-btn" id="btnSolUndo" title="Batalkan langkah terakhir">↶ Undo</button>
+                    <button type="button" class="sol-ctrl-btn sol-ctrl-btn--primary" id="btnSolNewGame">↻ Game Baru</button>
+                    <button type="button" class="sol-ctrl-btn sol-ctrl-btn--icon" id="btnSolMute" title="Suara" aria-label="Toggle suara">🔊</button>
+                </div>
+            </div>
+
+            <div class="sol-notice-bar" id="solNoticeBar" style="display:none;"></div>
+
+            <!-- Playable Board (Bright Nusantara Felt + Uniform Cards) -->
+            <section class="sol-board-wrap" aria-label="Papan Solitaire Nusantara">
+                <div class="sol-top-piles">
+                    <div class="sol-pile-group">
+                        <button type="button" class="sol-slot sol-stock-slot" id="solStockSlot" aria-label="Tumpukan ambil kartu"></button>
+                        <div class="sol-slot sol-waste-slot" id="solWasteSlot" aria-label="Kartu terbuka"></div>
+                    </div>
+                    <div class="sol-spacer-slot" aria-hidden="true"></div>
+                    <div class="sol-foundations-group" id="solFoundationsRow">
+                        <div class="sol-slot sol-foundation-slot" data-foundation="0" aria-label="Foundation Sekop"></div>
+                        <div class="sol-slot sol-foundation-slot" data-foundation="1" aria-label="Foundation Hati"></div>
+                        <div class="sol-slot sol-foundation-slot" data-foundation="2" aria-label="Foundation Wajik"></div>
+                        <div class="sol-slot sol-foundation-slot" data-foundation="3" aria-label="Foundation Keriting"></div>
+                    </div>
+                </div>
+
+                <div class="sol-tableau-row" id="solTableauRow">
+                    <div class="sol-col" data-col="0"></div>
+                    <div class="sol-col" data-col="1"></div>
+                    <div class="sol-col" data-col="2"></div>
+                    <div class="sol-col" data-col="3"></div>
+                    <div class="sol-col" data-col="4"></div>
+                    <div class="sol-col" data-col="5"></div>
+                    <div class="sol-col" data-col="6"></div>
+                </div>
+
+                <div class="sol-autocomplete-wrap" id="solAutoCompleteWrap" style="display:none;">
+                    <button type="button" class="sol-autocomplete-btn" id="btnSolAutoComplete">✨ Selesaikan Otomatis</button>
+                </div>
+            </section>
+
+            <!-- Leaderboard Shortcut + Full Leaderboard Section Below Game -->
+            <div class="sol-lb-jump-row">
+                <span class="sol-claims-meta tabular-nums" id="solClaimsMeta">Klaim hari ini -/20</span>
+                <button type="button" class="sol-lb-toggle-btn" id="btnJumpGameLeaderboard">🏆 Leaderboard</button>
+            </div>
+
+            <section class="sol-leaderboard-card" id="gameLeaderboardSection">
+                <div class="mg-lb-header">
+                    <h2>🏆 Leaderboard Solitaire</h2>
+                    <button type="button" class="mg-btn-share-sm" id="btnShareGameLeaderboard">🔗 Share Skor Saya</button>
+                </div>
+                <div class="mg-lb-tabs" role="tablist" aria-label="Periode Leaderboard Solitaire">
+                    <button type="button" class="mg-lb-tab active" data-lb-scope="game" data-period="daily">Harian</button>
+                    <button type="button" class="mg-lb-tab" data-lb-scope="game" data-period="weekly">Mingguan</button>
+                    <button type="button" class="mg-lb-tab" data-lb-scope="game" data-period="all_time">All-Time</button>
+                </div>
+                <div id="gameLeaderboardBody" class="mg-lb-body">
+                    <div class="mg-lb-empty">Memuat peringkat...</div>
+                </div>
+                <div id="gameShareFeedback" class="mg-share-toast" style="display:none;"></div>
+            </section>
+        </div>
+
+        <!-- Win Popup Modal -->
+        <div id="solWinModal" class="sol-modal-backdrop" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="solWinTitle">
+            <div class="sol-modal-card">
+                <div class="sol-win-badge">🏆</div>
+                <h2 id="solWinTitle" class="sol-win-title">Menang! Tonton iklan buat +1 Energi</h2>
+                <div class="sol-win-summary">
+                    <div class="sol-win-stat">
+                        <span>Skor Akhir</span>
+                        <strong id="solWinScore" class="tabular-nums">0</strong>
+                    </div>
+                    <div class="sol-win-stat">
+                        <span>Waktu</span>
+                        <strong id="solWinTime" class="tabular-nums">00:00</strong>
+                    </div>
+                    <div class="sol-win-stat">
+                        <span>Rank Harian</span>
+                        <strong id="solWinRank" class="tabular-nums">#-</strong>
+                    </div>
+                </div>
+                <div id="solWinMessage" class="sol-win-msg" style="display:none;"></div>
+                <div class="sol-win-actions">
+                    <button type="button" class="sol-win-btn sol-win-btn--claim" id="btnWinClaimEnergy">⚡ Klaim +1 Energi</button>
+                    <button type="button" class="sol-win-btn sol-win-btn--share" id="btnWinShare">🔗 Share</button>
+                    <button type="button" class="sol-win-btn sol-win-btn--replay" id="btnWinPlayAgain">↻ Main Lagi</button>
+                </div>
+                <div class="sol-win-footnote tabular-nums" id="solWinFootnote">Klaim hari ini: -/20 • Skor otomatis tersimpan di Leaderboard</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+      (function () {
+        async function initPlaygamaOnce() {
+          if (window.__pgAdsInitialized) {
+            console.log('[PlaygamaAd] Already initialized, skipping.');
+            return true;
+          }
+          if (window.__pgAdsInitPromise) {
+            return window.__pgAdsInitPromise;
+          }
+          if (!window.pgAds || typeof window.pgAds.init !== 'function') {
+            console.log('[PlaygamaAd] window.pgAds not available.');
+            return false;
+          }
+          window.__pgAdsInitPromise = (async () => {
+            try {
+              console.log('[PlaygamaAd] init() start');
+              await window.pgAds.init();
+              window.pgAds.setGameId('esportbos');
+              window.__pgAdsInitialized = true;
+              console.log('[PlaygamaAd] init() done, gameId=esportbos');
+              return true;
+            } catch (err) {
+              console.log('[PlaygamaAd] init() error:', err && err.message ? err.message : err);
+              window.__pgAdsInitPromise = null;
+              return false;
+            }
+          })();
+          return window.__pgAdsInitPromise;
+        }
+
+        function attachAdEvent(ad, eventName, handler) {
+          if (typeof ad.on === 'function') {
+            ad.on(eventName, handler);
+            return function () {
+              if (typeof ad.off === 'function') ad.off(eventName, handler);
+            };
+          }
+          if (typeof ad.addEventListener === 'function') {
+            ad.addEventListener(eventName, handler);
+            return function () {
+              if (typeof ad.removeEventListener === 'function') ad.removeEventListener(eventName, handler);
+            };
+          }
+          return function () {};
+        }
+
+        if (typeof window.showPlaygamaRewarded !== 'function') {
+          window.showPlaygamaRewarded = async function showPlaygamaRewarded() {
+            console.log('[PlaygamaAd] showPlaygamaRewarded() called');
+            const ready = await initPlaygamaOnce();
+            if (!ready || !window.pgAds || typeof window.pgAds.requestOutOfPageAd !== 'function') {
+              console.log('[PlaygamaAd] SDK not ready, returning false');
+              return false;
+            }
+
+            let ad;
+            try {
+              console.log('[PlaygamaAd] requesting out-of-page ad: rewarded');
+              ad = await window.pgAds.requestOutOfPageAd('rewarded');
+            } catch (err) {
+              console.log('[PlaygamaAd] requestOutOfPageAd error:', err && err.message ? err.message : err);
+              return false;
+            }
+
+            if (!ad) {
+              console.log('[PlaygamaAd] empty ad object, returning false');
+              return false;
+            }
+
+            return new Promise((resolve) => {
+              let settled = false;
+              let isRewarded = false;
+              let showCalled = false;
+              const removers = [];
+
+              const cleanup = () => {
+                while (removers.length > 0) {
+                  const fn = removers.pop();
+                  try { fn(); } catch (_) {}
+                }
+              };
+
+              const finish = (result, reason) => {
+                if (settled) return;
+                settled = true;
+                console.log('[PlaygamaAd] resolved:', result, 'reason:', reason);
+                resolve(result);
+              };
+
+              const triggerShow = () => {
+                if (showCalled || settled) return;
+                showCalled = true;
+                console.log('[PlaygamaAd] calling ad.show()');
+                try {
+                  const maybePromise = ad.show();
+                  if (maybePromise && typeof maybePromise.catch === 'function') {
+                    maybePromise.catch((err) => {
+                      console.log('[PlaygamaAd] ad.show() rejected:', err && err.message ? err.message : err);
+                      cleanup();
+                      finish(false, 'show_error');
+                    });
+                  }
+                } catch (err) {
+                  console.log('[PlaygamaAd] ad.show() error:', err && err.message ? err.message : err);
+                  cleanup();
+                  finish(false, 'show_error');
+                }
+              };
+
+              removers.push(
+                attachAdEvent(ad, 'ready', () => {
+                  console.log('[PlaygamaAd] event: ready');
+                  triggerShow();
+                })
+              );
+
+              removers.push(
+                attachAdEvent(ad, 'empty', () => {
+                  console.log('[PlaygamaAd] event: empty');
+                  cleanup();
+                  finish(false, 'empty');
+                })
+              );
+
+              removers.push(
+                attachAdEvent(ad, 'rewarded', () => {
+                  isRewarded = true;
+                  console.log('[PlaygamaAd] event: rewarded');
+                  finish(true, 'rewarded');
+                })
+              );
+
+              removers.push(
+                attachAdEvent(ad, 'closed', () => {
+                  console.log('[PlaygamaAd] event: closed (rewarded=' + isRewarded + ')');
+                  cleanup();
+                  if (!isRewarded) {
+                    finish(false, 'closed_without_reward');
+                  }
+                })
+              );
+
+              removers.push(
+                attachAdEvent(ad, 'error', (err) => {
+                  console.log('[PlaygamaAd] event: error', err || '');
+                  cleanup();
+                  finish(false, 'error');
+                })
+              );
+
+              console.log('[PlaygamaAd] initial ad.state:', ad.state);
+              if (ad.state === 'ready') {
+                triggerShow();
+              } else if (ad.state === 'empty') {
+                console.log('[PlaygamaAd] initial state is empty, returning false');
+                cleanup();
+                finish(false, 'empty');
+              } else {
+                console.log('[PlaygamaAd] waiting for ready event...');
+              }
+            });
+          };
+        }
+
+        if (!window.__pgAdsBootstrapped) {
+          window.__pgAdsBootstrapped = true;
+          if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => { initPlaygamaOnce(); }, { once: true });
+          } else {
+            initPlaygamaOnce();
+          }
+        }
+      })();
+    </script>
+    <script type="module" src="daily-hud.js"></script>
+    <script type="module" src="minigames.js"></script>
+    <script src="i18n.js"></script>
+    <script defer src="/_vercel/insights/script.js"></script>
+</body>
+</html>

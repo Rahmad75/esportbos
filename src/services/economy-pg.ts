@@ -111,6 +111,31 @@ interface SecurityState {
     createdAtMs: number;
     startedAt: string;
   } | null;
+  minigames?: {
+    solitaireClaimsDate: string;
+    solitaireClaimsToday: number;
+    solitaireSessions: Array<{
+      sessionId: string;
+      startedAtMs: number;
+      completedAtMs?: number | null;
+      won?: boolean;
+      score?: number;
+      elapsedSec?: number;
+      energyClaimed?: boolean;
+    }>;
+    solitaireClaimedSessionIds: string[];
+    solitaireLeaderboard?: {
+      dailyKey: string;
+      dailyBestScore: number;
+      dailyBestTimeSec: number;
+      weeklyKey: string;
+      weeklyBestScore: number;
+      weeklyBestTimeSec: number;
+      allTimeBestScore: number;
+      allTimeBestTimeSec: number;
+      updatedAt?: string | null;
+    } | null;
+  } | null;
 }
 
 export interface ActiveBuffItem {
@@ -472,8 +497,77 @@ function normalizeSecurity(raw: unknown): SecurityState {
     pendingMatch:
       s.pendingMatch && typeof s.pendingMatch === 'object'
         ? (s.pendingMatch as SecurityState['pendingMatch'])
-        : null
+        : null,
+    minigames: normalizeMinigamesState(s.minigames)
   };
+}
+
+const SOLITAIRE_MAX_CLAIMS_PER_DAY = 20;
+const SOLITAIRE_ENERGY_REWARD = 1;
+const SOLITAIRE_PAR_SECONDS = 600;
+const SOLITAIRE_BASE_WIN_SCORE = 520;
+const SOLITAIRE_MIN_ELAPSED_SEC = 5;
+
+function normalizeMinigamesState(raw: unknown): NonNullable<SecurityState['minigames']> {
+  const m = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const rawSessions = Array.isArray(m.solitaireSessions) ? m.solitaireSessions : [];
+  const sessions = rawSessions
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map((item) => ({
+      sessionId: String(item.sessionId || '').trim(),
+      startedAtMs: Number.isFinite(Number(item.startedAtMs)) ? Number(item.startedAtMs) : 0,
+      completedAtMs: Number.isFinite(Number(item.completedAtMs)) ? Number(item.completedAtMs) : null,
+      won: Boolean(item.won),
+      score: Number.isFinite(Number(item.score)) ? Math.max(0, Math.floor(Number(item.score))) : 0,
+      elapsedSec: Number.isFinite(Number(item.elapsedSec)) ? Math.max(0, Math.floor(Number(item.elapsedSec))) : 0,
+      energyClaimed: Boolean(item.energyClaimed)
+    }))
+    .filter((item) => item.sessionId.length > 0 && item.startedAtMs > 0)
+    .slice(-40);
+
+  const rawLb = m.solitaireLeaderboard && typeof m.solitaireLeaderboard === 'object'
+    ? (m.solitaireLeaderboard as Record<string, unknown>)
+    : null;
+
+  return {
+    solitaireClaimsDate: typeof m.solitaireClaimsDate === 'string' ? m.solitaireClaimsDate : '',
+    solitaireClaimsToday: Number.isFinite(Number(m.solitaireClaimsToday))
+      ? Math.max(0, Math.floor(Number(m.solitaireClaimsToday)))
+      : 0,
+    solitaireSessions: sessions,
+    solitaireClaimedSessionIds: Array.isArray(m.solitaireClaimedSessionIds)
+      ? m.solitaireClaimedSessionIds.map(String).filter(Boolean).slice(-80)
+      : [],
+    solitaireLeaderboard: rawLb
+      ? {
+          dailyKey: String(rawLb.dailyKey || ''),
+          dailyBestScore: Math.max(0, Math.floor(Number(rawLb.dailyBestScore || 0) || 0)),
+          dailyBestTimeSec: Math.max(0, Math.floor(Number(rawLb.dailyBestTimeSec || 0) || 0)),
+          weeklyKey: String(rawLb.weeklyKey || ''),
+          weeklyBestScore: Math.max(0, Math.floor(Number(rawLb.weeklyBestScore || 0) || 0)),
+          weeklyBestTimeSec: Math.max(0, Math.floor(Number(rawLb.weeklyBestTimeSec || 0) || 0)),
+          allTimeBestScore: Math.max(0, Math.floor(Number(rawLb.allTimeBestScore || 0) || 0)),
+          allTimeBestTimeSec: Math.max(0, Math.floor(Number(rawLb.allTimeBestTimeSec || 0) || 0)),
+          updatedAt: typeof rawLb.updatedAt === 'string' ? rawLb.updatedAt : null
+        }
+      : null
+  };
+}
+
+function getSolitaireClaimsTodayCount(mg: NonNullable<SecurityState['minigames']>, todayStr: string): number {
+  return mg.solitaireClaimsDate === todayStr ? Math.max(0, Math.floor(Number(mg.solitaireClaimsToday || 0))) : 0;
+}
+
+function isBetterSolitaireRecord(
+  newScore: number,
+  newTimeSec: number,
+  prevScore: number,
+  prevTimeSec: number
+): boolean {
+  if (prevScore <= 0) return true;
+  if (newScore > prevScore) return true;
+  if (newScore === prevScore && newTimeSec < prevTimeSec) return true;
+  return false;
 }
 
 function computeMatchScorePoints(result: 'win' | 'draw' | 'lose', homeScore: number, awayScore: number): number {
@@ -7036,6 +7130,446 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     }
   }
 
+  async function buildSolitaireLeaderboard(
+    authUser: AuthUser,
+    periodInput = 'daily',
+    dbOrTx: Pick<typeof db, 'select'> = db
+  ) {
+    const periodRaw = String(periodInput || 'daily').trim().toLowerCase();
+    const period: 'daily' | 'weekly' | 'all_time' =
+      periodRaw === 'weekly' ? 'weekly' : periodRaw === 'all_time' || periodRaw === 'alltime' ? 'all_time' : 'daily';
+
+    const nowMs = nowFn();
+    const londonInfo = getLondonTimeInfo(nowMs);
+    const todayStr = londonInfo.londonDate;
+    const weekKey = londonInfo.londonWeekKey;
+
+    if (!isDatabaseConfigured()) {
+      return {
+        period,
+        todayStr,
+        weekKey,
+        serverNowMs: nowMs,
+        myRank: 0,
+        myEntry: null,
+        totalRanked: 0,
+        top10: []
+      };
+    }
+
+    const rows = await dbOrTx
+      .select({
+        uid: profiles.uid,
+        email: profiles.email,
+        security: profiles.security
+      })
+      .from(profiles);
+
+    const entries = rows
+      .map((r) => {
+        const sec = normalizeSecurity(r.security);
+        const lb = sec.minigames?.solitaireLeaderboard;
+        const dailyScore = lb && lb.dailyKey === todayStr ? Number(lb.dailyBestScore || 0) : 0;
+        const dailyTimeSec = lb && lb.dailyKey === todayStr ? Number(lb.dailyBestTimeSec || 0) : 0;
+        const weeklyScore = lb && lb.weeklyKey === weekKey ? Number(lb.weeklyBestScore || 0) : 0;
+        const weeklyTimeSec = lb && lb.weeklyKey === weekKey ? Number(lb.weeklyBestTimeSec || 0) : 0;
+        const allTimeScore = lb ? Number(lb.allTimeBestScore || 0) : 0;
+        const allTimeTimeSec = lb ? Number(lb.allTimeBestTimeSec || 0) : 0;
+
+        const score = period === 'daily' ? dailyScore : period === 'weekly' ? weeklyScore : allTimeScore;
+        const timeSec = period === 'daily' ? dailyTimeSec : period === 'weekly' ? weeklyTimeSec : allTimeTimeSec;
+        const fallbackName =
+          r.email && !r.email.endsWith('@firebase.local') ? r.email.split('@')[0] : r.uid.slice(0, 10);
+
+        return {
+          uid: r.uid,
+          teamName: sec.teamName || `${fallbackName} FC`,
+          username: fallbackName,
+          score: Math.round(score),
+          timeSec: Math.round(timeSec),
+          updatedAt: lb?.updatedAt || null
+        };
+      })
+      .filter((e) => e.score > 0);
+
+    entries.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (a.timeSec !== b.timeSec) return a.timeSec - b.timeSec;
+      return a.uid.localeCompare(b.uid);
+    });
+
+    const ranked = entries.map((e, idx) => ({
+      ...e,
+      rank: idx + 1,
+      isMe: e.uid === authUser.uid
+    }));
+
+    const myEntry = ranked.find((e) => e.uid === authUser.uid) || null;
+    return {
+      period,
+      todayStr,
+      weekKey,
+      serverNowMs: nowMs,
+      myRank: myEntry ? myEntry.rank : 0,
+      myEntry,
+      totalRanked: ranked.length,
+      top10: ranked.slice(0, 10)
+    };
+  }
+
+  async function getMinigamesState(authUser: AuthUser) {
+    if (!isDatabaseConfigured()) {
+      throw createHttpError(503, 'Database belum terhubung.', 'DB_NOT_CONFIGURED');
+    }
+    await ensureDailyLoopSchemaOnce();
+    const cfg = loadConfig();
+    const dl = getDailyLoopSettings(cfg);
+    const nowMs = nowFn();
+    const londonInfo = getLondonTimeInfo(nowMs);
+    try {
+      return await db.transaction(async (tx) => {
+        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const { row } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
+        const sec = normalizeSecurity(row.security);
+        const mg = normalizeMinigamesState(sec.minigames);
+        const claimsToday = getSolitaireClaimsTodayCount(mg, londonInfo.londonDate);
+        const maxEnergy = Math.max(10, Number(row.maxEnergy || dl.energyMax));
+        return {
+          energy: round2(Number(row.energy ?? maxEnergy)),
+          maxEnergy,
+          claimsToday,
+          maxClaimsPerDay: SOLITAIRE_MAX_CLAIMS_PER_DAY,
+          energyReward: SOLITAIRE_ENERGY_REWARD,
+          todayStr: londonInfo.londonDate,
+          weekKey: londonInfo.londonWeekKey,
+          serverNowMs: nowMs
+        };
+      });
+    } catch (err) {
+      sanitizeDbError(err, 'getMinigamesState');
+    }
+  }
+
+  async function startSolitaireSession(authUser: AuthUser, metaInput: RequestMetaInput) {
+    if (!isDatabaseConfigured()) {
+      throw createHttpError(503, 'Database belum terhubung.', 'DB_NOT_CONFIGURED');
+    }
+    await ensureDailyLoopSchemaOnce();
+    const cfg = loadConfig();
+    const dl = getDailyLoopSettings(cfg);
+    const meta = normalizeRequestMeta(metaInput);
+    const nowMs = nowFn();
+    const nowDt = new Date(nowMs);
+    const londonInfo = getLondonTimeInfo(nowMs);
+    try {
+      return await db.transaction(async (tx) => {
+        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const { row } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
+        const sec = normalizeSecurity(row.security);
+        const mg = normalizeMinigamesState(sec.minigames);
+
+        if (mg.solitaireClaimsDate !== londonInfo.londonDate) {
+          mg.solitaireClaimsDate = londonInfo.londonDate;
+          mg.solitaireClaimsToday = 0;
+        }
+
+        const sessionId = `SOL-${nowMs}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+        mg.solitaireSessions.push({
+          sessionId,
+          startedAtMs: nowMs,
+          completedAtMs: null,
+          won: false,
+          score: 0,
+          elapsedSec: 0,
+          energyClaimed: false
+        });
+        mg.solitaireSessions = mg.solitaireSessions.slice(-40);
+        sec.minigames = mg;
+        recordContextIntoSecurity(sec, meta);
+
+        await tx
+          .update(profiles)
+          .set({ security: sec, updatedAt: nowDt })
+          .where(eq(profiles.uid, authUser.uid));
+
+        const maxEnergy = Math.max(10, Number(row.maxEnergy || dl.energyMax));
+        return {
+          sessionId,
+          startedAtMs: nowMs,
+          energy: round2(Number(row.energy ?? maxEnergy)),
+          maxEnergy,
+          claimsToday: mg.solitaireClaimsToday,
+          maxClaimsPerDay: SOLITAIRE_MAX_CLAIMS_PER_DAY
+        };
+      });
+    } catch (err) {
+      sanitizeDbError(err, 'startSolitaireSession');
+    }
+  }
+
+  async function finishSolitaireSession(
+    authUser: AuthUser,
+    body: { sessionId?: string; teamName?: string },
+    metaInput: RequestMetaInput
+  ) {
+    if (!isDatabaseConfigured()) {
+      throw createHttpError(503, 'Database belum terhubung.', 'DB_NOT_CONFIGURED');
+    }
+    const sessionId = String(body?.sessionId || '').trim();
+    if (!sessionId || !/^SOL-\d+-[A-F0-9]+$/i.test(sessionId)) {
+      throw createHttpError(400, 'ID sesi Solitaire tidak valid.', 'INVALID_SESSION_ID');
+    }
+
+    await ensureDailyLoopSchemaOnce();
+    const cfg = loadConfig();
+    const dl = getDailyLoopSettings(cfg);
+    const meta = normalizeRequestMeta(metaInput);
+    const nowMs = nowFn();
+    const nowDt = new Date(nowMs);
+    const londonInfo = getLondonTimeInfo(nowMs);
+    try {
+      return await db.transaction(async (tx) => {
+        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const { row } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
+        const sec = normalizeSecurity(row.security);
+        const mg = normalizeMinigamesState(sec.minigames);
+        if (mg.solitaireClaimsDate !== londonInfo.londonDate) {
+          mg.solitaireClaimsDate = londonInfo.londonDate;
+          mg.solitaireClaimsToday = 0;
+        }
+
+        const session = mg.solitaireSessions.find((s) => s.sessionId === sessionId);
+        if (!session) {
+          throw createHttpError(404, 'Sesi Solitaire tidak ditemukan untuk akun Anda.', 'SESSION_NOT_FOUND');
+        }
+
+        let savedScore = Number(session.score || 0);
+        let elapsedSec = Number(session.elapsedSec || 0);
+
+        if (!session.won) {
+          const rawElapsed = Math.floor((nowMs - Number(session.startedAtMs || nowMs)) / 1000);
+          if (rawElapsed < SOLITAIRE_MIN_ELAPSED_SEC) {
+            throw createHttpError(400, 'Waktu permainan terlalu singkat untuk divalidasi.', 'GAME_TOO_FAST');
+          }
+          elapsedSec = Math.max(SOLITAIRE_MIN_ELAPSED_SEC, Math.min(86400, rawElapsed));
+          const timeBonus = Math.max(0, SOLITAIRE_PAR_SECONDS - Math.min(SOLITAIRE_PAR_SECONDS, elapsedSec));
+          savedScore = SOLITAIRE_BASE_WIN_SCORE + timeBonus;
+
+          session.won = true;
+          session.completedAtMs = nowMs;
+          session.elapsedSec = elapsedSec;
+          session.score = savedScore;
+
+          const prevLb = mg.solitaireLeaderboard || {
+            dailyKey: londonInfo.londonDate,
+            dailyBestScore: 0,
+            dailyBestTimeSec: 0,
+            weeklyKey: londonInfo.londonWeekKey,
+            weeklyBestScore: 0,
+            weeklyBestTimeSec: 0,
+            allTimeBestScore: 0,
+            allTimeBestTimeSec: 0,
+            updatedAt: null
+          };
+
+          const curDailyScore = prevLb.dailyKey === londonInfo.londonDate ? prevLb.dailyBestScore : 0;
+          const curDailyTime = prevLb.dailyKey === londonInfo.londonDate ? prevLb.dailyBestTimeSec : 0;
+          const curWeeklyScore = prevLb.weeklyKey === londonInfo.londonWeekKey ? prevLb.weeklyBestScore : 0;
+          const curWeeklyTime = prevLb.weeklyKey === londonInfo.londonWeekKey ? prevLb.weeklyBestTimeSec : 0;
+
+          const nextLb = {
+            dailyKey: londonInfo.londonDate,
+            dailyBestScore: isBetterSolitaireRecord(savedScore, elapsedSec, curDailyScore, curDailyTime)
+              ? savedScore
+              : curDailyScore,
+            dailyBestTimeSec: isBetterSolitaireRecord(savedScore, elapsedSec, curDailyScore, curDailyTime)
+              ? elapsedSec
+              : curDailyTime,
+            weeklyKey: londonInfo.londonWeekKey,
+            weeklyBestScore: isBetterSolitaireRecord(savedScore, elapsedSec, curWeeklyScore, curWeeklyTime)
+              ? savedScore
+              : curWeeklyScore,
+            weeklyBestTimeSec: isBetterSolitaireRecord(savedScore, elapsedSec, curWeeklyScore, curWeeklyTime)
+              ? elapsedSec
+              : curWeeklyTime,
+            allTimeBestScore: isBetterSolitaireRecord(savedScore, elapsedSec, prevLb.allTimeBestScore, prevLb.allTimeBestTimeSec)
+              ? savedScore
+              : prevLb.allTimeBestScore,
+            allTimeBestTimeSec: isBetterSolitaireRecord(savedScore, elapsedSec, prevLb.allTimeBestScore, prevLb.allTimeBestTimeSec)
+              ? elapsedSec
+              : prevLb.allTimeBestTimeSec,
+            updatedAt: nowDt.toISOString()
+          };
+          mg.solitaireLeaderboard = nextLb;
+        }
+
+        if (typeof body?.teamName === 'string' && body.teamName.trim()) {
+          sec.teamName = body.teamName.trim().slice(0, 80);
+        }
+        sec.minigames = mg;
+        recordContextIntoSecurity(sec, meta);
+
+        await tx
+          .update(profiles)
+          .set({ security: sec, updatedAt: nowDt })
+          .where(eq(profiles.uid, authUser.uid));
+
+        const leaderboard = await buildSolitaireLeaderboard(authUser, 'daily', tx);
+        const maxEnergy = Math.max(10, Number(row.maxEnergy || dl.energyMax));
+        const energyClaimed =
+          Boolean(session.energyClaimed) || mg.solitaireClaimedSessionIds.includes(sessionId);
+
+        return {
+          sessionId,
+          savedScore,
+          elapsedSec,
+          energyClaimed,
+          leaderboard,
+          energy: round2(Number(row.energy ?? maxEnergy)),
+          maxEnergy,
+          claimsToday: mg.solitaireClaimsToday,
+          maxClaimsPerDay: SOLITAIRE_MAX_CLAIMS_PER_DAY
+        };
+      });
+    } catch (err) {
+      sanitizeDbError(err, 'finishSolitaireSession');
+    }
+  }
+
+  async function getSolitaireLeaderboard(authUser: AuthUser, periodInput = 'daily') {
+    try {
+      return await buildSolitaireLeaderboard(authUser, periodInput, db);
+    } catch (err) {
+      sanitizeDbError(err, 'getSolitaireLeaderboard');
+    }
+  }
+
+  async function claimSolitaireEnergy(
+    authUser: AuthUser,
+    body: { sessionId?: string; adCompleted?: boolean },
+    metaInput: RequestMetaInput
+  ) {
+    if (!isDatabaseConfigured()) {
+      throw createHttpError(503, 'Database belum terhubung.', 'DB_NOT_CONFIGURED');
+    }
+    const sessionId = String(body?.sessionId || '').trim();
+    if (!sessionId || !/^SOL-\d+-[A-F0-9]+$/i.test(sessionId)) {
+      throw createHttpError(400, 'ID sesi Solitaire tidak valid.', 'INVALID_SESSION_ID');
+    }
+    if (body?.adCompleted !== true) {
+      throw createHttpError(400, 'Iklan rewarded belum selesai ditonton.', 'AD_NOT_COMPLETED');
+    }
+
+    await ensureDailyLoopSchemaOnce();
+    const cfg = loadConfig();
+    const dl = getDailyLoopSettings(cfg);
+    const meta = normalizeRequestMeta(metaInput);
+    const nowMs = nowFn();
+    const nowDt = new Date(nowMs);
+    const londonInfo = getLondonTimeInfo(nowMs);
+
+    try {
+      return await db.transaction(async (tx) => {
+        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const { row } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
+        const sec = normalizeSecurity(row.security);
+        const mg = normalizeMinigamesState(sec.minigames);
+
+        if (mg.solitaireClaimsDate !== londonInfo.londonDate) {
+          mg.solitaireClaimsDate = londonInfo.londonDate;
+          mg.solitaireClaimsToday = 0;
+        }
+
+        const session = mg.solitaireSessions.find((s) => s.sessionId === sessionId);
+        if (!session || !session.won) {
+          throw createHttpError(404, 'Sesi kemenangan Solitaire tidak ditemukan.', 'SESSION_NOT_COMPLETED');
+        }
+
+        const [existingLedger] = await tx
+          .select({ id: ledger.id })
+          .from(ledger)
+          .where(
+            and(
+              eq(ledger.userId, authUser.uid),
+              eq(ledger.kategori, 'minigame_energy_reward'),
+              eq(ledger.refId, sessionId)
+            )
+          )
+          .limit(1);
+
+        if (
+          session.energyClaimed ||
+          mg.solitaireClaimedSessionIds.includes(sessionId) ||
+          existingLedger
+        ) {
+          throw createHttpError(409, 'Hadiah energi untuk sesi ini sudah pernah diklaim.', 'SESSION_ALREADY_CLAIMED');
+        }
+
+        if (mg.solitaireClaimsToday >= SOLITAIRE_MAX_CLAIMS_PER_DAY) {
+          throw createHttpError(
+            429,
+            `Batas klaim energi mini game hari ini (${SOLITAIRE_MAX_CLAIMS_PER_DAY}/${SOLITAIRE_MAX_CLAIMS_PER_DAY}) sudah tercapai.`,
+            'DAILY_CLAIM_LIMIT_REACHED'
+          );
+        }
+
+        const maxEnergy = Math.max(10, Number(row.maxEnergy || dl.energyMax));
+        const beforeEnergy = round2(Number(row.energy ?? maxEnergy));
+        if (beforeEnergy >= maxEnergy) {
+          throw createHttpError(400, 'Energi kamu sudah penuh.', 'ENERGY_FULL');
+        }
+
+        const afterEnergy = Math.min(maxEnergy, round2(beforeEnergy + SOLITAIRE_ENERGY_REWARD));
+        const energyAdded = round2(afterEnergy - beforeEnergy);
+
+        session.energyClaimed = true;
+        mg.solitaireClaimedSessionIds.push(sessionId);
+        mg.solitaireClaimedSessionIds = mg.solitaireClaimedSessionIds.slice(-80);
+        mg.solitaireClaimsToday += 1;
+        mg.solitaireClaimsDate = londonInfo.londonDate;
+        sec.minigames = mg;
+        recordContextIntoSecurity(sec, meta);
+
+        const curCurrency = round4(row.currency);
+        const [updatedRow] = await tx
+          .update(profiles)
+          .set({
+            energy: afterEnergy,
+            security: sec,
+            updatedAt: nowDt
+          })
+          .where(eq(profiles.uid, authUser.uid))
+          .returning();
+
+        await insertImmutableLedgerTx(tx, {
+          user_id: authUser.uid,
+          akun: updatedRow.email,
+          jenis_transaksi: 'masuk',
+          kategori: 'minigame_energy_reward',
+          mata_uang: 'currency',
+          jumlah: 0,
+          fee: 0,
+          saldo_sebelum: curCurrency,
+          saldo_sesudah: curCurrency,
+          ref_id: sessionId,
+          keterangan: `+${energyAdded} Energi Mini Game Solitaire Nusantara (${beforeEnergy} -> ${afterEnergy}/${maxEnergy})`
+        });
+
+        return {
+          sessionId,
+          energyAdded,
+          energy: afterEnergy,
+          maxEnergy,
+          claimsToday: mg.solitaireClaimsToday,
+          maxClaimsPerDay: SOLITAIRE_MAX_CLAIMS_PER_DAY,
+          wallet: profileToWallet(updatedRow)
+        };
+      });
+    } catch (err) {
+      sanitizeDbError(err, 'claimSolitaireEnergy');
+    }
+  }
+
   return {
     verifyFirebaseIdToken,
     getWallet,
@@ -7086,6 +7620,11 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     adminSetAccountStatus,
     claimMatchBonusX2,
     getLiveLeaderboard,
+    getMinigamesState,
+    startSolitaireSession,
+    finishSolitaireSession,
+    getSolitaireLeaderboard,
+    claimSolitaireEnergy,
     getAllowedAdminEmails,
     isAllowedAdminEmail,
     recordUnauthorizedAdminAttempt
@@ -7615,6 +8154,60 @@ export function mountEconomyRoutes(app: Express, service: EconomyPgService) {
     try {
       const period = String(req.query?.period || 'daily');
       const result = await service.getLiveLeaderboard(req.authUser!, period);
+      return res.json({ success: true, ...result });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.get('/api/minigames/state', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const result = await service.getMinigamesState(req.authUser!);
+      return res.json({ success: true, ...result });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.post('/api/minigames/solitaire/start', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const result = await service.startSolitaireSession(req.authUser!, extractRequestMeta(req));
+      return res.json({ success: true, ...result });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.post('/api/minigames/solitaire/finish', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const result = await service.finishSolitaireSession(
+        req.authUser!,
+        req.body || {},
+        extractRequestMeta(req)
+      );
+      return res.json({ success: true, ...result });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.get('/api/minigames/solitaire/leaderboard', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const period = String(req.query?.period || 'daily');
+      const result = await service.getSolitaireLeaderboard(req.authUser!, period);
+      return res.json({ success: true, ...result });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.post('/api/minigames/solitaire/claim-energy', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const result = await service.claimSolitaireEnergy(
+        req.authUser!,
+        req.body || {},
+        extractRequestMeta(req)
+      );
       return res.json({ success: true, ...result });
     } catch (err) {
       return handleRouteError(res, err);

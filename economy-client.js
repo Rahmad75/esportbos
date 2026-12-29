@@ -132,6 +132,26 @@ export async function fetchLiveLeaderboard(period = 'daily') {
   return economyRequest(`/api/leaderboard/live?period=${encodeURIComponent(period)}`, 'GET');
 }
 
+export async function fetchMinigamesState() {
+  return economyRequest('/api/minigames/state', 'GET');
+}
+
+export async function startSolitaireSession() {
+  return economyRequest('/api/minigames/solitaire/start', 'POST', {});
+}
+
+export async function finishSolitaireSession({ sessionId, teamName = '' }) {
+  return economyRequest('/api/minigames/solitaire/finish', 'POST', { sessionId, teamName });
+}
+
+export async function fetchSolitaireLeaderboard(period = 'daily') {
+  return economyRequest(`/api/minigames/solitaire/leaderboard?period=${encodeURIComponent(period)}`, 'GET');
+}
+
+export async function claimSolitaireEnergy({ sessionId, adCompleted }) {
+  return economyRequest('/api/minigames/solitaire/claim-energy', 'POST', { sessionId, adCompleted });
+}
+
 export async function executeServerConversion({ direction, amount }) {
   return economyRequest('/api/economy/convert', 'POST', { direction, amount });
 }
