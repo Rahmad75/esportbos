@@ -1204,6 +1204,20 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     };
   }
 
+  async function lockAndEnsureProfileTx(tx: DbTx, authUser: AuthUser, cfg: EconomyConfig): Promise<ProfileRow> {
+    await getOrCreateProfileTx(tx, authUser, cfg);
+    const [locked] = await tx
+      .select()
+      .from(profiles)
+      .where(eq(profiles.uid, authUser.uid))
+      .limit(1)
+      .for('update');
+    if (!locked) {
+      throw createHttpError(404, 'Akun player tidak ditemukan.', 'USER_NOT_FOUND');
+    }
+    return locked;
+  }
+
   async function syncPlayerDailyStateTx(
     tx: DbTx,
     row: ProfileRow,
@@ -1836,7 +1850,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
       const cfg = loadConfig();
       const meta = normalizeRequestMeta(reqMeta);
       const wallet = await db.transaction(async (tx) => {
-        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const rawRow = await lockAndEnsureProfileTx(tx, authUser, cfg);
         const nowMs = nowFn();
         const { row } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
         const sec = normalizeSecurity(row.security);
@@ -1885,7 +1899,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
       const effectiveCooldownMs = getEffectiveMatchCooldownMs(cfg);
 
       return await db.transaction(async (tx) => {
-        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const rawRow = await lockAndEnsureProfileTx(tx, authUser, cfg);
         const nowMs = nowFn();
         const { row } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
         const sec = normalizeSecurity(row.security);
@@ -2038,7 +2052,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
       ]);
 
       return await db.transaction(async (tx) => {
-        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const rawRow = await lockAndEnsureProfileTx(tx, authUser, cfg);
         const nowMs = nowFn();
         const { row } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
         const sec = normalizeSecurity(row.security);
@@ -5684,7 +5698,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
       const londonInfo = getLondonTimeInfo(nowMs);
 
       const data = await db.transaction(async (tx) => {
-        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const rawRow = await lockAndEnsureProfileTx(tx, authUser, cfg);
         const { row, tacticsLock, syncStats } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
         const sec = normalizeSecurity(row.security);
         if (recordContextIntoSecurity(sec, meta)) {
@@ -5740,7 +5754,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
       const totalCost = round2(Number(item.priceCurrency) * quantity);
 
       return await db.transaction(async (tx) => {
-        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const rawRow = await lockAndEnsureProfileTx(tx, authUser, cfg);
         const { row, tacticsLock } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
 
         const beforeCurrency = round2(row.currency);
@@ -5862,7 +5876,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
       const windowMs = dl.mealWindowDurationHours * HOUR_MS;
 
       return await db.transaction(async (tx) => {
-        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const rawRow = await lockAndEnsureProfileTx(tx, authUser, cfg);
         const { row, tacticsLock } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
 
         const invId = `${row.uid}:${item.id}`;
@@ -6041,7 +6055,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
       const todayLondon = londonInfo.londonDate;
 
       return await db.transaction(async (tx) => {
-        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const rawRow = await lockAndEnsureProfileTx(tx, authUser, cfg);
         const { row, tacticsLock } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
 
         const trainId = `train:${row.uid}:${todayLondon}`;
@@ -7271,7 +7285,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     const londonInfo = getLondonTimeInfo(nowMs);
     try {
       return await db.transaction(async (tx) => {
-        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const rawRow = await lockAndEnsureProfileTx(tx, authUser, cfg);
         const { row } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
         const sec = normalizeSecurity(row.security);
         const mg = normalizeMinigamesState(sec.minigames);
@@ -7450,7 +7464,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     const monthKey = londonInfo.londonDate.slice(0, 7);
     try {
       return await db.transaction(async (tx) => {
-        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const rawRow = await lockAndEnsureProfileTx(tx, authUser, cfg);
         const { row } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
         const sec = normalizeSecurity(row.security);
         const mg = normalizeMinigamesState(sec.minigames);
@@ -7527,7 +7541,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     const londonInfo = getLondonTimeInfo(nowMs);
     try {
       return await db.transaction(async (tx) => {
-        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
+        const rawRow = await lockAndEnsureProfileTx(tx, authUser, cfg);
         const { row } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
         const sec = normalizeSecurity(row.security);
         const mg = normalizeMinigamesState(sec.minigames);
