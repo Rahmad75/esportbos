@@ -22,7 +22,7 @@
     <meta name="twitter:title" content="EsportBos - Mini Games &amp; Solitaire Nusantara">
     <meta name="twitter:description" content="Mainkan Solitaire Nusantara di EsportBos, pecahkan rekor Leaderboard, dan klaim +2% Energi!">
     <meta name="twitter:image" content="https://esportbos.com/logo-esportbos-banner.jpeg">
-    <link rel="stylesheet" href="style.css?v=20261229">
+    <link rel="stylesheet" href="style.css?v=20261229b">
     <script src="https://playgama.com/ads/v0.3.js?clid=p_f1822c44-4977-4815-ad0b-b67f1fe6378e"></script>
 </head>
 <body class="dashboard-body">
@@ -250,17 +250,11 @@
         </main>
     </div>
 
-    <!-- Mobile Portrait Solitaire Nusantara Game Mode (max-width: 430px centered) -->
+    <!-- Full-screen Mini Game Play Overlay (applies to all mini games) -->
     <div id="solitaireGameOverlay" class="sol-overlay" style="display:none;" aria-hidden="true">
+        <button type="button" class="sol-back-btn sol-back-btn--floating" id="btnSolBack">← Kembali</button>
         <div class="sol-portrait-shell">
-            <!-- Only Kembali, Title, and Player Energy at the top -->
-            <header class="sol-topbar">
-                <button type="button" class="sol-back-btn" id="btnSolBack">← Kembali</button>
-                <h1 class="sol-title">Solitaire Nusantara</h1>
-                <div class="sol-energy-readout tabular-nums" id="solTopEnergy">⚡ --/100</div>
-            </header>
-
-            <div class="sol-iframe-wrap" aria-label="Area permainan Solitaire Nusantara">
+            <div class="sol-iframe-wrap" aria-label="Area permainan Mini Game">
                 <iframe
                     id="solitaireIframe"
                     class="sol-iframe"
@@ -271,27 +265,6 @@
                     referrerpolicy="strict-origin-when-cross-origin"
                 ></iframe>
             </div>
-
-            <!-- Leaderboard Shortcut + Full Leaderboard Section Below Game -->
-            <div class="sol-lb-jump-row">
-                <button type="button" class="sol-lb-toggle-btn" id="btnJumpGameLeaderboard">🏆 Leaderboard</button>
-            </div>
-
-            <section class="sol-leaderboard-card" id="gameLeaderboardSection">
-                <div class="mg-lb-header">
-                    <h2>🏆 Leaderboard Solitaire</h2>
-                    <button type="button" class="mg-btn-share-sm" id="btnShareGameLeaderboard">🔗 Share Skor Saya</button>
-                </div>
-                <div class="mg-lb-tabs" role="tablist" aria-label="Periode Leaderboard Solitaire">
-                    <button type="button" class="mg-lb-tab active" data-lb-scope="game" data-period="daily">Harian</button>
-                    <button type="button" class="mg-lb-tab" data-lb-scope="game" data-period="weekly">Mingguan</button>
-                    <button type="button" class="mg-lb-tab" data-lb-scope="game" data-period="all_time">All-Time</button>
-                </div>
-                <div id="gameLeaderboardBody" class="mg-lb-body">
-                    <div class="mg-lb-empty">Belum ada skor. Jadilah yang pertama!</div>
-                </div>
-                <div id="gameShareFeedback" class="mg-share-toast" style="display:none;"></div>
-            </section>
         </div>
 
         <!-- Win Popup Modal -->
@@ -516,7 +489,7 @@
       })();
     </script>
     <script type="module" src="daily-hud.js?v=20261229"></script>
-    <script type="module" src="minigames.js?v=20261229"></script>
+    <script type="module" src="minigames.js?v=20261229b"></script>
     <script src="i18n.js"></script>
     <script defer src="/_vercel/insights/script.js"></script>
 </body>

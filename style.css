@@ -8062,9 +8062,10 @@ body.legal-body {
    ========================================================================= */
 
 body.minigame-playing {
-  overflow-x: hidden;
-  background:
-    radial-gradient(circle at top center, #fef6e4 0%, #e7f6ea 55%, #d6ede0 100%);
+  overflow: hidden !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: #1f7320;
 }
 
 body.minigame-playing .top-navbar,
@@ -8075,134 +8076,88 @@ body.minigame-playing .dashboard-wrapper {
 .sol-overlay {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  width: 100dvw;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
   z-index: 1000;
-  overflow-y: auto;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  background:
-    radial-gradient(circle at 18% 12%, rgba(251, 191, 36, 0.22), transparent 45%),
-    radial-gradient(circle at 82% 88%, rgba(16, 185, 129, 0.16), transparent 45%),
-    linear-gradient(180deg, #fffaf0 0%, #edf9f0 100%);
+  overflow: hidden;
+  display: block;
+  background: #1f7320;
 }
 
 .sol-portrait-shell {
+  position: relative;
   width: 100%;
-  max-width: 430px;
-  min-height: 100vh;
-  padding: 8px 8px 28px;
+  height: 100%;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
   box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  background: linear-gradient(180deg, #fffdf7 0%, #f3fbf4 100%);
-  box-shadow: 0 0 32px rgba(15, 76, 48, 0.12);
-  --sol-gap: 5px;
+  display: block;
+  background: #1f7320;
+  box-shadow: none;
 }
 
-.sol-topbar {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #ffffff 0%, #fef5e2 100%);
-  border: 1.5px solid #e6d5b2;
+.sol-topbar,
+.sol-lb-jump-row,
+.sol-leaderboard-card {
+  display: none !important;
 }
 
 .sol-back-btn {
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid #d1c09b;
-  background: #ffffff;
-  color: #3f2d14;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(15, 23, 42, 0.68);
+  color: #ffffff;
   font-size: 12px;
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
 }
 
-.sol-title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 800;
-  text-align: center;
-  color: #0f5132;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.sol-back-btn--floating {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top, 10px));
+  left: max(10px, env(safe-area-inset-left, 10px));
+  z-index: 1100;
 }
 
-.sol-energy-readout {
-  padding: 5px 8px;
-  border-radius: 8px;
-  background: #dcfce7;
-  border: 1px solid #86efac;
-  color: #14532d;
-  font-size: 12px;
-  font-weight: 800;
-  white-space: nowrap;
+.sol-back-btn:hover {
+  background: rgba(15, 23, 42, 0.88);
 }
 
-/* Full-area External Solitaire Nusantara Iframe */
+/* Full-screen Mini Game Iframe (100% width x 100% height) */
 .sol-iframe-wrap {
   position: relative;
-  flex: 0 0 auto;
   width: 100%;
-  height: 76vh;
-  height: 76dvh;
-  min-height: 70vh;
-  min-height: 70dvh;
+  height: 100%;
+  min-height: 100%;
   max-height: none;
-  border-radius: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
   overflow: hidden;
-  border: 1.5px solid #9bd1ae;
   background: #1f7320;
-  box-shadow: 0 4px 14px rgba(15, 76, 48, 0.08);
+  box-shadow: none;
 }
 
 .sol-iframe {
   width: 100%;
   height: 100%;
-  min-height: 70vh;
-  min-height: 70dvh;
+  min-height: 100%;
   border: 0;
+  margin: 0;
+  padding: 0;
   display: block;
   background: #1f7320;
-}
-
-.sol-lb-jump-row {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 0 2px;
-}
-
-.sol-claims-meta {
-  font-size: 12px;
-  font-weight: 700;
-  color: #0f5132;
-}
-
-.sol-lb-toggle-btn {
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid #9bd1ae;
-  background: #ffffff;
-  color: #0f5132;
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.sol-leaderboard-card {
-  padding: 12px;
-  border-radius: 14px;
-  background: #ffffff;
-  border: 1.5px solid #d5e6d9;
-  box-shadow: 0 4px 14px rgba(15, 76, 48, 0.06);
 }
 
 /* Win Popup Modal */

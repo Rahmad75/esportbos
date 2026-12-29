@@ -740,13 +740,12 @@ function enterPlayMode() {
   const vp = getViewportMeta();
   if (vp) vp.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1');
   document.body.classList.add('minigame-playing');
-  overlay.style.display = 'flex';
+  overlay.style.display = 'block';
   overlay.setAttribute('aria-hidden', 'false');
   isPlaying = true;
   window.scrollTo({ top: 0, behavior: 'auto' });
 
   reloadSolitaireGame();
-  loadLeaderboard('game', activePeriodGame, 'solitaire');
 }
 
 function exitPlayMode() {
@@ -790,7 +789,7 @@ function bindEvents() {
       score: winFinalScore,
       rank: winFinalRank,
       gameName: 'Solitaire Nusantara',
-      feedbackElId: 'gameShareFeedback'
+      feedbackElId: 'solWinMessage'
     });
   });
 
