@@ -7224,6 +7224,22 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     };
   }
 
+  function buildPendingSolitaireClaims(mg: ReturnType<typeof normalizeMinigamesState>) {
+    const claimedSet = new Set(mg.solitaireClaimedSessionIds || []);
+    return (mg.solitaireSessions || [])
+      .filter((s) => s && s.won && !s.energyClaimed && !claimedSet.has(s.sessionId))
+      .sort((a, b) => Number(b.completedAtMs || b.startedAtMs || 0) - Number(a.completedAtMs || a.startedAtMs || 0))
+      .map((s) => ({
+        sessionId: s.sessionId,
+        gameId: 'solitaire',
+        gameName: 'Solitaire Nusantara',
+        score: Math.max(0, Math.round(Number(s.score || 0))),
+        elapsedSec: Math.max(0, Math.round(Number(s.elapsedSec || 0))),
+        completedAtMs: s.completedAtMs || s.startedAtMs || null,
+        energyReward: SOLITAIRE_ENERGY_REWARD
+      }));
+  }
+
   async function getMinigamesState(authUser: AuthUser) {
     if (!isDatabaseConfigured()) {
       throw createHttpError(503, 'Database belum terhubung.', 'DB_NOT_CONFIGURED');
@@ -7240,13 +7256,15 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         const sec = normalizeSecurity(row.security);
         const mg = normalizeMinigamesState(sec.minigames);
         const claimsToday = getSolitaireClaimsTodayCount(mg, londonInfo.londonDate);
-        const maxEnergy = Math.max(10, Number(row.maxEnergy || dl.energyMax));
+        const maxEnergy = Math.max(10, Math.min(100, Number(row.maxEnergy || dl.energyMax || 100)));
+        const pendingClaims = buildPendingSolitaireClaims(mg);
         return {
           energy: round2(Number(row.energy ?? maxEnergy)),
           maxEnergy,
           claimsToday,
           maxClaimsPerDay: null,
           energyReward: SOLITAIRE_ENERGY_REWARD,
+          pendingClaims,
           todayStr: londonInfo.londonDate,
           weekKey: londonInfo.londonWeekKey,
           serverNowMs: nowMs
@@ -7432,7 +7450,14 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           elapsedSec: 0,
           energyClaimed: false
         });
-        mg.solitaireSessions = mg.solitaireSessions.slice(-40);
+        const claimedSet = new Set(mg.solitaireClaimedSessionIds || []);
+        const pendingSessions = mg.solitaireSessions.filter(
+          (s) => s.won && !s.energyClaimed && !claimedSet.has(s.sessionId)
+        );
+        const otherSessions = mg.solitaireSessions.filter(
+          (s) => !(s.won && !s.energyClaimed && !claimedSet.has(s.sessionId))
+        );
+        mg.solitaireSessions = [...pendingSessions.slice(-20), ...otherSessions.slice(-20)];
         sec.minigames = mg;
         recordContextIntoSecurity(sec, meta);
 
@@ -7674,111 +7699,94 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         }
 
         const isAdminReq = isAllowedAdminEmail(authUser.email, cfg);
-        const rawElapsed = Math.floor((nowMs - Number(session.startedAtMs || nowMs)) / 1000);
-        if (!isAdminReq && rawElapsed < SOLITAIRE_MIN_ELAPSED_SEC) {
-          throw createHttpError(400, 'Waktu permainan terlalu singkat untuk divalidasi.', 'GAME_TOO_FAST');
+        if (!session.won) {
+          const rawElapsed = Math.floor((nowMs - Number(session.startedAtMs || nowMs)) / 1000);
+          if (!isAdminReq && rawElapsed < SOLITAIRE_MIN_ELAPSED_SEC) {
+            throw createHttpError(400, 'Waktu permainan terlalu singkat untuk divalidasi.', 'GAME_TOO_FAST');
+          }
+
+          session.won = true;
+          session.energyClaimed = false;
+          session.completedAtMs = nowMs;
+          session.score = savedScore;
+          session.elapsedSec = elapsedSec;
+
+          const prevLb = mg.solitaireLeaderboard || {
+            dailyKey: londonInfo.londonDate,
+            dailyBestScore: 0,
+            dailyBestTimeSec: 0,
+            weeklyKey: londonInfo.londonWeekKey,
+            weeklyBestScore: 0,
+            weeklyBestTimeSec: 0,
+            allTimeBestScore: 0,
+            allTimeBestTimeSec: 0,
+            updatedAt: null
+          };
+
+          const curDailyScore = prevLb.dailyKey === londonInfo.londonDate ? prevLb.dailyBestScore : 0;
+          const curDailyTime = prevLb.dailyKey === londonInfo.londonDate ? prevLb.dailyBestTimeSec : 0;
+          const curWeeklyScore = prevLb.weeklyKey === londonInfo.londonWeekKey ? prevLb.weeklyBestScore : 0;
+          const curWeeklyTime = prevLb.weeklyKey === londonInfo.londonWeekKey ? prevLb.weeklyBestTimeSec : 0;
+
+          mg.solitaireLeaderboard = {
+            dailyKey: londonInfo.londonDate,
+            dailyBestScore: isBetterSolitaireRecord(savedScore, elapsedSec, curDailyScore, curDailyTime)
+              ? savedScore
+              : curDailyScore,
+            dailyBestTimeSec: isBetterSolitaireRecord(savedScore, elapsedSec, curDailyScore, curDailyTime)
+              ? elapsedSec
+              : curDailyTime,
+            weeklyKey: londonInfo.londonWeekKey,
+            weeklyBestScore: isBetterSolitaireRecord(savedScore, elapsedSec, curWeeklyScore, curWeeklyTime)
+              ? savedScore
+              : curWeeklyScore,
+            weeklyBestTimeSec: isBetterSolitaireRecord(savedScore, elapsedSec, curWeeklyScore, curWeeklyTime)
+              ? elapsedSec
+              : curWeeklyTime,
+            allTimeBestScore: isBetterSolitaireRecord(savedScore, elapsedSec, prevLb.allTimeBestScore, prevLb.allTimeBestTimeSec)
+              ? savedScore
+              : prevLb.allTimeBestScore,
+            allTimeBestTimeSec: isBetterSolitaireRecord(savedScore, elapsedSec, prevLb.allTimeBestScore, prevLb.allTimeBestTimeSec)
+              ? elapsedSec
+              : prevLb.allTimeBestTimeSec,
+            updatedAt: nowDt.toISOString()
+          };
         }
-
-        session.won = true;
-        session.energyClaimed = true;
-        session.completedAtMs = nowMs;
-        session.score = savedScore;
-        session.elapsedSec = elapsedSec;
-
-        mg.solitaireClaimedSessionIds.push(sessionId);
-        mg.solitaireClaimedSessionIds = mg.solitaireClaimedSessionIds.slice(-200);
-
-        const prevLb = mg.solitaireLeaderboard || {
-          dailyKey: londonInfo.londonDate,
-          dailyBestScore: 0,
-          dailyBestTimeSec: 0,
-          weeklyKey: londonInfo.londonWeekKey,
-          weeklyBestScore: 0,
-          weeklyBestTimeSec: 0,
-          allTimeBestScore: 0,
-          allTimeBestTimeSec: 0,
-          updatedAt: null
-        };
-
-        const curDailyScore = prevLb.dailyKey === londonInfo.londonDate ? prevLb.dailyBestScore : 0;
-        const curDailyTime = prevLb.dailyKey === londonInfo.londonDate ? prevLb.dailyBestTimeSec : 0;
-        const curWeeklyScore = prevLb.weeklyKey === londonInfo.londonWeekKey ? prevLb.weeklyBestScore : 0;
-        const curWeeklyTime = prevLb.weeklyKey === londonInfo.londonWeekKey ? prevLb.weeklyBestTimeSec : 0;
-
-        mg.solitaireLeaderboard = {
-          dailyKey: londonInfo.londonDate,
-          dailyBestScore: isBetterSolitaireRecord(savedScore, elapsedSec, curDailyScore, curDailyTime)
-            ? savedScore
-            : curDailyScore,
-          dailyBestTimeSec: isBetterSolitaireRecord(savedScore, elapsedSec, curDailyScore, curDailyTime)
-            ? elapsedSec
-            : curDailyTime,
-          weeklyKey: londonInfo.londonWeekKey,
-          weeklyBestScore: isBetterSolitaireRecord(savedScore, elapsedSec, curWeeklyScore, curWeeklyTime)
-            ? savedScore
-            : curWeeklyScore,
-          weeklyBestTimeSec: isBetterSolitaireRecord(savedScore, elapsedSec, curWeeklyScore, curWeeklyTime)
-            ? elapsedSec
-            : curWeeklyTime,
-          allTimeBestScore: isBetterSolitaireRecord(savedScore, elapsedSec, prevLb.allTimeBestScore, prevLb.allTimeBestTimeSec)
-            ? savedScore
-            : prevLb.allTimeBestScore,
-          allTimeBestTimeSec: isBetterSolitaireRecord(savedScore, elapsedSec, prevLb.allTimeBestScore, prevLb.allTimeBestTimeSec)
-            ? elapsedSec
-            : prevLb.allTimeBestTimeSec,
-          updatedAt: nowDt.toISOString()
-        };
 
         if (typeof body?.teamName === 'string' && body.teamName.trim()) {
           sec.teamName = body.teamName.trim().slice(0, 80);
         }
 
         const maxEnergy = Math.max(10, Math.min(100, Number(row.maxEnergy || dl.energyMax || 100)));
-        const beforeEnergy = round2(Number(row.energy ?? maxEnergy));
-        const afterEnergy = Math.min(maxEnergy, round2(beforeEnergy + SOLITAIRE_ENERGY_REWARD));
-        const energyAdded = round2(Math.max(0, afterEnergy - beforeEnergy));
+        const currentEnergy = round2(Number(row.energy ?? maxEnergy));
 
-        mg.solitaireClaimsToday += 1;
-        mg.solitaireClaimsDate = londonInfo.londonDate;
+        // Jangan tambah energi di sini — energi HANYA ditambah setelah iklan rewarded selesai ditonton.
         sec.minigames = mg;
         recordContextIntoSecurity(sec, meta);
 
-        const curCurrency = round4(row.currency);
-        const [updatedRow] = await tx
+        await tx
           .update(profiles)
           .set({
-            energy: afterEnergy,
             security: sec,
             updatedAt: nowDt
           })
-          .where(eq(profiles.uid, authUser.uid))
-          .returning();
-
-        await insertImmutableLedgerTx(tx, {
-          user_id: authUser.uid,
-          akun: updatedRow.email,
-          jenis_transaksi: 'masuk',
-          kategori: 'minigame_energy_reward',
-          mata_uang: 'currency',
-          jumlah: 0,
-          fee: 0,
-          saldo_sebelum: curCurrency,
-          saldo_sesudah: curCurrency,
-          ref_id: sessionId,
-          keterangan: `+${energyAdded}% Energi Solitaire Nusantara (skor ${savedScore}, waktu ${elapsedSec}d, ${beforeEnergy}% -> ${afterEnergy}/${maxEnergy}%)`
-        });
+          .where(eq(profiles.uid, authUser.uid));
 
         const leaderboard = await buildSolitaireLeaderboard(authUser, 'daily', tx);
+        const pendingClaims = buildPendingSolitaireClaims(mg);
 
         return {
           sessionId,
-          energyAdded,
-          energy: afterEnergy,
+          energyAdded: 0,
+          energyClaimed: false,
+          energyReward: SOLITAIRE_ENERGY_REWARD,
+          energy: currentEnergy,
           maxEnergy,
-          savedScore,
-          elapsedSec,
+          savedScore: Number(session.score ?? savedScore),
+          elapsedSec: Number(session.elapsedSec ?? elapsedSec),
           claimsToday: mg.solitaireClaimsToday,
           maxClaimsPerDay: null,
+          pendingClaims,
           leaderboard
         };
       });
@@ -7821,8 +7829,18 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
 
     try {
       return await db.transaction(async (tx) => {
-        const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
-        const { row } = await syncPlayerDailyStateTx(tx, rawRow, cfg, nowMs);
+        await getOrCreateProfileTx(tx, authUser, cfg);
+        const [lockedProfile] = await tx
+          .select()
+          .from(profiles)
+          .where(eq(profiles.uid, authUser.uid))
+          .limit(1)
+          .for('update');
+        if (!lockedProfile) {
+          throw createHttpError(404, 'Akun player tidak ditemukan.', 'USER_NOT_FOUND');
+        }
+
+        const { row } = await syncPlayerDailyStateTx(tx, lockedProfile, cfg, nowMs);
         const sec = normalizeSecurity(row.security);
         const mg = normalizeMinigamesState(sec.minigames);
 
@@ -7856,7 +7874,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           throw createHttpError(409, 'Hadiah energi untuk sesi ini sudah pernah diklaim.', 'SESSION_ALREADY_CLAIMED');
         }
 
-        const maxEnergy = Math.max(10, Number(row.maxEnergy || dl.energyMax));
+        const maxEnergy = Math.max(10, Math.min(100, Number(row.maxEnergy || dl.energyMax || 100)));
         const beforeEnergy = round2(Number(row.energy ?? maxEnergy));
         if (beforeEnergy >= maxEnergy) {
           throw createHttpError(400, 'Energi kamu sudah penuh.', 'ENERGY_FULL');
@@ -7867,7 +7885,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
 
         session.energyClaimed = true;
         mg.solitaireClaimedSessionIds.push(sessionId);
-        mg.solitaireClaimedSessionIds = mg.solitaireClaimedSessionIds.slice(-80);
+        mg.solitaireClaimedSessionIds = mg.solitaireClaimedSessionIds.slice(-200);
         mg.solitaireClaimsToday += 1;
         mg.solitaireClaimsDate = londonInfo.londonDate;
         sec.minigames = mg;
@@ -7898,6 +7916,8 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           keterangan: `+${energyAdded}% Energi Mini Game Solitaire Nusantara (${beforeEnergy}% -> ${afterEnergy}/${maxEnergy}%)`
         });
 
+        const pendingClaims = buildPendingSolitaireClaims(mg);
+
         return {
           sessionId,
           energyAdded,
@@ -7905,6 +7925,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           maxEnergy,
           claimsToday: mg.solitaireClaimsToday,
           maxClaimsPerDay: null,
+          pendingClaims,
           wallet: profileToWallet(updatedRow)
         };
       });

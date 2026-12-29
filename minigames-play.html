@@ -10,6 +10,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>EsportBos - Solitaire Nusantara</title>
     <meta name="description" content="Mainkan Solitaire Nusantara langsung di EsportBos dan raih +2% Energi serta skor tertinggi di Leaderboard.">
+    <script src="https://playgama.com/ads/v0.3.js?clid=p_f1822c44-4977-4815-ad0b-b67f1fe6378e"></script>
     <style>
         *, *::before, *::after {
             box-sizing: border-box;
@@ -153,9 +154,10 @@
         }
         .mgp-win-title {
             margin: 0 0 14px;
-            font-size: 22px;
+            font-size: 19px;
             font-weight: 800;
             color: #0f4c81;
+            line-height: 1.3;
         }
         .mgp-win-stats {
             display: grid;
@@ -182,6 +184,9 @@
             font-variant-numeric: tabular-nums;
         }
         .mgp-stat-val.is-energy {
+            color: #b45309;
+        }
+        .mgp-stat-val.is-claimed {
             color: #15803d;
         }
         .mgp-win-meta {
@@ -235,6 +240,14 @@
             cursor: pointer;
             text-decoration: none;
         }
+        .mgp-btn:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+        .mgp-btn--ad {
+            background: #f59e0b;
+            color: #111827;
+        }
         .mgp-btn--primary {
             background: #0f4c81;
             color: #ffffff;
@@ -271,20 +284,21 @@
     <div id="mgpWinModal" class="mgp-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="mgpWinTitle">
         <div class="mgp-modal-card">
             <div class="mgp-win-icon">🏆</div>
-            <h2 id="mgpWinTitle" class="mgp-win-title">Menang!</h2>
+            <h2 id="mgpWinTitle" class="mgp-win-title">Menang! Tonton Iklan untuk +2% Energi</h2>
             <div class="mgp-win-stats">
                 <div class="mgp-stat-box">
                     <span class="mgp-stat-label">Skor</span>
                     <strong class="mgp-stat-val" id="mgpWinScore">0</strong>
                 </div>
                 <div class="mgp-stat-box">
-                    <span class="mgp-stat-label">Hadiah</span>
-                    <strong class="mgp-stat-val is-energy" id="mgpWinEnergy">Energi +2%</strong>
+                    <span class="mgp-stat-label" id="mgpWinEnergyLabel">Hadiah Tertunda</span>
+                    <strong class="mgp-stat-val is-energy" id="mgpWinEnergy">+2% Energi</strong>
                 </div>
             </div>
-            <div class="mgp-win-meta" id="mgpWinMeta">Menyimpan hasil ke Leaderboard...</div>
+            <div class="mgp-win-meta" id="mgpWinMeta">Skor tersimpan di Leaderboard</div>
             <div class="mgp-win-msg" id="mgpWinMsg"></div>
             <div class="mgp-win-actions">
+                <button type="button" class="mgp-btn mgp-btn--ad" id="btnMgpWatchAd">▶ Tonton Iklan (+2% Energi)</button>
                 <button type="button" class="mgp-btn mgp-btn--primary" id="btnMgpPlayAgain">↻ Main Lagi</button>
                 <div class="mgp-win-row">
                     <a href="minigames.html" class="mgp-btn mgp-btn--secondary" id="btnMgpWinBack">Kembali</a>
@@ -294,7 +308,126 @@
         </div>
     </div>
 
-    <script type="module" src="minigames-play.js?v=20261229f"></script>
+    <script>
+      (function () {
+        async function initPlaygamaOnce() {
+          if (window.__pgAdsInitialized) return true;
+          if (window.__pgAdsInitPromise) return window.__pgAdsInitPromise;
+          if (!window.pgAds || typeof window.pgAds.init !== 'function') return false;
+          window.__pgAdsInitPromise = (async () => {
+            try {
+              await window.pgAds.init();
+              window.pgAds.setGameId('esportbos');
+              window.__pgAdsInitialized = true;
+              return true;
+            } catch (err) {
+              window.__pgAdsInitPromise = null;
+              return false;
+            }
+          })();
+          return window.__pgAdsInitPromise;
+        }
+
+        function attachAdEvent(ad, eventName, handler) {
+          if (typeof ad.on === 'function') {
+            ad.on(eventName, handler);
+            return function () {
+              if (typeof ad.off === 'function') ad.off(eventName, handler);
+            };
+          }
+          if (typeof ad.addEventListener === 'function') {
+            ad.addEventListener(eventName, handler);
+            return function () {
+              if (typeof ad.removeEventListener === 'function') ad.removeEventListener(eventName, handler);
+            };
+          }
+          return function () {};
+        }
+
+        if (typeof window.showPlaygamaRewarded !== 'function') {
+          window.showPlaygamaRewarded = async function showPlaygamaRewarded() {
+            const ready = await initPlaygamaOnce();
+            if (!ready || !window.pgAds || typeof window.pgAds.requestOutOfPageAd !== 'function') {
+              return false;
+            }
+
+            let ad;
+            try {
+              ad = await window.pgAds.requestOutOfPageAd('rewarded');
+            } catch (err) {
+              return false;
+            }
+            if (!ad) return false;
+
+            return new Promise((resolve) => {
+              let settled = false;
+              let isRewarded = false;
+              let showCalled = false;
+              const removers = [];
+
+              const cleanup = () => {
+                while (removers.length > 0) {
+                  const fn = removers.pop();
+                  try { fn(); } catch (_) {}
+                }
+              };
+
+              const finish = (result) => {
+                if (settled) return;
+                settled = true;
+                resolve(result);
+              };
+
+              const triggerShow = () => {
+                if (showCalled || settled) return;
+                showCalled = true;
+                try {
+                  const maybePromise = ad.show();
+                  if (maybePromise && typeof maybePromise.catch === 'function') {
+                    maybePromise.catch(() => {
+                      cleanup();
+                      finish(false);
+                    });
+                  }
+                } catch (_) {
+                  cleanup();
+                  finish(false);
+                }
+              };
+
+              removers.push(attachAdEvent(ad, 'ready', () => { triggerShow(); }));
+              removers.push(attachAdEvent(ad, 'empty', () => { cleanup(); finish(false); }));
+              removers.push(attachAdEvent(ad, 'rewarded', () => {
+                isRewarded = true;
+                finish(true);
+              }));
+              removers.push(attachAdEvent(ad, 'closed', () => {
+                cleanup();
+                if (!isRewarded) finish(false);
+              }));
+              removers.push(attachAdEvent(ad, 'error', () => { cleanup(); finish(false); }));
+
+              if (ad.state === 'ready') {
+                triggerShow();
+              } else if (ad.state === 'empty') {
+                cleanup();
+                finish(false);
+              }
+            });
+          };
+        }
+
+        if (!window.__pgAdsBootstrapped) {
+          window.__pgAdsBootstrapped = true;
+          if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => { initPlaygamaOnce(); }, { once: true });
+          } else {
+            initPlaygamaOnce();
+          }
+        }
+      })();
+    </script>
+    <script type="module" src="minigames-play.js?v=20261229g"></script>
     <script defer src="/_vercel/insights/script.js"></script>
 </body>
 </html>

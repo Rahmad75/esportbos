@@ -7,6 +7,8 @@ import {
   getSafeUserAvatarUrl
 } from './firebase-config.js';
 import {
+  applyServerWalletToDOM,
+  claimSolitaireEnergy,
   fetchMiniGameLeaderboard,
   fetchMinigamesCatalog,
   fetchMinigamesState
@@ -439,12 +441,128 @@ function bindEvents() {
   });
 }
 
+let pendingClaimsState = [];
+let isClaimingPending = false;
+
+function showPendingMsg(text, type = '') {
+  const el = document.getElementById('hubPendingClaimsMsg');
+  if (!el) return;
+  if (!text) {
+    el.style.display = 'none';
+    el.textContent = '';
+    return;
+  }
+  el.textContent = text;
+  el.style.display = 'block';
+  if (type === 'success') {
+    el.style.background = '#dcfce7';
+    el.style.color = '#166534';
+  } else {
+    el.style.background = '#fef3c7';
+    el.style.color = '#92400e';
+  }
+}
+
+function renderPendingClaims(claims) {
+  pendingClaimsState = Array.isArray(claims) ? claims : [];
+  const section = document.getElementById('hubPendingClaimsSection');
+  const list = document.getElementById('hubPendingClaimsList');
+  if (!section || !list) return;
+
+  if (pendingClaimsState.length === 0) {
+    section.style.display = 'none';
+    list.innerHTML = '';
+    showPendingMsg('');
+    return;
+  }
+
+  section.style.display = 'block';
+  list.innerHTML = '';
+
+  pendingClaimsState.forEach((item) => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;flex-wrap:wrap;';
+
+    const info = document.createElement('div');
+    info.innerHTML = `
+      <div style="font-size:13px;font-weight:700;color:#0f172a;">${escapeHtml(item.gameName || 'Solitaire Nusantara')} — Skor ${Number(item.score || 0).toLocaleString('id-ID')}</div>
+      <div style="font-size:12px;color:#475569;">Waktu ${formatTime(item.elapsedSec)} • Tonton Iklan untuk +${Number(item.energyReward || 2)}% Energi</div>
+    `;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mg-btn-play';
+    btn.textContent = `▶ Tonton Iklan (+${Number(item.energyReward || 2)}% Energi)`;
+    btn.addEventListener('click', () => handleClaimPending(item, btn));
+
+    row.appendChild(info);
+    row.appendChild(btn);
+    list.appendChild(row);
+  });
+}
+
+async function handleClaimPending(item, btn) {
+  if (isClaimingPending || !item?.sessionId) return;
+  if (playerEnergy >= playerMaxEnergy) {
+    showPendingMsg('Energi kamu sudah penuh (100%).', 'warn');
+    return;
+  }
+
+  isClaimingPending = true;
+  btn.disabled = true;
+  btn.textContent = 'Memuat iklan...';
+  showPendingMsg('');
+
+  let rewarded = false;
+  try {
+    if (typeof window.showPlaygamaRewarded === 'function') {
+      const result = await window.showPlaygamaRewarded();
+      rewarded = result === true;
+    } else {
+      rewarded = false;
+    }
+  } catch {
+    rewarded = false;
+  }
+
+  if (!rewarded) {
+    isClaimingPending = false;
+    btn.disabled = false;
+    btn.textContent = 'Coba Lagi';
+    showPendingMsg('Iklan belum tersedia, coba lagi', 'warn');
+    return;
+  }
+
+  try {
+    const res = await claimSolitaireEnergy({
+      sessionId: item.sessionId,
+      adCompleted: true
+    });
+    if (typeof res?.energy === 'number') playerEnergy = res.energy;
+    if (typeof res?.maxEnergy === 'number') playerMaxEnergy = res.maxEnergy;
+    if (res?.wallet) applyServerWalletToDOM(res.wallet);
+    updateEnergyUI();
+    const nextClaims = Array.isArray(res?.pendingClaims)
+      ? res.pendingClaims
+      : pendingClaimsState.filter((c) => c.sessionId !== item.sessionId);
+    renderPendingClaims(nextClaims);
+    showHubFeedback(`Selamat! +${res?.energyAdded ?? 2}% Energi berhasil ditambahkan.`);
+  } catch (err) {
+    btn.disabled = false;
+    btn.textContent = 'Coba Lagi';
+    showPendingMsg(err?.message || 'Gagal mengklaim energi, coba lagi.', 'warn');
+  } finally {
+    isClaimingPending = false;
+  }
+}
+
 async function syncMinigameStatus() {
   try {
     const state = await fetchMinigamesState();
     if (typeof state.energy === 'number') playerEnergy = state.energy;
     if (typeof state.maxEnergy === 'number') playerMaxEnergy = state.maxEnergy;
     updateEnergyUI();
+    renderPendingClaims(state.pendingClaims);
   } catch (err) {
     console.warn('[MiniGames] State sync warning:', err?.message || err);
   }

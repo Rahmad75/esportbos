@@ -158,10 +158,11 @@ export async function createSolitaireSession() {
   return economyRequest('/api/minigames/solitaire/session', 'POST', {});
 }
 
-export async function claimSolitaireWin({ sessionId, score, timeSeconds, teamName = '' }) {
+export async function claimSolitaireWin({ sessionId, score, timeSeconds, teamName = '', recordOnly = false }) {
   const payload = { sessionId, teamName };
   if (Number.isFinite(Number(score))) payload.score = Math.round(Number(score));
   if (Number.isFinite(Number(timeSeconds))) payload.timeSeconds = Math.round(Number(timeSeconds));
+  if (recordOnly) payload.recordOnly = true;
   return economyRequest('/api/minigames/solitaire/win', 'POST', payload);
 }
 
@@ -176,8 +177,12 @@ export async function fetchMiniGameLeaderboard(gameId, period = 'daily') {
   );
 }
 
-export async function claimSolitaireEnergy({ sessionId, adCompleted }) {
-  return economyRequest('/api/minigames/solitaire/claim-energy', 'POST', { sessionId, adCompleted });
+export async function claimSolitaireEnergy({ sessionId, adCompleted, adEmpty = false }) {
+  return economyRequest('/api/minigames/solitaire/claim-energy', 'POST', {
+    sessionId,
+    adCompleted: adCompleted === true,
+    adEmpty: adEmpty === true
+  });
 }
 
 export async function executeServerConversion({ direction, amount }) {

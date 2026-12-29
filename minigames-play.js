@@ -4,6 +4,7 @@ import {
   getOrCreateTeam
 } from './firebase-config.js';
 import {
+  claimSolitaireEnergy,
   claimSolitaireWin,
   createSolitaireSession
 } from './economy-client.js?v=20261229e';
@@ -20,6 +21,9 @@ let isAdminUser = false;
 let sessionId = null;
 let sessionPromise = null;
 let winHandledForSession = false;
+let winSaving = false;
+let winClaimed = false;
+let isWatchingAd = false;
 
 let lastScore = 0;
 let lastRank = 0;
@@ -63,6 +67,31 @@ function setWinMsg(text, type = '') {
   el.className = `mgp-win-msg is-${type || 'info'}`;
 }
 
+function syncAdButtonState(retryMode = false) {
+  const btn = document.getElementById('btnMgpWatchAd');
+  if (!btn) return;
+
+  if (winClaimed) {
+    btn.disabled = true;
+    btn.textContent = '✓ +2% Energi Diklaim';
+  } else if (isWatchingAd) {
+    btn.disabled = true;
+    btn.textContent = 'Memuat iklan...';
+  } else if (winSaving) {
+    btn.disabled = true;
+    btn.textContent = 'Menyimpan skor...';
+  } else if (playerEnergy >= playerMaxEnergy) {
+    btn.disabled = true;
+    btn.textContent = 'Energi Sudah Penuh (100%)';
+  } else if (!sessionId) {
+    btn.disabled = true;
+    btn.textContent = 'Sesi Belum Tersedia';
+  } else {
+    btn.disabled = false;
+    btn.textContent = retryMode ? 'Coba Lagi' : '▶ Tonton Iklan (+2% Energi)';
+  }
+}
+
 function showWinModal() {
   document.getElementById('mgpWinModal')?.classList.add('is-open');
 }
@@ -74,6 +103,9 @@ function hideWinModal() {
 
 function startNewSession() {
   winHandledForSession = false;
+  winSaving = false;
+  winClaimed = false;
+  isWatchingAd = false;
   sessionId = null;
   sessionPromise = createSolitaireSession()
     .then((res) => {
@@ -151,15 +183,26 @@ async function handleShare() {
 async function handleSolitaireVictory(score, timeSeconds) {
   lastScore = score;
   lastRank = 0;
+  winClaimed = false;
+  winSaving = true;
+  isWatchingAd = false;
 
+  const titleEl = document.getElementById('mgpWinTitle');
   const scoreEl = document.getElementById('mgpWinScore');
+  const energyLabelEl = document.getElementById('mgpWinEnergyLabel');
   const energyEl = document.getElementById('mgpWinEnergy');
   const metaEl = document.getElementById('mgpWinMeta');
 
+  if (titleEl) titleEl.textContent = 'Menang! Tonton Iklan untuk +2% Energi';
   if (scoreEl) scoreEl.textContent = score.toLocaleString('id-ID');
-  if (energyEl) energyEl.textContent = 'Energi +2%';
-  if (metaEl) metaEl.textContent = `Waktu ${formatTime(timeSeconds)} • Menyimpan hasil...`;
+  if (energyLabelEl) energyLabelEl.textContent = 'Hadiah Tertunda';
+  if (energyEl) {
+    energyEl.textContent = '+2% Energi';
+    energyEl.className = 'mgp-stat-val is-energy';
+  }
+  if (metaEl) metaEl.textContent = `Waktu ${formatTime(timeSeconds)} • Menyimpan skor ke Leaderboard...`;
   setWinMsg('');
+  syncAdButtonState(false);
   showWinModal();
 
   try {
@@ -170,6 +213,7 @@ async function handleSolitaireVictory(score, timeSeconds) {
       throw new Error('Sesi main belum siap. Muat ulang halaman lalu coba lagi.');
     }
 
+    // Catat skor ke Leaderboard & simpan sebagai klaim tertunda (TANPA menambah energi).
     const res = await claimSolitaireWin({
       sessionId,
       score,
@@ -179,39 +223,102 @@ async function handleSolitaireVictory(score, timeSeconds) {
 
     const savedScore = Number(res?.savedScore ?? score);
     const elapsedSec = Number(res?.elapsedSec ?? timeSeconds);
-    const added = Number(res?.energyAdded ?? 2);
     lastScore = savedScore;
     lastRank = Number(res?.leaderboard?.myRank || 0);
 
-    if (typeof res?.energy === 'number') playerEnergy = res.energy;
-    if (typeof res?.maxEnergy === 'number') playerMaxEnergy = res.maxEnergy;
+    if (typeof res?.energy === 'number' && Number.isFinite(res.energy)) playerEnergy = res.energy;
+    if (typeof res?.maxEnergy === 'number' && Number.isFinite(res.maxEnergy)) playerMaxEnergy = res.maxEnergy;
     updateEnergyBadge();
 
     if (scoreEl) scoreEl.textContent = savedScore.toLocaleString('id-ID');
-    if (energyEl) {
-      energyEl.textContent = added > 0 ? `Energi +${added}%` : 'Energi 100%';
-    }
     if (metaEl) {
       const rankLabel = lastRank > 0 ? ` • Rank Harian #${lastRank}` : '';
-      const totalLabel =
-        typeof playerEnergy === 'number' ? ` • Energi ${playerEnergy}%/${playerMaxEnergy}%` : '';
-      metaEl.textContent = `Waktu ${formatTime(elapsedSec)}${rankLabel}${totalLabel}`;
+      metaEl.textContent = `Waktu ${formatTime(elapsedSec)}${rankLabel} • Energi ${playerEnergy}%/${playerMaxEnergy}%`;
     }
-    setWinMsg(
-      added > 0
-        ? `Selamat! +${added}% Energi berhasil diklaim & skor masuk Leaderboard.`
-        : 'Energi sudah penuh (100%). Skor berhasil disimpan ke Leaderboard.',
-      'success'
-    );
   } catch (err) {
     const code = err?.code || '';
     if (code === 'SESSION_ALREADY_CLAIMED') {
+      winClaimed = true;
       if (metaEl) metaEl.textContent = `Waktu ${formatTime(timeSeconds)}`;
       setWinMsg('Kemenangan untuk sesi ini sudah pernah diklaim.', 'warn');
     } else {
       if (metaEl) metaEl.textContent = `Waktu ${formatTime(timeSeconds)}`;
-      setWinMsg(err?.message || 'Gagal mengklaim hadiah. Coba Main Lagi.', 'warn');
+      setWinMsg(err?.message || 'Gagal mencatat kemenangan. Coba Main Lagi.', 'warn');
     }
+  } finally {
+    winSaving = false;
+    syncAdButtonState(false);
+  }
+}
+
+async function handleWatchAdAndClaim() {
+  if (isWatchingAd || winClaimed || winSaving || !sessionId) return;
+  if (playerEnergy >= playerMaxEnergy) {
+    setWinMsg('Energi kamu sudah penuh (100%).', 'warn');
+    syncAdButtonState(false);
+    return;
+  }
+
+  isWatchingAd = true;
+  setWinMsg('');
+  syncAdButtonState(false);
+
+  let rewarded = false;
+  try {
+    if (typeof window.showPlaygamaRewarded === 'function') {
+      const result = await window.showPlaygamaRewarded();
+      rewarded = result === true;
+    } else {
+      rewarded = false;
+    }
+  } catch {
+    rewarded = false;
+  }
+
+  if (!rewarded) {
+    isWatchingAd = false;
+    setWinMsg('Iklan belum tersedia, coba lagi', 'warn');
+    syncAdButtonState(true);
+    return;
+  }
+
+  try {
+    const res = await claimSolitaireEnergy({
+      sessionId,
+      adCompleted: true
+    });
+    winClaimed = true;
+    const added = Number(res?.energyAdded ?? 2);
+    if (typeof res?.energy === 'number' && Number.isFinite(res.energy)) playerEnergy = res.energy;
+    if (typeof res?.maxEnergy === 'number' && Number.isFinite(res.maxEnergy)) playerMaxEnergy = res.maxEnergy;
+    updateEnergyBadge();
+
+    const titleEl = document.getElementById('mgpWinTitle');
+    const energyLabelEl = document.getElementById('mgpWinEnergyLabel');
+    const energyEl = document.getElementById('mgpWinEnergy');
+    const metaEl = document.getElementById('mgpWinMeta');
+
+    if (titleEl) titleEl.textContent = 'Menang!';
+    if (energyLabelEl) energyLabelEl.textContent = 'Hadiah';
+    if (energyEl) {
+      energyEl.textContent = `Energi +${added}%`;
+      energyEl.className = 'mgp-stat-val is-claimed';
+    }
+    if (metaEl) {
+      const rankLabel = lastRank > 0 ? `Rank Harian #${lastRank} • ` : '';
+      metaEl.textContent = `${rankLabel}Energi ${playerEnergy}%/${playerMaxEnergy}%`;
+    }
+    setWinMsg(`Selamat! +${added}% Energi berhasil ditambahkan.`, 'success');
+  } catch (err) {
+    if (err?.code === 'SESSION_ALREADY_CLAIMED') {
+      winClaimed = true;
+      setWinMsg('Hadiah energi untuk sesi ini sudah pernah diklaim.', 'warn');
+    } else {
+      setWinMsg(err?.message || 'Gagal mengklaim energi, coba lagi.', 'warn');
+    }
+  } finally {
+    isWatchingAd = false;
+    syncAdButtonState(false);
   }
 }
 
@@ -241,6 +348,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   updateEnergyBadge();
   syncAdminTestButton();
   window.addEventListener('message', onIframeMessage);
+  document.getElementById('btnMgpWatchAd')?.addEventListener('click', handleWatchAdAndClaim);
   document.getElementById('btnMgpPlayAgain')?.addEventListener('click', reloadIframeGame);
   document.getElementById('btnMgpShare')?.addEventListener('click', handleShare);
   document.getElementById('btnMgpTestWin')?.addEventListener('click', () => {
