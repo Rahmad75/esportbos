@@ -7272,21 +7272,6 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
               PRIMARY KEY (month_key, game_id)
             );
           `);
-          await db.execute(sql`
-            CREATE TABLE IF NOT EXISTS solitaire_tokens (
-              token text PRIMARY KEY,
-              user_id text NOT NULL,
-              created_at timestamptz NOT NULL DEFAULT now(),
-              expires_at timestamptz NOT NULL,
-              used boolean NOT NULL DEFAULT false,
-              used_at timestamptz,
-              score integer,
-              time_seconds integer
-            );
-          `);
-          await db.execute(sql`
-            CREATE INDEX IF NOT EXISTS idx_solitaire_tokens_user_id ON solitaire_tokens (user_id);
-          `);
         } catch (err) {
           minigamesSchemaPromise = null;
           throw err;
@@ -7412,7 +7397,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     };
   }
 
-  async function startSolitaireSession(authUser: AuthUser, metaInput: RequestMetaInput) {
+  async function createSolitaireSession(authUser: AuthUser, metaInput: RequestMetaInput) {
     if (!isDatabaseConfigured()) {
       throw createHttpError(503, 'Database belum terhubung.', 'DB_NOT_CONFIGURED');
     }
@@ -7437,16 +7422,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           mg.solitaireClaimsToday = 0;
         }
 
-        const token = crypto.randomBytes(24).toString('hex');
-        const expiresAtMs = nowMs + 2 * 60 * 60 * 1000;
-        const expiresAtDt = new Date(expiresAtMs);
-
-        await tx.execute(sql`
-          INSERT INTO solitaire_tokens (token, user_id, created_at, expires_at, used)
-          VALUES (${token}, ${authUser.uid}, ${nowDt}, ${expiresAtDt}, false);
-        `);
-
-        const sessionId = `SOL-${nowMs}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+        const sessionId = `SOL-${nowMs}-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
         mg.solitaireSessions.push({
           sessionId,
           startedAtMs: nowMs,
@@ -7467,12 +7443,8 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
 
         await incrementMiniGamePlayTx(tx, 'solitaire', monthKey);
 
-        const maxEnergy = Math.max(10, Number(row.maxEnergy || dl.energyMax));
-        const redirectUrl = `https://solitaire-nusantara.vercel.app/?from=esportbos&token=${encodeURIComponent(token)}`;
+        const maxEnergy = Math.max(10, Math.min(100, Number(row.maxEnergy || dl.energyMax || 100)));
         return {
-          token,
-          expiresAt: expiresAtDt.toISOString(),
-          redirectUrl,
           sessionId,
           startedAtMs: nowMs,
           energy: round2(Number(row.energy ?? maxEnergy)),
@@ -7482,7 +7454,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         };
       });
     } catch (err) {
-      sanitizeDbError(err, 'startSolitaireSession');
+      sanitizeDbError(err, 'createSolitaireSession');
     }
   }
 
@@ -7625,16 +7597,17 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     }
   }
 
-  async function finishSolitaireByToken(
-    body: { token?: string; score?: number; timeSeconds?: number },
+  async function claimSolitaireWin(
+    authUser: AuthUser,
+    body: { sessionId?: string; score?: number; timeSeconds?: number; teamName?: string },
     metaInput: RequestMetaInput
   ) {
     if (!isDatabaseConfigured()) {
       throw createHttpError(503, 'Database belum terhubung.', 'DB_NOT_CONFIGURED');
     }
-    const token = String(body?.token || '').trim();
-    if (!token || !/^[a-f0-9]{32,128}$/i.test(token)) {
-      throw createHttpError(400, 'Token Solitaire tidak valid.', 'INVALID_TOKEN');
+    const sessionId = String(body?.sessionId || '').trim();
+    if (!sessionId || !/^SOL-\d+-[A-F0-9]+$/i.test(sessionId)) {
+      throw createHttpError(400, 'ID sesi Solitaire tidak valid.', 'INVALID_SESSION_ID');
     }
 
     const rawScore = Number(body?.score);
@@ -7646,7 +7619,6 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     const elapsedSec = Math.max(1, Math.min(86400, Math.round(rawTime)));
 
     await ensureDailyLoopSchemaOnce();
-    await ensureMinigamesSchemaOnce();
     const cfg = loadConfig();
     const dl = getDailyLoopSettings(cfg);
     const meta = normalizeRequestMeta(metaInput);
@@ -7656,63 +7628,63 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
 
     try {
       return await db.transaction(async (tx) => {
-        const claimedRes = await tx.execute(sql`
-          UPDATE solitaire_tokens
-          SET used = true,
-              used_at = ${nowDt},
-              score = ${savedScore},
-              time_seconds = ${elapsedSec}
-          WHERE token = ${token}
-            AND used = false
-            AND expires_at > ${nowDt}
-          RETURNING token, user_id, created_at, expires_at;
-        `);
-        const claimedRows = Array.isArray(claimedRes)
-          ? claimedRes
-          : Array.isArray((claimedRes as { rows?: unknown[] })?.rows)
-            ? (claimedRes as { rows: unknown[] }).rows
-            : [];
-
-        if (claimedRows.length === 0) {
-          const checkRes = await tx.execute(sql`
-            SELECT token, used, expires_at
-            FROM solitaire_tokens
-            WHERE token = ${token}
-            LIMIT 1;
-          `);
-          const checkRows = Array.isArray(checkRes)
-            ? checkRes
-            : Array.isArray((checkRes as { rows?: unknown[] })?.rows)
-              ? (checkRes as { rows: unknown[] }).rows
-              : [];
-          if (checkRows.length === 0) {
-            throw createHttpError(404, 'Token Solitaire tidak ditemukan.', 'TOKEN_NOT_FOUND');
-          }
-          const existing = checkRows[0] as { used?: boolean; expires_at?: string | Date };
-          if (existing.used) {
-            throw createHttpError(409, 'Token Solitaire sudah pernah digunakan.', 'TOKEN_ALREADY_USED');
-          }
-          throw createHttpError(410, 'Token Solitaire sudah kedaluwarsa.', 'TOKEN_EXPIRED');
-        }
-
-        const tokenRow = claimedRows[0] as { user_id: string };
-        const userId = String(tokenRow.user_id || '');
-        const [profileRow] = await tx
+        await getOrCreateProfileTx(tx, authUser, cfg);
+        const [lockedProfile] = await tx
           .select()
           .from(profiles)
-          .where(eq(profiles.uid, userId))
-          .limit(1);
-        if (!profileRow) {
+          .where(eq(profiles.uid, authUser.uid))
+          .limit(1)
+          .for('update');
+        if (!lockedProfile) {
           throw createHttpError(404, 'Akun player tidak ditemukan.', 'USER_NOT_FOUND');
         }
 
-        const { row } = await syncPlayerDailyStateTx(tx, profileRow, cfg, nowMs);
+        const { row } = await syncPlayerDailyStateTx(tx, lockedProfile, cfg, nowMs);
         const sec = normalizeSecurity(row.security);
         const mg = normalizeMinigamesState(sec.minigames);
         if (mg.solitaireClaimsDate !== londonInfo.londonDate) {
           mg.solitaireClaimsDate = londonInfo.londonDate;
           mg.solitaireClaimsToday = 0;
         }
+
+        const session = mg.solitaireSessions.find((s) => s.sessionId === sessionId);
+        if (!session) {
+          throw createHttpError(404, 'Sesi main Solitaire tidak ditemukan.', 'SESSION_NOT_FOUND');
+        }
+
+        const [existingLedger] = await tx
+          .select({ id: ledger.id })
+          .from(ledger)
+          .where(
+            and(
+              eq(ledger.userId, authUser.uid),
+              eq(ledger.kategori, 'minigame_energy_reward'),
+              eq(ledger.refId, sessionId)
+            )
+          )
+          .limit(1);
+
+        if (
+          session.energyClaimed ||
+          mg.solitaireClaimedSessionIds.includes(sessionId) ||
+          Boolean(existingLedger)
+        ) {
+          throw createHttpError(409, 'Kemenangan untuk sesi ini sudah pernah diklaim.', 'SESSION_ALREADY_CLAIMED');
+        }
+
+        const rawElapsed = Math.floor((nowMs - Number(session.startedAtMs || nowMs)) / 1000);
+        if (rawElapsed < SOLITAIRE_MIN_ELAPSED_SEC) {
+          throw createHttpError(400, 'Waktu permainan terlalu singkat untuk divalidasi.', 'GAME_TOO_FAST');
+        }
+
+        session.won = true;
+        session.energyClaimed = true;
+        session.completedAtMs = nowMs;
+        session.score = savedScore;
+        session.elapsedSec = elapsedSec;
+
+        mg.solitaireClaimedSessionIds.push(sessionId);
+        mg.solitaireClaimedSessionIds = mg.solitaireClaimedSessionIds.slice(-200);
 
         const prevLb = mg.solitaireLeaderboard || {
           dailyKey: londonInfo.londonDate,
@@ -7755,6 +7727,10 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           updatedAt: nowDt.toISOString()
         };
 
+        if (typeof body?.teamName === 'string' && body.teamName.trim()) {
+          sec.teamName = body.teamName.trim().slice(0, 80);
+        }
+
         const maxEnergy = Math.max(10, Math.min(100, Number(row.maxEnergy || dl.energyMax || 100)));
         const beforeEnergy = round2(Number(row.energy ?? maxEnergy));
         const afterEnergy = Math.min(maxEnergy, round2(beforeEnergy + SOLITAIRE_ENERGY_REWARD));
@@ -7773,12 +7749,11 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
             security: sec,
             updatedAt: nowDt
           })
-          .where(eq(profiles.uid, userId))
+          .where(eq(profiles.uid, authUser.uid))
           .returning();
 
-        const ledgerRef = `SOLTOK-${token.slice(0, 16).toUpperCase()}`;
         await insertImmutableLedgerTx(tx, {
-          user_id: userId,
+          user_id: authUser.uid,
           akun: updatedRow.email,
           jenis_transaksi: 'masuk',
           kategori: 'minigame_energy_reward',
@@ -7787,30 +7762,26 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           fee: 0,
           saldo_sebelum: curCurrency,
           saldo_sesudah: curCurrency,
-          ref_id: ledgerRef,
+          ref_id: sessionId,
           keterangan: `+${energyAdded}% Energi Solitaire Nusantara (skor ${savedScore}, waktu ${elapsedSec}d, ${beforeEnergy}% -> ${afterEnergy}/${maxEnergy}%)`
         });
 
-        const tokenUser: AuthUser = {
-          uid: userId,
-          email: updatedRow.email,
-          emailVerified: false,
-          createdAtMs: null
-        };
-        const leaderboard = await buildSolitaireLeaderboard(tokenUser, 'daily', tx);
+        const leaderboard = await buildSolitaireLeaderboard(authUser, 'daily', tx);
 
         return {
-          token,
+          sessionId,
           energyAdded,
           energy: afterEnergy,
           maxEnergy,
           savedScore,
           elapsedSec,
+          claimsToday: mg.solitaireClaimsToday,
+          maxClaimsPerDay: null,
           leaderboard
         };
       });
     } catch (err) {
-      sanitizeDbError(err, 'finishSolitaireByToken');
+      sanitizeDbError(err, 'claimSolitaireWin');
     }
   }
 
@@ -7994,9 +7965,9 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     getMinigamesCatalog,
     recordMiniGamePlay,
     getMiniGameLeaderboardById,
-    startSolitaireSession,
+    createSolitaireSession,
     finishSolitaireSession,
-    finishSolitaireByToken,
+    claimSolitaireWin,
     getSolitaireLeaderboard,
     claimSolitaireEnergy,
     getAllowedAdminEmails,
@@ -8543,18 +8514,19 @@ export function mountEconomyRoutes(app: Express, service: EconomyPgService) {
     }
   });
 
-  app.post('/api/minigames/solitaire/start', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/minigames/solitaire/session', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     try {
-      const result = await service.startSolitaireSession(req.authUser!, extractRequestMeta(req));
+      const result = await service.createSolitaireSession(req.authUser!, extractRequestMeta(req));
       return res.json({ success: true, ...result });
     } catch (err) {
       return handleRouteError(res, err);
     }
   });
 
-  app.post('/api/minigames/solitaire/finish', async (req: Request, res: Response) => {
+  app.post('/api/minigames/solitaire/win', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     try {
-      const result = await service.finishSolitaireByToken(
+      const result = await service.claimSolitaireWin(
+        req.authUser!,
         req.body || {},
         extractRequestMeta(req)
       );

@@ -87,55 +87,13 @@ const buildCorsOptions = (req: Request): CorsOptions => ({
   optionsSuccessStatus: 204
 });
 
-const SOLITAIRE_FINISH_ALLOWED_ORIGIN = 'https://solitaire-nusantara.vercel.app';
-const SOLITAIRE_FINISH_PATH = '/api/minigames/solitaire/finish';
-
-const solitaireFinishCorsOptions: CorsOptions = {
-  origin(origin, callback) {
-    if (!origin) return callback(null, true);
-    if (origin === SOLITAIRE_FINISH_ALLOWED_ORIGIN) {
-      return callback(null, true);
-    }
-    return callback(null, false);
-  },
-  credentials: false,
-  methods: ['POST', 'OPTIONS'],
-  allowedHeaders: ['Content-Type'],
-  maxAge: 86400,
-  optionsSuccessStatus: 204
-};
-
 // Middleware CORS dipasang paling atas (sebelum semua route) dan menangani preflight OPTIONS
 app.use((req: Request, res: Response, next: NextFunction) => {
   res.setHeader('Vary', 'Origin');
-  const reqPath = (req.path || '').replace(/\/+$/, '');
-  if (reqPath === SOLITAIRE_FINISH_PATH) {
-    const reqOrigin = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
-    if (reqOrigin && reqOrigin !== SOLITAIRE_FINISH_ALLOWED_ORIGIN) {
-      return res.status(403).json({
-        success: false,
-        code: 'CORS_ORIGIN_FORBIDDEN',
-        error: 'Origin tidak diizinkan untuk endpoint ini.'
-      });
-    }
-    return cors(solitaireFinishCorsOptions)(req, res, next);
-  }
   return cors(buildCorsOptions(req))(req, res, next);
 });
 app.options('*', (req: Request, res: Response, next: NextFunction) => {
   res.setHeader('Vary', 'Origin');
-  const reqPath = (req.path || '').replace(/\/+$/, '');
-  if (reqPath === SOLITAIRE_FINISH_PATH) {
-    const reqOrigin = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
-    if (reqOrigin && reqOrigin !== SOLITAIRE_FINISH_ALLOWED_ORIGIN) {
-      return res.status(403).json({
-        success: false,
-        code: 'CORS_ORIGIN_FORBIDDEN',
-        error: 'Origin tidak diizinkan untuk endpoint ini.'
-      });
-    }
-    return cors(solitaireFinishCorsOptions)(req, res, next);
-  }
   return cors(buildCorsOptions(req))(req, res, next);
 });
 
