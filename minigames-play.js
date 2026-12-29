@@ -6,7 +6,8 @@ import {
 import {
   claimSolitaireEnergy,
   claimSolitaireWin,
-  createSolitaireSession
+  createSolitaireSession,
+  fetchSolitaireLeaderboard
 } from './economy-client.js?v=20261229e';
 
 const SOLITAIRE_ORIGIN = 'https://solitaire-nusantara.vercel.app';
@@ -24,9 +25,19 @@ let winHandledForSession = false;
 let winSaving = false;
 let winClaimed = false;
 let isWatchingAd = false;
+let isProcessingRescueAd = false;
 
 let lastScore = 0;
 let lastRank = 0;
+let rescueToastTimer = null;
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 function formatTime(sec) {
   const s = Math.max(0, Math.floor(Number(sec || 0)));
@@ -55,6 +66,17 @@ function syncAdminTestButton() {
   }
 }
 
+function showRescueToast(text) {
+  const el = document.getElementById('mgpRescueToast');
+  if (!el) return;
+  el.textContent = text;
+  el.classList.add('is-open');
+  clearTimeout(rescueToastTimer);
+  rescueToastTimer = setTimeout(() => {
+    el.classList.remove('is-open');
+  }, 3600);
+}
+
 function setWinMsg(text, type = '') {
   const el = document.getElementById('mgpWinMsg');
   if (!el) return;
@@ -65,6 +87,56 @@ function setWinMsg(text, type = '') {
   }
   el.textContent = text;
   el.className = `mgp-win-msg is-${type || 'info'}`;
+}
+
+function renderDailyLeaderboard(data) {
+  const listEl = document.getElementById('mgpWinLbList');
+  const rankTagEl = document.getElementById('mgpWinRankTag');
+  if (!listEl) return;
+
+  const topRows = Array.isArray(data?.top10) ? data.top10.slice(0, 5) : [];
+  const myEntry = data?.myEntry || null;
+  const myRank = Number(data?.myRank || myEntry?.rank || 0);
+  if (myRank > 0) lastRank = myRank;
+  if (rankTagEl) {
+    rankTagEl.textContent = myRank > 0 ? `Posisimu #${myRank}` : '';
+  }
+
+  if (topRows.length === 0 && !myEntry) {
+    listEl.innerHTML = '<div class="mgp-lb-empty">Belum ada skor hari ini. Jadilah yang pertama!</div>';
+    return;
+  }
+
+  const meInTop = topRows.some((e) => e.isMe);
+  const rowsHtml = topRows
+    .map((entry) => {
+      const medal =
+        entry.rank === 1 ? '🥇' : entry.rank === 2 ? '🥈' : entry.rank === 3 ? '🥉' : `#${entry.rank}`;
+      return `
+        <div class="mgp-lb-row ${entry.isMe ? 'is-me' : ''}">
+          <span class="mgp-lb-rank">${medal}</span>
+          <span class="mgp-lb-name" title="${escapeHtml(entry.teamName)}">${escapeHtml(entry.teamName)}${entry.isMe ? ' (Kamu)' : ''}</span>
+          <span class="mgp-lb-time">${formatTime(entry.timeSec)}</span>
+          <span class="mgp-lb-score">${Number(entry.score || 0).toLocaleString('id-ID')}</span>
+        </div>
+      `;
+    })
+    .join('');
+
+  let myOutsideHtml = '';
+  if (myEntry && !meInTop) {
+    myOutsideHtml = `
+      <div class="mgp-lb-sep">• • •</div>
+      <div class="mgp-lb-row is-me">
+        <span class="mgp-lb-rank">#${myEntry.rank}</span>
+        <span class="mgp-lb-name" title="${escapeHtml(myEntry.teamName)}">${escapeHtml(myEntry.teamName)} (Kamu)</span>
+        <span class="mgp-lb-time">${formatTime(myEntry.timeSec)}</span>
+        <span class="mgp-lb-score">${Number(myEntry.score || 0).toLocaleString('id-ID')}</span>
+      </div>
+    `;
+  }
+
+  listEl.innerHTML = rowsHtml + myOutsideHtml;
 }
 
 function syncAdButtonState(retryMode = false) {
@@ -88,7 +160,7 @@ function syncAdButtonState(retryMode = false) {
     btn.textContent = 'Sesi Belum Tersedia';
   } else {
     btn.disabled = false;
-    btn.textContent = retryMode ? 'Coba Lagi' : '▶ Tonton Iklan (+2% Energi)';
+    btn.textContent = retryMode ? 'Coba Lagi' : 'Tonton Iklan +2% Energi';
   }
 }
 
@@ -180,6 +252,49 @@ async function handleShare() {
   setWinMsg(ok ? 'Link disalin' : 'Salin manual: esportbos.com/minigames.html', ok ? 'success' : 'warn');
 }
 
+async function handleRescueRequest(kind) {
+  if (isProcessingRescueAd) return;
+  isProcessingRescueAd = true;
+
+  let rewarded = false;
+  try {
+    if (typeof window.showPlaygamaRewarded === 'function') {
+      const result = await window.showPlaygamaRewarded();
+      rewarded = result === true;
+    } else {
+      rewarded = false;
+    }
+  } catch {
+    rewarded = false;
+  } finally {
+    isProcessingRescueAd = false;
+  }
+
+  if (rewarded) {
+    const iframe = document.getElementById('solitaireFrame');
+    if (iframe && iframe.contentWindow) {
+      iframe.contentWindow.postMessage(
+        { type: 'SOLITAIRE_RESCUE_GRANTED', kind },
+        SOLITAIRE_ORIGIN
+      );
+    }
+  } else {
+    showRescueToast('Iklan belum tersedia, coba lagi');
+  }
+}
+
+async function loadDailyLeaderboardFallback() {
+  try {
+    const lb = await fetchSolitaireLeaderboard('daily');
+    renderDailyLeaderboard(lb);
+  } catch {
+    const listEl = document.getElementById('mgpWinLbList');
+    if (listEl) {
+      listEl.innerHTML = '<div class="mgp-lb-empty">Belum ada skor hari ini. Jadilah yang pertama!</div>';
+    }
+  }
+}
+
 async function handleSolitaireVictory(score, timeSeconds) {
   lastScore = score;
   lastRank = 0;
@@ -189,18 +304,24 @@ async function handleSolitaireVictory(score, timeSeconds) {
 
   const titleEl = document.getElementById('mgpWinTitle');
   const scoreEl = document.getElementById('mgpWinScore');
+  const timeEl = document.getElementById('mgpWinTime');
   const energyLabelEl = document.getElementById('mgpWinEnergyLabel');
   const energyEl = document.getElementById('mgpWinEnergy');
   const metaEl = document.getElementById('mgpWinMeta');
+  const lbListEl = document.getElementById('mgpWinLbList');
+  const rankTagEl = document.getElementById('mgpWinRankTag');
 
   if (titleEl) titleEl.textContent = 'Menang! Tonton Iklan untuk +2% Energi';
   if (scoreEl) scoreEl.textContent = score.toLocaleString('id-ID');
-  if (energyLabelEl) energyLabelEl.textContent = 'Hadiah Tertunda';
+  if (timeEl) timeEl.textContent = formatTime(timeSeconds);
+  if (energyLabelEl) energyLabelEl.textContent = 'Hadiah';
   if (energyEl) {
-    energyEl.textContent = '+2% Energi';
+    energyEl.textContent = '+2%';
     energyEl.className = 'mgp-stat-val is-energy';
   }
-  if (metaEl) metaEl.textContent = `Waktu ${formatTime(timeSeconds)} • Menyimpan skor ke Leaderboard...`;
+  if (lbListEl) lbListEl.innerHTML = '<div class="mgp-lb-empty">Memuat peringkat...</div>';
+  if (rankTagEl) rankTagEl.textContent = '';
+  if (metaEl) metaEl.textContent = 'Menyimpan skor ke Leaderboard...';
   setWinMsg('');
   syncAdButtonState(false);
   showWinModal();
@@ -231,20 +352,27 @@ async function handleSolitaireVictory(score, timeSeconds) {
     updateEnergyBadge();
 
     if (scoreEl) scoreEl.textContent = savedScore.toLocaleString('id-ID');
+    if (timeEl) timeEl.textContent = formatTime(elapsedSec);
     if (metaEl) {
-      const rankLabel = lastRank > 0 ? ` • Rank Harian #${lastRank}` : '';
-      metaEl.textContent = `Waktu ${formatTime(elapsedSec)}${rankLabel} • Energi ${playerEnergy}%/${playerMaxEnergy}%`;
+      metaEl.textContent = `Energi saat ini: ${playerEnergy}%/${playerMaxEnergy}% • Tonton iklan untuk klaim`;
+    }
+
+    if (res?.leaderboard) {
+      renderDailyLeaderboard(res.leaderboard);
+    } else {
+      await loadDailyLeaderboardFallback();
     }
   } catch (err) {
     const code = err?.code || '';
     if (code === 'SESSION_ALREADY_CLAIMED') {
       winClaimed = true;
-      if (metaEl) metaEl.textContent = `Waktu ${formatTime(timeSeconds)}`;
+      if (metaEl) metaEl.textContent = `Energi saat ini: ${playerEnergy}%/${playerMaxEnergy}%`;
       setWinMsg('Kemenangan untuk sesi ini sudah pernah diklaim.', 'warn');
     } else {
-      if (metaEl) metaEl.textContent = `Waktu ${formatTime(timeSeconds)}`;
+      if (metaEl) metaEl.textContent = `Energi saat ini: ${playerEnergy}%/${playerMaxEnergy}%`;
       setWinMsg(err?.message || 'Gagal mencatat kemenangan. Coba Main Lagi.', 'warn');
     }
+    await loadDailyLeaderboardFallback();
   } finally {
     winSaving = false;
     syncAdButtonState(false);
@@ -299,14 +427,13 @@ async function handleWatchAdAndClaim() {
     const metaEl = document.getElementById('mgpWinMeta');
 
     if (titleEl) titleEl.textContent = 'Menang!';
-    if (energyLabelEl) energyLabelEl.textContent = 'Hadiah';
+    if (energyLabelEl) energyLabelEl.textContent = 'Diterima';
     if (energyEl) {
-      energyEl.textContent = `Energi +${added}%`;
+      energyEl.textContent = `+${added}%`;
       energyEl.className = 'mgp-stat-val is-claimed';
     }
     if (metaEl) {
-      const rankLabel = lastRank > 0 ? `Rank Harian #${lastRank} • ` : '';
-      metaEl.textContent = `${rankLabel}Energi ${playerEnergy}%/${playerMaxEnergy}%`;
+      metaEl.textContent = `Energi terbaru: ${playerEnergy}%/${playerMaxEnergy}%`;
     }
     setWinMsg(`Selamat! +${added}% Energi berhasil ditambahkan.`, 'success');
   } catch (err) {
@@ -339,9 +466,16 @@ function onIframeMessage(event) {
   if (!iframe || !iframe.contentWindow || event.source !== iframe.contentWindow) return;
 
   const data = event.data;
-  if (!data || typeof data !== 'object' || data.type !== 'SOLITAIRE_WIN') return;
+  if (!data || typeof data !== 'object') return;
 
-  triggerSolitaireWinSignal(Number(data.score), Number(data.timeSeconds));
+  if (data.type === 'SOLITAIRE_RESCUE') {
+    handleRescueRequest(data.kind);
+    return;
+  }
+
+  if (data.type === 'SOLITAIRE_WIN') {
+    triggerSolitaireWinSignal(Number(data.score), Number(data.timeSeconds));
+  }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {

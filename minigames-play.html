@@ -140,48 +140,51 @@
         .mgp-modal-card {
             width: 100%;
             max-width: 360px;
+            max-height: calc(100dvh - 24px);
+            overflow-y: auto;
             background: #ffffff;
             color: #111827;
             border-radius: 14px;
-            padding: 20px 18px 18px;
+            padding: 16px 14px 14px;
             text-align: center;
             box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
         }
         .mgp-win-icon {
-            font-size: 40px;
+            font-size: 32px;
             line-height: 1;
-            margin-bottom: 8px;
+            margin-bottom: 6px;
         }
         .mgp-win-title {
-            margin: 0 0 14px;
-            font-size: 19px;
+            margin: 0 0 10px;
+            font-size: 17px;
             font-weight: 800;
             color: #0f4c81;
-            line-height: 1.3;
+            line-height: 1.25;
         }
         .mgp-win-stats {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
             margin-bottom: 10px;
         }
         .mgp-stat-box {
             background: #f1f5f9;
-            border-radius: 10px;
-            padding: 10px 8px;
+            border-radius: 9px;
+            padding: 8px 4px;
         }
         .mgp-stat-label {
             display: block;
-            font-size: 11px;
+            font-size: 10px;
             font-weight: 600;
             color: #475569;
             margin-bottom: 2px;
         }
         .mgp-stat-val {
-            font-size: 18px;
+            font-size: 14px;
             font-weight: 800;
             color: #0f172a;
             font-variant-numeric: tabular-nums;
+            white-space: nowrap;
         }
         .mgp-stat-val.is-energy {
             color: #b45309;
@@ -189,18 +192,90 @@
         .mgp-stat-val.is-claimed {
             color: #15803d;
         }
+        .mgp-lb-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 8px;
+            margin-bottom: 10px;
+            text-align: left;
+        }
+        .mgp-lb-heading {
+            font-size: 11px;
+            font-weight: 800;
+            color: #0f4c81;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .mgp-lb-list {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            max-height: 148px;
+            overflow-y: auto;
+        }
+        .mgp-lb-row {
+            display: grid;
+            grid-template-columns: 28px 1fr 44px 48px;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+            padding: 4px 6px;
+            border-radius: 6px;
+            color: #1e293b;
+        }
+        .mgp-lb-row.is-me {
+            background: #fef3c7;
+            border: 1px solid #f59e0b;
+            color: #78350f;
+            font-weight: 700;
+        }
+        .mgp-lb-rank {
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+        .mgp-lb-name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .mgp-lb-time {
+            text-align: right;
+            color: #64748b;
+            font-variant-numeric: tabular-nums;
+        }
+        .mgp-lb-score {
+            text-align: right;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+        }
+        .mgp-lb-empty {
+            text-align: center;
+            font-size: 11px;
+            color: #64748b;
+            padding: 8px 4px;
+        }
+        .mgp-lb-sep {
+            text-align: center;
+            font-size: 10px;
+            color: #94a3b8;
+            line-height: 1;
+            padding: 2px 0;
+        }
         .mgp-win-meta {
-            font-size: 12px;
+            font-size: 11px;
             color: #475569;
-            margin-bottom: 12px;
+            margin-bottom: 8px;
             font-variant-numeric: tabular-nums;
         }
         .mgp-win-msg {
             font-size: 12px;
             font-weight: 600;
-            padding: 8px 10px;
+            padding: 7px 10px;
             border-radius: 8px;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
             display: none;
         }
         .mgp-win-msg.is-info {
@@ -221,21 +296,21 @@
         .mgp-win-actions {
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 7px;
         }
         .mgp-win-row {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 8px;
+            gap: 7px;
         }
         .mgp-btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            height: 42px;
+            height: 40px;
             border: 0;
             border-radius: 9px;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 700;
             cursor: pointer;
             text-decoration: none;
@@ -260,6 +335,26 @@
             background: #16a34a;
             color: #ffffff;
         }
+        .mgp-rescue-toast {
+            position: fixed;
+            left: 50%;
+            bottom: 16px;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.92);
+            color: #fef3c7;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 8px 14px;
+            border-radius: 8px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+            z-index: 60;
+            pointer-events: none;
+            display: none;
+            white-space: nowrap;
+        }
+        .mgp-rescue-toast.is-open {
+            display: block;
+        }
     </style>
 </head>
 <body>
@@ -281,6 +376,8 @@
         referrerpolicy="strict-origin-when-cross-origin"
     ></iframe>
 
+    <div id="mgpRescueToast" class="mgp-rescue-toast" role="status" aria-live="polite"></div>
+
     <div id="mgpWinModal" class="mgp-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="mgpWinTitle">
         <div class="mgp-modal-card">
             <div class="mgp-win-icon">🏆</div>
@@ -291,14 +388,27 @@
                     <strong class="mgp-stat-val" id="mgpWinScore">0</strong>
                 </div>
                 <div class="mgp-stat-box">
-                    <span class="mgp-stat-label" id="mgpWinEnergyLabel">Hadiah Tertunda</span>
-                    <strong class="mgp-stat-val is-energy" id="mgpWinEnergy">+2% Energi</strong>
+                    <span class="mgp-stat-label">Waktu</span>
+                    <strong class="mgp-stat-val" id="mgpWinTime">00:00</strong>
+                </div>
+                <div class="mgp-stat-box">
+                    <span class="mgp-stat-label" id="mgpWinEnergyLabel">Hadiah</span>
+                    <strong class="mgp-stat-val is-energy" id="mgpWinEnergy">+2%</strong>
+                </div>
+            </div>
+            <div class="mgp-lb-box">
+                <div class="mgp-lb-heading">
+                    <span>🏆 Leaderboard Hari Ini</span>
+                    <span id="mgpWinRankTag"></span>
+                </div>
+                <div id="mgpWinLbList" class="mgp-lb-list">
+                    <div class="mgp-lb-empty">Memuat peringkat...</div>
                 </div>
             </div>
             <div class="mgp-win-meta" id="mgpWinMeta">Skor tersimpan di Leaderboard</div>
             <div class="mgp-win-msg" id="mgpWinMsg"></div>
             <div class="mgp-win-actions">
-                <button type="button" class="mgp-btn mgp-btn--ad" id="btnMgpWatchAd">▶ Tonton Iklan (+2% Energi)</button>
+                <button type="button" class="mgp-btn mgp-btn--ad" id="btnMgpWatchAd">Tonton Iklan +2% Energi</button>
                 <button type="button" class="mgp-btn mgp-btn--primary" id="btnMgpPlayAgain">↻ Main Lagi</button>
                 <div class="mgp-win-row">
                     <a href="minigames.html" class="mgp-btn mgp-btn--secondary" id="btnMgpWinBack">Kembali</a>
@@ -427,7 +537,7 @@
         }
       })();
     </script>
-    <script type="module" src="minigames-play.js?v=20261229g"></script>
+    <script type="module" src="minigames-play.js?v=20261229h"></script>
     <script defer src="/_vercel/insights/script.js"></script>
 </body>
 </html>
