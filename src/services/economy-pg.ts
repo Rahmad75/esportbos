@@ -7450,7 +7450,8 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           energy: round2(Number(row.energy ?? maxEnergy)),
           maxEnergy,
           claimsToday: mg.solitaireClaimsToday,
-          maxClaimsPerDay: null
+          maxClaimsPerDay: null,
+          isAdmin: isAllowedAdminEmail(authUser.email, cfg)
         };
       });
     } catch (err) {
@@ -7672,8 +7673,9 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           throw createHttpError(409, 'Kemenangan untuk sesi ini sudah pernah diklaim.', 'SESSION_ALREADY_CLAIMED');
         }
 
+        const isAdminReq = isAllowedAdminEmail(authUser.email, cfg);
         const rawElapsed = Math.floor((nowMs - Number(session.startedAtMs || nowMs)) / 1000);
-        if (rawElapsed < SOLITAIRE_MIN_ELAPSED_SEC) {
+        if (!isAdminReq && rawElapsed < SOLITAIRE_MIN_ELAPSED_SEC) {
           throw createHttpError(400, 'Waktu permainan terlalu singkat untuk divalidasi.', 'GAME_TOO_FAST');
         }
 

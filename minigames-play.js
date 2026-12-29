@@ -13,8 +13,9 @@ const SOLITAIRE_URL = 'https://solitaire-nusantara.vercel.app/';
 const SHARE_URL = 'https://esportbos.com/minigames.html';
 
 let currentTeamName = 'EsportBos Club';
-let playerEnergy = null;
+let playerEnergy = 0;
 let playerMaxEnergy = 100;
+let isAdminUser = false;
 
 let sessionId = null;
 let sessionPromise = null;
@@ -33,12 +34,21 @@ function formatTime(sec) {
 function updateEnergyBadge() {
   const el = document.getElementById('mgpEnergyText');
   if (!el) return;
-  if (typeof playerEnergy !== 'number' || !Number.isFinite(playerEnergy)) {
-    el.textContent = '⚡ --%';
-    return;
-  }
-  const eVal = Math.round(playerEnergy * 100) / 100;
+  const raw = typeof playerEnergy === 'number' && Number.isFinite(playerEnergy) ? playerEnergy : 0;
+  const eVal = Math.max(0, Math.round(raw * 100) / 100);
   el.textContent = `⚡ ${eVal}%`;
+}
+
+function syncAdminTestButton() {
+  const btn = document.getElementById('btnMgpTestWin');
+  if (!btn) return;
+  if (isAdminUser) {
+    btn.hidden = false;
+    btn.style.display = 'inline-flex';
+  } else {
+    btn.hidden = true;
+    btn.style.display = 'none';
+  }
 }
 
 function setWinMsg(text, type = '') {
@@ -68,12 +78,16 @@ function startNewSession() {
   sessionPromise = createSolitaireSession()
     .then((res) => {
       sessionId = res?.sessionId || null;
-      if (typeof res?.energy === 'number') playerEnergy = res.energy;
-      if (typeof res?.maxEnergy === 'number') playerMaxEnergy = res.maxEnergy;
+      if (typeof res?.energy === 'number' && Number.isFinite(res.energy)) playerEnergy = res.energy;
+      if (typeof res?.maxEnergy === 'number' && Number.isFinite(res.maxEnergy)) playerMaxEnergy = res.maxEnergy;
+      isAdminUser = res?.isAdmin === true;
       updateEnergyBadge();
+      syncAdminTestButton();
     })
     .catch((err) => {
       console.warn('[SolitairePlay] Gagal membuat sesi:', err?.message || err);
+      updateEnergyBadge();
+      syncAdminTestButton();
     });
   return sessionPromise;
 }
@@ -201,17 +215,8 @@ async function handleSolitaireVictory(score, timeSeconds) {
   }
 }
 
-function onIframeMessage(event) {
-  if (event.origin !== SOLITAIRE_ORIGIN) return;
-  const iframe = document.getElementById('solitaireFrame');
-  if (!iframe || !iframe.contentWindow || event.source !== iframe.contentWindow) return;
-
-  const data = event.data;
-  if (!data || typeof data !== 'object' || data.type !== 'SOLITAIRE_WIN') return;
+function triggerSolitaireWinSignal(rawScore, rawTime) {
   if (winHandledForSession) return;
-
-  const rawScore = Number(data.score);
-  const rawTime = Number(data.timeSeconds);
   if (!Number.isFinite(rawScore) || !Number.isFinite(rawTime)) return;
 
   const score = Math.max(0, Math.min(50000, Math.round(rawScore)));
@@ -221,10 +226,27 @@ function onIframeMessage(event) {
   handleSolitaireVictory(score, timeSeconds);
 }
 
+function onIframeMessage(event) {
+  if (event.origin !== SOLITAIRE_ORIGIN) return;
+  const iframe = document.getElementById('solitaireFrame');
+  if (!iframe || !iframe.contentWindow || event.source !== iframe.contentWindow) return;
+
+  const data = event.data;
+  if (!data || typeof data !== 'object' || data.type !== 'SOLITAIRE_WIN') return;
+
+  triggerSolitaireWinSignal(Number(data.score), Number(data.timeSeconds));
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
+  updateEnergyBadge();
+  syncAdminTestButton();
   window.addEventListener('message', onIframeMessage);
   document.getElementById('btnMgpPlayAgain')?.addEventListener('click', reloadIframeGame);
   document.getElementById('btnMgpShare')?.addEventListener('click', handleShare);
+  document.getElementById('btnMgpTestWin')?.addEventListener('click', () => {
+    if (!isAdminUser) return;
+    triggerSolitaireWinSignal(500, 180);
+  });
 
   try {
     const user = await getCurrentUserOnce();
