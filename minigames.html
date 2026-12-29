@@ -123,7 +123,7 @@
                         <div class="mg-play-count tabular-nums" data-play-count="solitaire">Dimainkan 0x bulan ini</div>
                         <p class="mg-card-desc">Mainkan Solitaire Klondike klasik tema Nusantara. Menang dapat +2% Energi!</p>
                         <div class="mg-card-actions">
-                            <a href="minigames-play.html?game=solitaire" class="mg-btn-play" data-action="play" data-game-id="solitaire" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">▶ Main</a>
+                            <a href="#" class="mg-btn-play" data-action="play" data-game-id="solitaire" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">▶ Main</a>
                             <button type="button" class="mg-btn-secondary" data-action="lb" data-game-id="solitaire" data-game-name="Solitaire Nusantara">🏆 Leaderboard</button>
                         </div>
                     </div>
@@ -248,59 +248,6 @@
                 </ul>
             </footer>
         </main>
-    </div>
-
-    <!-- Full-screen Mini Game Play Overlay (applies to all mini games) -->
-    <div id="solitaireGameOverlay" class="sol-overlay" style="display:none;" aria-hidden="true">
-        <button type="button" class="sol-back-btn sol-back-btn--floating" id="btnSolBack">← Kembali</button>
-        <div class="sol-portrait-shell">
-            <div class="sol-iframe-wrap" aria-label="Area permainan Mini Game">
-                <iframe
-                    id="solitaireIframe"
-                    class="sol-iframe"
-                    src="about:blank"
-                    title="Solitaire Nusantara"
-                    loading="eager"
-                    allow="autoplay; fullscreen; clipboard-write"
-                    referrerpolicy="strict-origin-when-cross-origin"
-                ></iframe>
-            </div>
-        </div>
-
-        <!-- Win Popup Modal -->
-        <div id="solWinModal" class="sol-modal-backdrop" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="solWinTitle">
-            <div class="sol-modal-card">
-                <div class="sol-win-badge">🏆</div>
-                <h2 id="solWinTitle" class="sol-win-title">Menang! Tonton iklan buat +2% Energi</h2>
-                <div class="sol-win-summary">
-                    <div class="sol-win-stat">
-                        <span>Skor Akhir</span>
-                        <strong id="solWinScore" class="tabular-nums">0</strong>
-                    </div>
-                    <div class="sol-win-stat">
-                        <span>Waktu</span>
-                        <strong id="solWinTime" class="tabular-nums">00:00</strong>
-                    </div>
-                    <div class="sol-win-stat">
-                        <span>Rank Harian</span>
-                        <strong id="solWinRank" class="tabular-nums">#-</strong>
-                    </div>
-                </div>
-                <div class="sol-win-lb-box">
-                    <div class="sol-win-lb-title">🏆 Leaderboard Solitaire (Top 5 Harian)</div>
-                    <div id="solWinLeaderboardBody" class="mg-lb-body sol-win-lb-list">
-                        <div class="mg-lb-empty">Belum ada skor. Jadilah yang pertama!</div>
-                    </div>
-                </div>
-                <div id="solWinMessage" class="sol-win-msg" style="display:none;"></div>
-                <div class="sol-win-actions">
-                    <button type="button" class="sol-win-btn sol-win-btn--claim" id="btnWinClaimEnergy">⚡ Klaim +2% Energi</button>
-                    <button type="button" class="sol-win-btn sol-win-btn--share" id="btnWinShare">🔗 Share</button>
-                    <button type="button" class="sol-win-btn sol-win-btn--replay" id="btnWinPlayAgain">↻ Main Lagi</button>
-                </div>
-                <div class="sol-win-footnote tabular-nums" id="solWinFootnote">Skor otomatis tersimpan di Leaderboard • Energi maks 100%</div>
-            </div>
-        </div>
     </div>
 
     <div id="mgTeaserModal" class="mg-teaser-backdrop" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="mgTeaserTitle">
@@ -489,7 +436,7 @@
       })();
     </script>
     <script type="module" src="daily-hud.js?v=20261229"></script>
-    <script type="module" src="minigames.js?v=20261229c"></script>
+    <script type="module" src="minigames.js?v=20261229d"></script>
     <script src="i18n.js"></script>
     <script defer src="/_vercel/insights/script.js"></script>
 </body>

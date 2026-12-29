@@ -16,7 +16,56 @@ import {
   handleFirestoreError,
   OperationType
 } from './firebase-config.js';
-import { fetchMinigamesCatalog } from './economy-client.js?v=20261229';
+import {
+  fetchMinigamesCatalog,
+  startSolitaireSession
+} from './economy-client.js?v=20261229';
+
+const SOLITAIRE_EXTERNAL_BASE = 'https://solitaire-nusantara.vercel.app/';
+let isLaunchingSolitaire = false;
+
+async function launchSolitaireFromDashboard(triggerEl) {
+  if (isLaunchingSolitaire) return;
+  const metaEl =
+    triggerEl?.querySelector?.('[data-play-count="solitaire"]') ||
+    triggerEl?.querySelector?.('.dash-mg-meta') ||
+    document.querySelector('#miniGamesDashboardSection [data-play-count="solitaire"]');
+  const prevText = metaEl ? metaEl.textContent : '';
+
+  isLaunchingSolitaire = true;
+  if (metaEl) metaEl.textContent = 'Membuka Solitaire...';
+  if (triggerEl) triggerEl.classList.add('is-loading');
+
+  try {
+    const user = auth.currentUser || await getCurrentUserOnce();
+    if (!user) {
+      window.location.href = 'index.html';
+      return;
+    }
+    const res = await startSolitaireSession();
+    const redirectUrl =
+      res?.redirectUrl ||
+      (res?.token
+        ? `${SOLITAIRE_EXTERNAL_BASE}?from=esportbos&token=${encodeURIComponent(res.token)}`
+        : '');
+    if (!redirectUrl) {
+      throw new Error('Token sesi tidak tersedia.');
+    }
+    window.location.href = redirectUrl;
+  } catch (err) {
+    console.warn('[Dashboard MiniGames] Gagal memulai Solitaire:', err?.message || err);
+    isLaunchingSolitaire = false;
+    if (triggerEl) triggerEl.classList.remove('is-loading');
+    if (metaEl) {
+      metaEl.textContent = err?.message || 'Gagal membuka game. Coba lagi.';
+      setTimeout(() => {
+        if (metaEl.textContent === (err?.message || 'Gagal membuka game. Coba lagi.')) {
+          metaEl.textContent = prevText;
+        }
+      }, 4000);
+    }
+  }
+}
 
 function handleLogout() {
   signOut(auth).then(() => {
@@ -104,9 +153,18 @@ function buildDashMiniGameCard(game, opts = {}) {
   `;
 
   if (isReleased) {
-    card.addEventListener('click', () => {
-      window.location.href = `minigames-play.html?game=${encodeURIComponent(game.id)}`;
-    });
+    if (game.id === 'solitaire') {
+      card.setAttribute('data-game-id', 'solitaire');
+      card.setAttribute('data-action', 'launch-solitaire');
+      card.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        launchSolitaireFromDashboard(card);
+      });
+    } else {
+      card.addEventListener('click', () => {
+        window.location.href = `minigames.html?play=${encodeURIComponent(game.id)}`;
+      });
+    }
   } else {
     card.addEventListener('click', () => openDashTeaserPopup(game));
   }
@@ -238,6 +296,13 @@ function renderDashboardMiniGames(data, topGrid, bottomGrid, monthLabel) {
 }
 
 function bindStaticDashTeaserButtons() {
+  document.querySelectorAll('#miniGamesDashboardSection [data-action="launch-solitaire"], #miniGamesDashboardSection [data-game-id="solitaire"]').forEach((el) => {
+    el.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      launchSolitaireFromDashboard(el);
+    });
+  });
+
   document.querySelectorAll('#miniGamesDashboardSection [data-teaser-name]').forEach((btn) => {
     btn.addEventListener('click', () => {
       openDashTeaserPopup({

@@ -7,44 +7,24 @@ import {
   getSafeUserAvatarUrl
 } from './firebase-config.js';
 import {
-  applyServerWalletToDOM,
-  claimSolitaireEnergy,
   fetchMiniGameLeaderboard,
   fetchMinigamesCatalog,
   fetchMinigamesState,
-  finishSolitaireSession,
   startSolitaireSession
 } from './economy-client.js?v=20261229';
-import { refreshDailyHud } from './daily-hud.js?v=20261229';
 
-const SOLITAIRE_ORIGIN = 'https://solitaire-nusantara.vercel.app';
-const SOLITAIRE_IFRAME_URL = 'https://solitaire-nusantara.vercel.app/';
+const SOLITAIRE_EXTERNAL_BASE = 'https://solitaire-nusantara.vercel.app/';
 const SHARE_URL = 'https://esportbos.com/minigames.html';
 
 // ─── State ───────────────────────────────────────────────────────
-let currentTeamName = 'EsportBos Club';
 let playerEnergy = 0;
 let playerMaxEnergy = 100;
-let claimsToday = 0;
-let maxClaimsPerDay = 20;
-
-let isPlaying = false;
-let sessionId = null;
-let sessionStartPromise = null;
-let winHandledForSession = false;
+let isLaunchingSolitaire = false;
 
 let activeLbGameId = 'solitaire';
 let activeLbGameName = 'Solitaire Nusantara';
 let activePeriodHub = 'daily';
-let activePeriodGame = 'daily';
-let lastLeaderboardByScope = { hub: null, game: null };
-
-let winFinalScore = 0;
-let winFinalTimeSec = 0;
-let winFinalRank = 0;
-let winClaimed = false;
-let winSaving = false;
-let isClaimingAd = false;
+let lastLeaderboardByScope = { hub: null };
 
 // ─── Helpers ─────────────────────────────────────────────────────
 function escapeHtml(str) {
@@ -74,31 +54,82 @@ function getGameEmoji(theme) {
   }
 }
 
-function getViewportMeta() {
-  return document.getElementById('mgViewportMeta');
+function showHubFeedback(msg, isError = false) {
+  const el = document.getElementById('hubShareFeedback');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.display = 'block';
+  el.style.background = isError ? '#fee2e2' : '';
+  el.style.color = isError ? '#991b1b' : '';
+  clearTimeout(showHubFeedback._t);
+  showHubFeedback._t = setTimeout(() => {
+    el.style.display = 'none';
+    el.style.background = '';
+    el.style.color = '';
+  }, 4000);
 }
 
-function updateEnergyAndClaimsUI() {
+function updateEnergyUI() {
   const eVal = Math.round(Number(playerEnergy || 0) * 100) / 100;
   const maxE = Math.max(10, Math.round(Number(playerMaxEnergy || 100)));
   const pct = Math.max(0, Math.min(100, (eVal / maxE) * 100));
 
   const hubEnergy = document.getElementById('hubEnergyText');
   const hubEnergyBar = document.getElementById('hubEnergyBar');
-  const solTopEnergy = document.getElementById('solTopEnergy');
-  const winFootnote = document.getElementById('solWinFootnote');
-
   if (hubEnergy) hubEnergy.textContent = `Energi ${eVal}%/${maxE}%`;
   if (hubEnergyBar) hubEnergyBar.style.width = `${pct}%`;
-  if (solTopEnergy) solTopEnergy.textContent = `⚡ ${eVal}%`;
-  if (winFootnote) {
-    winFootnote.textContent = `Skor otomatis tersimpan di Leaderboard • Energi maks ${maxE}%`;
-  }
 
   const sbEnergy = document.getElementById('sidebarEnergyText');
   const sbBar = document.getElementById('sidebarEnergyBar');
   if (sbEnergy) sbEnergy.textContent = `${eVal}/${maxE}%`;
   if (sbBar) sbBar.style.width = `${pct}%`;
+}
+
+// ─── External Solitaire Launch (One-Time Token Flow) ─────────────
+async function launchSolitaireExternal(triggerBtn = null) {
+  if (isLaunchingSolitaire) return;
+  const btn =
+    triggerBtn ||
+    document.querySelector('#hubGamesGrid [data-action="play"][data-game-id="solitaire"]');
+  const originalLabel = btn ? btn.textContent : '▶ Main';
+
+  isLaunchingSolitaire = true;
+  if (btn) {
+    btn.setAttribute('aria-busy', 'true');
+    if ('disabled' in btn) btn.disabled = true;
+    btn.textContent = 'Membuka...';
+  }
+
+  try {
+    const user = auth.currentUser || await getCurrentUserOnce();
+    if (!user) {
+      window.location.href = 'index.html';
+      return;
+    }
+
+    const res = await startSolitaireSession();
+    const redirectUrl =
+      res?.redirectUrl ||
+      (res?.token
+        ? `${SOLITAIRE_EXTERNAL_BASE}?from=esportbos&token=${encodeURIComponent(res.token)}`
+        : '');
+    if (!redirectUrl) {
+      throw new Error('Token sesi Solitaire tidak diterima dari server.');
+    }
+
+    window.location.href = redirectUrl;
+  } catch (err) {
+    console.warn('[MiniGames] Gagal memulai Solitaire:', err?.message || err);
+    isLaunchingSolitaire = false;
+    if (btn) {
+      btn.removeAttribute('aria-busy');
+      if ('disabled' in btn) btn.disabled = false;
+      btn.textContent = originalLabel;
+    }
+    const errMsg = err?.message || 'Gagal membuka Solitaire. Silakan coba lagi.';
+    showHubFeedback(errMsg, true);
+    document.getElementById('hubShareFeedback')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
 }
 
 // ─── Dynamic Catalog Rendering (10+ Games Ready) ─────────────────
@@ -137,6 +168,7 @@ function renderCatalogCards(catalogData) {
     const isReleased = game.status === 'released';
     const card = document.createElement('article');
     card.className = 'mg-game-card ' + (isReleased ? 'mg-game-card--featured' : 'mg-game-card--soon');
+    card.setAttribute('data-game-id', game.id || '');
 
     let artHtml = '';
     if (game.artTheme === 'solitaire' && isReleased) {
@@ -167,11 +199,11 @@ function renderCatalogCards(catalogData) {
       : '<span class="mg-soon-tag">Segera Hadir</span>';
 
     const playMeta = isReleased
-      ? `<div class="mg-play-count tabular-nums">Dimainkan ${Number(game.monthlyPlays || 0).toLocaleString('id-ID')}x bulan ini</div>`
+      ? `<div class="mg-play-count tabular-nums" data-play-count="${escapeHtml(game.id)}">Dimainkan ${Number(game.monthlyPlays || 0).toLocaleString('id-ID')}x bulan ini</div>`
       : `<div class="mg-play-count">Rilis berikutnya</div>`;
 
     const primaryAction = isReleased
-      ? `<button type="button" class="mg-btn-play" data-action="play">▶ Main</button>`
+      ? `<button type="button" class="mg-btn-play" data-action="play" data-game-id="${escapeHtml(game.id)}">▶ Main</button>`
       : `<button type="button" class="mg-btn-disabled" data-action="teaser">Segera Hadir</button>`;
 
     const lbAction = game.hasLeaderboard
@@ -194,9 +226,11 @@ function renderCatalogCards(catalogData) {
       </div>
     `;
 
-    card.querySelector('[data-action="play"]')?.addEventListener('click', () => {
+    const playBtn = card.querySelector('[data-action="play"]');
+    playBtn?.addEventListener('click', (ev) => {
+      ev.preventDefault();
       if (game.id === 'solitaire') {
-        enterPlayMode();
+        launchSolitaireExternal(playBtn);
       }
     });
     card.querySelector('[data-action="teaser"]')?.addEventListener('click', () => {
@@ -207,78 +241,13 @@ function renderCatalogCards(catalogData) {
       activeLbGameName = game.name;
       const heading = document.querySelector('#hubLeaderboardSection .mg-lb-header h3');
       if (heading) heading.textContent = `🏆 Leaderboard ${game.name}`;
-      loadLeaderboard('hub', activePeriodHub, game.id);
+      loadLeaderboard(activePeriodHub, game.id);
       document.getElementById('hubLeaderboardSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
     grid.appendChild(card);
   });
 }
-
-const FALLBACK_HUB_GAMES = {
-  allGames: [
-    {
-      id: 'solitaire',
-      name: 'Solitaire Nusantara',
-      status: 'released',
-      rewardEnergy: 2,
-      monthlyPlays: 0,
-      artTheme: 'solitaire',
-      hasLeaderboard: true,
-      description: 'Mainkan Solitaire Klondike klasik tema Nusantara. Menang dapat +2% Energi!'
-    },
-    {
-      id: 'solok-maze',
-      name: 'Solok Maze',
-      status: 'coming_soon',
-      rewardEnergy: 2,
-      monthlyPlays: 0,
-      artTheme: 'maze',
-      hasLeaderboard: true,
-      description: 'Jelajahi labirin misterius Solok dan kumpulkan energi ekstra sebelum waktu habis.'
-    },
-    {
-      id: 'cacing-solok',
-      name: 'Cacing Solok',
-      status: 'coming_soon',
-      rewardEnergy: 2,
-      monthlyPlays: 0,
-      artTheme: 'worm',
-      hasLeaderboard: true,
-      description: 'Game arcade cacing klasik seru dengan arena Nusantara dan skor kompetitif.'
-    },
-    {
-      id: 'catur-kilat',
-      name: 'Catur Kilat',
-      status: 'coming_soon',
-      rewardEnergy: 2,
-      monthlyPlays: 0,
-      artTheme: 'chess',
-      hasLeaderboard: true,
-      description: 'Adu strategi kilat 3 menit untuk mengasah taktik manajer esports terbaik.'
-    },
-    {
-      id: 'kuis-esports',
-      name: 'Kuis Esports',
-      status: 'coming_soon',
-      rewardEnergy: 2,
-      monthlyPlays: 0,
-      artTheme: 'quiz',
-      hasLeaderboard: true,
-      description: 'Uji pengetahuan seputar dunia esports global dan sejarah turnamen.'
-    },
-    {
-      id: 'adu-penalti',
-      name: 'Adu Penalti',
-      status: 'coming_soon',
-      rewardEnergy: 2,
-      monthlyPlays: 0,
-      artTheme: 'soccer',
-      hasLeaderboard: true,
-      description: 'Tendang penalti penentuan dan kumpulkan skor tertinggi harian.'
-    }
-  ]
-};
 
 function bindStaticCatalogEvents() {
   const grid = document.getElementById('hubGamesGrid');
@@ -288,7 +257,7 @@ function bindStaticCatalogEvents() {
     btn.addEventListener('click', (ev) => {
       if (btn.getAttribute('data-game-id') === 'solitaire') {
         ev.preventDefault();
-        enterPlayMode();
+        launchSolitaireExternal(btn);
       }
     });
   });
@@ -319,7 +288,7 @@ function bindStaticCatalogEvents() {
       activeLbGameName = gName;
       const heading = document.querySelector('#hubLeaderboardSection .mg-lb-header h3');
       if (heading) heading.textContent = `🏆 Leaderboard ${gName}`;
-      loadLeaderboard('hub', activePeriodHub, gId);
+      loadLeaderboard(activePeriodHub, gId);
       document.getElementById('hubLeaderboardSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   });
@@ -329,7 +298,6 @@ async function loadCatalog() {
   try {
     const data = await fetchMinigamesCatalog();
     if (Array.isArray(data?.allGames) && data.allGames.length > 0) {
-      // Perbarui angka jumlah dimainkan pada kartu statis; render ulang penuh hanya jika daftar berbeda.
       const existingIds = Array.from(document.querySelectorAll('#hubGamesGrid [data-game-id]'))
         .map((el) => el.getAttribute('data-game-id'))
         .join(',');
@@ -357,7 +325,7 @@ function renderLeaderboardTable(targetId, data, maxRows = 10) {
   const container = document.getElementById(targetId);
   if (!container) return;
   if (!data) {
-    container.innerHTML = '<div class="mg-lb-empty">Data peringkat belum tersedia.</div>';
+    container.innerHTML = '<div class="mg-lb-empty">Belum ada skor. Jadilah yang pertama!</div>';
     return;
   }
 
@@ -415,14 +383,12 @@ function renderLeaderboardTable(targetId, data, maxRows = 10) {
   `;
 }
 
-async function loadLeaderboard(scope, period, gameId = null) {
-  const targetGameId = gameId || (scope === 'game' ? 'solitaire' : activeLbGameId);
-  const bodyId = scope === 'game' ? 'gameLeaderboardBody' : 'hubLeaderboardBody';
-  const bodyEl = document.getElementById(bodyId);
-  if (scope === 'game') activePeriodGame = period;
-  else activePeriodHub = period;
+async function loadLeaderboard(period, gameId = null) {
+  const targetGameId = gameId || activeLbGameId;
+  const bodyEl = document.getElementById('hubLeaderboardBody');
+  activePeriodHub = period;
 
-  document.querySelectorAll(`.mg-lb-tab[data-lb-scope="${scope}"]`).forEach((btn) => {
+  document.querySelectorAll('.mg-lb-tab[data-lb-scope="hub"]').forEach((btn) => {
     btn.classList.toggle('active', btn.getAttribute('data-period') === period);
   });
 
@@ -431,8 +397,8 @@ async function loadLeaderboard(scope, period, gameId = null) {
   }
   try {
     const res = await fetchMiniGameLeaderboard(targetGameId, period);
-    lastLeaderboardByScope[scope] = res;
-    renderLeaderboardTable(bodyId, res, 10);
+    lastLeaderboardByScope.hub = res;
+    renderLeaderboardTable('hubLeaderboardBody', res, 10);
   } catch (err) {
     console.warn('[MiniGames] Leaderboard load error:', err?.message || err);
     if (bodyEl) {
@@ -473,19 +439,8 @@ async function copyTextFallback(text) {
   }
 }
 
-async function triggerShare({ score, rank, gameName = 'Solitaire Nusantara', feedbackElId }) {
+async function triggerShare({ score, rank, gameName = 'Solitaire Nusantara' }) {
   const text = buildShareMessage(score, rank, gameName);
-  const showFeedback = (msg) => {
-    const el = feedbackElId ? document.getElementById(feedbackElId) : null;
-    if (!el) return;
-    el.textContent = msg;
-    el.style.display = 'block';
-    clearTimeout(showFeedback._t);
-    showFeedback._t = setTimeout(() => {
-      el.style.display = 'none';
-    }, 3200);
-  };
-
   if (navigator.share && typeof navigator.share === 'function') {
     try {
       await navigator.share({
@@ -493,7 +448,7 @@ async function triggerShare({ score, rank, gameName = 'Solitaire Nusantara', fee
         text,
         url: SHARE_URL
       });
-      showFeedback('Berhasil dibagikan!');
+      showHubFeedback('Berhasil dibagikan!');
       return;
     } catch (err) {
       if (err && err.name === 'AbortError') return;
@@ -502,285 +457,17 @@ async function triggerShare({ score, rank, gameName = 'Solitaire Nusantara', fee
 
   const copied = await copyTextFallback(text);
   if (copied) {
-    showFeedback('Link disalin');
+    showHubFeedback('Link disalin');
   } else {
-    showFeedback('Gagal menyalin link. Salin manual: esportbos.com/minigames.html');
+    showHubFeedback('Gagal menyalin link. Salin manual: esportbos.com/minigames.html', true);
   }
-}
-
-// ─── Win Modal & Rewarded +2% Energy Claim ───────────────────────
-function hideWinModal() {
-  const modal = document.getElementById('solWinModal');
-  if (modal) modal.style.display = 'none';
-}
-
-function setWinMessage(msg, type = '') {
-  const el = document.getElementById('solWinMessage');
-  if (!el) return;
-  if (!msg) {
-    el.style.display = 'none';
-    el.textContent = '';
-    el.className = 'sol-win-msg';
-    return;
-  }
-  el.textContent = msg;
-  el.className = 'sol-win-msg' + (type ? ` is-${type}` : '');
-  el.style.display = 'block';
-}
-
-function refreshClaimButtonState() {
-  const claimBtn = document.getElementById('btnWinClaimEnergy');
-  if (!claimBtn || isClaimingAd || winSaving) return;
-
-  if (winClaimed) {
-    claimBtn.disabled = true;
-    claimBtn.textContent = '✓ +2% Energi Diklaim';
-  } else if (playerEnergy >= playerMaxEnergy) {
-    claimBtn.disabled = true;
-    claimBtn.textContent = 'Energi Sudah Penuh (100%)';
-  } else if (!sessionId) {
-    claimBtn.disabled = true;
-    claimBtn.textContent = 'Sesi Belum Tersedia';
-  } else {
-    claimBtn.disabled = false;
-    claimBtn.textContent = '⚡ Klaim +2% Energi';
-  }
-}
-
-async function handleVictory(score, timeSeconds) {
-  winFinalScore = score;
-  winFinalTimeSec = timeSeconds;
-  winFinalRank = 0;
-  winClaimed = false;
-  winSaving = true;
-
-  const modal = document.getElementById('solWinModal');
-  const scoreEl = document.getElementById('solWinScore');
-  const timeEl = document.getElementById('solWinTime');
-  const rankEl = document.getElementById('solWinRank');
-  const claimBtn = document.getElementById('btnWinClaimEnergy');
-  const winLbEl = document.getElementById('solWinLeaderboardBody');
-
-  if (scoreEl) scoreEl.textContent = String(winFinalScore);
-  if (timeEl) timeEl.textContent = formatTime(winFinalTimeSec);
-  if (rankEl) rankEl.textContent = '...';
-  if (winLbEl) winLbEl.innerHTML = '<div class="mg-lb-empty">Memuat leaderboard...</div>';
-  if (claimBtn) {
-    claimBtn.disabled = true;
-    claimBtn.textContent = 'Menyimpan skor...';
-  }
-  setWinMessage('', '');
-  updateEnergyAndClaimsUI();
-  if (modal) modal.style.display = 'flex';
-
-  try {
-    if (sessionStartPromise) await sessionStartPromise;
-    if (!sessionId) {
-      throw new Error('Sesi server belum siap. Skor lokal tetap tercatat.');
-    }
-    const res = await finishSolitaireSession({
-      sessionId,
-      score,
-      timeSeconds,
-      teamName: currentTeamName
-    });
-    winFinalScore = Number(res.savedScore ?? winFinalScore);
-    winFinalTimeSec = Number(res.elapsedSec ?? winFinalTimeSec);
-    winClaimed = Boolean(res.energyClaimed);
-    if (typeof res.energy === 'number') playerEnergy = res.energy;
-    if (typeof res.maxEnergy === 'number') playerMaxEnergy = res.maxEnergy;
-    if (typeof res.claimsToday === 'number') claimsToday = res.claimsToday;
-    if (typeof res.maxClaimsPerDay === 'number') maxClaimsPerDay = res.maxClaimsPerDay;
-    if (res.leaderboard) {
-      lastLeaderboardByScope.game = res.leaderboard;
-      winFinalRank = Number(res.leaderboard.myRank || 0);
-      renderLeaderboardTable('solWinLeaderboardBody', res.leaderboard, 5);
-      if (activePeriodGame === 'daily') {
-        renderLeaderboardTable('gameLeaderboardBody', res.leaderboard, 10);
-      }
-      if (activeLbGameId === 'solitaire' && activePeriodHub === 'daily') {
-        lastLeaderboardByScope.hub = res.leaderboard;
-        renderLeaderboardTable('hubLeaderboardBody', res.leaderboard, 10);
-      }
-    }
-    if (scoreEl) scoreEl.textContent = String(winFinalScore);
-    if (timeEl) timeEl.textContent = formatTime(winFinalTimeSec);
-    if (rankEl) rankEl.textContent = winFinalRank > 0 ? `#${winFinalRank}` : '#-';
-    updateEnergyAndClaimsUI();
-  } catch (err) {
-    console.warn('[MiniGames] Win save/leaderboard error:', err?.message || err);
-    if (rankEl) rankEl.textContent = '#-';
-    if (winLbEl) winLbEl.innerHTML = '<div class="mg-lb-empty">Belum ada skor. Jadilah yang pertama!</div>';
-    setWinMessage('', '');
-  } finally {
-    winSaving = false;
-    refreshClaimButtonState();
-  }
-}
-
-async function handleWinClaimEnergy() {
-  if (isClaimingAd || winClaimed || winSaving || !sessionId) return;
-  const claimBtn = document.getElementById('btnWinClaimEnergy');
-  isClaimingAd = true;
-  if (claimBtn) {
-    claimBtn.disabled = true;
-    claimBtn.textContent = 'Memuat iklan...';
-  }
-  setWinMessage('', '');
-
-  let adCompleted = false;
-  try {
-    if (typeof window.showPlaygamaRewarded === 'function') {
-      const result = await window.showPlaygamaRewarded();
-      adCompleted = result === true;
-    } else {
-      console.log('[PlaygamaAd] showPlaygamaRewarded not found');
-      adCompleted = false;
-    }
-  } catch (err) {
-    console.log('[PlaygamaAd] claim error:', err?.message || err);
-    adCompleted = false;
-  }
-
-  if (!adCompleted) {
-    isClaimingAd = false;
-    setWinMessage('Iklan belum tersedia, coba lagi nanti', 'warn');
-    refreshClaimButtonState();
-    return;
-  }
-
-  try {
-    const res = await claimSolitaireEnergy({
-      sessionId,
-      adCompleted: true
-    });
-    winClaimed = true;
-    if (typeof res.energy === 'number') playerEnergy = res.energy;
-    if (typeof res.maxEnergy === 'number') playerMaxEnergy = res.maxEnergy;
-    if (typeof res.claimsToday === 'number') claimsToday = res.claimsToday;
-    if (typeof res.maxClaimsPerDay === 'number') maxClaimsPerDay = res.maxClaimsPerDay;
-    if (res.wallet) applyServerWalletToDOM(res.wallet);
-    updateEnergyAndClaimsUI();
-    setWinMessage(`Selamat! +${res.energyAdded ?? 2}% Energi ditambahkan (${playerEnergy}%/${playerMaxEnergy}%).`, 'success');
-    refreshDailyHud().catch(() => {});
-  } catch (err) {
-    setWinMessage(err?.message || 'Gagal mengklaim energi.', 'error');
-  } finally {
-    isClaimingAd = false;
-    refreshClaimButtonState();
-  }
-}
-
-// ─── Iframe Lifecycle & Strict postMessage Listener ──────────────
-function beginNewSession() {
-  winHandledForSession = false;
-  winClaimed = false;
-  winSaving = false;
-  isClaimingAd = false;
-  sessionId = null;
-
-  sessionStartPromise = startSolitaireSession()
-    .then((res) => {
-      sessionId = res.sessionId || null;
-      if (typeof res.energy === 'number') playerEnergy = res.energy;
-      if (typeof res.maxEnergy === 'number') playerMaxEnergy = res.maxEnergy;
-      if (typeof res.claimsToday === 'number') claimsToday = res.claimsToday;
-      if (typeof res.maxClaimsPerDay === 'number') maxClaimsPerDay = res.maxClaimsPerDay;
-      updateEnergyAndClaimsUI();
-    })
-    .catch((err) => {
-      console.warn('[MiniGames] Start session warning:', err?.message || err);
-    });
-}
-
-function reloadSolitaireGame() {
-  hideWinModal();
-  setWinMessage('', '');
-  beginNewSession();
-  const iframe = document.getElementById('solitaireIframe');
-  if (iframe) {
-    const currentSrc = iframe.getAttribute('src') || '';
-    if (currentSrc === SOLITAIRE_IFRAME_URL) {
-      iframe.src = 'about:blank';
-      requestAnimationFrame(() => {
-        iframe.src = SOLITAIRE_IFRAME_URL;
-      });
-    } else {
-      iframe.src = SOLITAIRE_IFRAME_URL;
-    }
-  }
-}
-
-function handleIframeMessage(event) {
-  // Strictly accept messages ONLY from https://solitaire-nusantara.vercel.app
-  if (event.origin !== SOLITAIRE_ORIGIN) return;
-
-  const iframe = document.getElementById('solitaireIframe');
-  if (!iframe || !iframe.contentWindow || event.source !== iframe.contentWindow) return;
-
-  const data = event.data;
-  if (!data || typeof data !== 'object' || data.type !== 'SOLITAIRE_WIN') return;
-
-  if (!isPlaying || winHandledForSession) return;
-
-  const rawScore = Number(data.score);
-  const rawTime = Number(data.timeSeconds);
-  if (!Number.isFinite(rawScore) || !Number.isFinite(rawTime)) return;
-
-  const score = Math.max(0, Math.min(50000, Math.round(rawScore)));
-  const timeSeconds = Math.max(1, Math.min(86400, Math.round(rawTime)));
-
-  winHandledForSession = true;
-  handleVictory(score, timeSeconds);
-}
-
-function enterPlayMode(gameId = 'solitaire') {
-  window.location.href = `minigames-play.html?game=${encodeURIComponent(gameId)}`;
-}
-
-function exitPlayMode() {
-  isPlaying = false;
-  hideWinModal();
-  const iframe = document.getElementById('solitaireIframe');
-  if (iframe) {
-    iframe.src = 'about:blank';
-  }
-  const overlay = document.getElementById('solitaireGameOverlay');
-  if (overlay) {
-    overlay.style.display = 'none';
-    overlay.setAttribute('aria-hidden', 'true');
-  }
-  document.body.classList.remove('minigame-playing');
-  const vp = getViewportMeta();
-  if (vp) vp.setAttribute('content', 'width=1200');
-  updateEnergyAndClaimsUI();
-  loadCatalog();
-  loadLeaderboard('hub', activePeriodHub, activeLbGameId);
 }
 
 // ─── Bootstrap ───────────────────────────────────────────────────
 function bindEvents() {
-  window.addEventListener('message', handleIframeMessage);
-
-  document.getElementById('btnSolBack')?.addEventListener('click', exitPlayMode);
   document.getElementById('btnMgTeaserClose')?.addEventListener('click', closeTeaserPopup);
   document.getElementById('mgTeaserModal')?.addEventListener('click', (e) => {
     if (e.target === e.currentTarget) closeTeaserPopup();
-  });
-
-  document.getElementById('btnJumpGameLeaderboard')?.addEventListener('click', () => {
-    document.getElementById('gameLeaderboardSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
-
-  document.getElementById('btnWinClaimEnergy')?.addEventListener('click', handleWinClaimEnergy);
-  document.getElementById('btnWinPlayAgain')?.addEventListener('click', reloadSolitaireGame);
-  document.getElementById('btnWinShare')?.addEventListener('click', () => {
-    triggerShare({
-      score: winFinalScore,
-      rank: winFinalRank,
-      gameName: 'Solitaire Nusantara',
-      feedbackElId: 'solWinMessage'
-    });
   });
 
   document.getElementById('btnShareHubLeaderboard')?.addEventListener('click', () => {
@@ -788,26 +475,14 @@ function bindEvents() {
     triggerShare({
       score: me?.score || 0,
       rank: me?.rank || 0,
-      gameName: activeLbGameName,
-      feedbackElId: 'hubShareFeedback'
-    });
-  });
-
-  document.getElementById('btnShareGameLeaderboard')?.addEventListener('click', () => {
-    const me = lastLeaderboardByScope.game?.myEntry;
-    triggerShare({
-      score: me?.score || 0,
-      rank: me?.rank || 0,
-      gameName: 'Solitaire Nusantara',
-      feedbackElId: 'gameShareFeedback'
+      gameName: activeLbGameName
     });
   });
 
   document.querySelectorAll('.mg-lb-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const scope = btn.getAttribute('data-lb-scope') || 'hub';
       const period = btn.getAttribute('data-period') || 'daily';
-      loadLeaderboard(scope, period);
+      loadLeaderboard(period);
     });
   });
 }
@@ -817,9 +492,7 @@ async function syncMinigameStatus() {
     const state = await fetchMinigamesState();
     if (typeof state.energy === 'number') playerEnergy = state.energy;
     if (typeof state.maxEnergy === 'number') playerMaxEnergy = state.maxEnergy;
-    if (typeof state.claimsToday === 'number') claimsToday = state.claimsToday;
-    if (typeof state.maxClaimsPerDay === 'number') maxClaimsPerDay = state.maxClaimsPerDay;
-    updateEnergyAndClaimsUI();
+    updateEnergyUI();
   } catch (err) {
     console.warn('[MiniGames] State sync warning:', err?.message || err);
   }
@@ -836,24 +509,25 @@ window.addEventListener('esportbos:daily-state', (ev) => {
   if (!daily) return;
   if (typeof daily.energy === 'number') playerEnergy = daily.energy;
   if (typeof daily.maxEnergy === 'number') playerMaxEnergy = daily.maxEnergy;
-  updateEnergyAndClaimsUI();
+  updateEnergyUI();
 });
 
 document.addEventListener('DOMContentLoaded', async () => {
   bindEvents();
   bindStaticCatalogEvents();
 
-  // Jika dibuka langsung dari dashboard (?play=solitaire), langsung aktifkan mode HP portrait.
   const initParams = new URLSearchParams(window.location.search);
   const autoPlaySolitaire = initParams.get('play') === 'solitaire';
-  if (autoPlaySolitaire) {
-    enterPlayMode();
-  }
 
   try {
     const user = await getCurrentUserOnce();
     if (!user) {
       window.location.href = 'index.html';
+      return;
+    }
+
+    if (autoPlaySolitaire) {
+      await launchSolitaireExternal();
       return;
     }
 
@@ -868,28 +542,26 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (userNameEl) userNameEl.textContent = username;
       const navAvatar = document.getElementById('navAvatar');
       if (navAvatar) navAvatar.src = getSafeUserAvatarUrl(profile, username);
-      if (profile.club_name) currentTeamName = profile.club_name;
     }
     if (team) {
-      currentTeamName = team.name || currentTeamName;
       const clubEl = document.getElementById('clubName');
       const rankEl = document.getElementById('clubRank');
       const popText = document.getElementById('popularityText');
       const popBar = document.getElementById('popularityBar');
       const moralText = document.getElementById('moralText');
       const moralBar = document.getElementById('moralBar');
-      if (clubEl) clubEl.textContent = team.name || 'My Club';
-      if (rankEl) rankEl.textContent = team.division || '-';
+      if (clubEl) clubEl.textContent = team.team_name || team.name || 'My Club';
+      if (rankEl) rankEl.textContent = team.division || ((team.wins || 0) + 'W-' + (team.draws || 0) + 'D-' + (team.losses || 0) + 'L');
       if (popText) popText.textContent = `Popularitas Klub: ${team.popularity ?? 0}%`;
       if (popBar) popBar.style.width = `${Math.max(0, Math.min(100, team.popularity ?? 0))}%`;
-      if (moralText) moralText.textContent = `Moral Tim: ${team.morale ?? 0}%`;
-      if (moralBar) moralBar.style.width = `${Math.max(0, Math.min(100, team.morale ?? 0))}%`;
+      if (moralText) moralText.textContent = `Moral Tim: ${team.moral ?? team.morale ?? 0}%`;
+      if (moralBar) moralBar.style.width = `${Math.max(0, Math.min(100, team.moral ?? team.morale ?? 0))}%`;
     }
 
     await Promise.all([
       syncMinigameStatus(),
       loadCatalog(),
-      loadLeaderboard('hub', 'daily', 'solitaire')
+      loadLeaderboard('daily', 'solitaire')
     ]);
   } catch (err) {
     console.error('[MiniGames] Init error:', err);
