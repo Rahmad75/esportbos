@@ -108,70 +108,8 @@
                 </div>
             </section>
 
-            <section class="mg-games-grid">
-                <article class="mg-game-card mg-game-card--featured">
-                    <div class="mg-card-art mg-card-art--solitaire" aria-hidden="true">
-                        <div class="mg-art-card mg-art-card--back"></div>
-                        <div class="mg-art-card mg-art-card--front">
-                            <span class="mg-art-rank red">A</span>
-                            <span class="mg-art-suit red">♥</span>
-                        </div>
-                        <div class="mg-art-card mg-art-card--front mg-art-card--tilt">
-                            <span class="mg-art-rank black">K</span>
-                            <span class="mg-art-suit black">♠</span>
-                        </div>
-                    </div>
-                    <div class="mg-card-body">
-                        <div class="mg-card-head">
-                            <h3>Solitaire Nusantara</h3>
-                            <span class="mg-reward-tag">+1 Energi</span>
-                        </div>
-                        <p class="mg-card-desc">
-                            Klondike Solitaire klasik ambil 1 kartu dengan sentuhan motif batik cerah.
-                            Tap kartu untuk pindah otomatis, kejar waktu tercepat, dan duduki puncak Leaderboard!
-                        </p>
-                        <div class="mg-card-actions">
-                            <button type="button" class="mg-btn-play" id="btnPlaySolitaire">▶ Main</button>
-                            <button type="button" class="mg-btn-secondary" id="btnOpenHubLeaderboard">🏆 Leaderboard</button>
-                        </div>
-                    </div>
-                </article>
-
-                <article class="mg-game-card mg-game-card--soon">
-                    <div class="mg-card-art mg-card-art--maze" aria-hidden="true">
-                        <span class="mg-art-emoji">🧭</span>
-                    </div>
-                    <div class="mg-card-body">
-                        <div class="mg-card-head">
-                            <h3>Solok Maze</h3>
-                            <span class="mg-soon-tag">Segera hadir</span>
-                        </div>
-                        <p class="mg-card-desc">
-                            Tantangan labirin penuh strategi untuk menguji fokus dan kecepatan refleks manager.
-                        </p>
-                        <div class="mg-card-actions">
-                            <button type="button" class="mg-btn-disabled" disabled>Segera hadir</button>
-                        </div>
-                    </div>
-                </article>
-
-                <article class="mg-game-card mg-game-card--soon">
-                    <div class="mg-card-art mg-card-art--worm" aria-hidden="true">
-                        <span class="mg-art-emoji">🐛</span>
-                    </div>
-                    <div class="mg-card-body">
-                        <div class="mg-card-head">
-                            <h3>Cacing Solok</h3>
-                            <span class="mg-soon-tag">Segera hadir</span>
-                        </div>
-                        <p class="mg-card-desc">
-                            Kumpulkan poin sebanyak mungkin dan pecahkan rekor panjang terbaik di arena Nusantara.
-                        </p>
-                        <div class="mg-card-actions">
-                            <button type="button" class="mg-btn-disabled" disabled>Segera hadir</button>
-                        </div>
-                    </div>
-                </article>
+            <section class="mg-games-grid" id="hubGamesGrid">
+                <div class="mg-lb-empty">Memuat katalog mini games...</div>
             </section>
 
             <section class="panel raised mg-hub-leaderboard-panel" id="hubLeaderboardSection">
@@ -252,7 +190,7 @@
         <div id="solWinModal" class="sol-modal-backdrop" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="solWinTitle">
             <div class="sol-modal-card">
                 <div class="sol-win-badge">🏆</div>
-                <h2 id="solWinTitle" class="sol-win-title">Menang! Tonton iklan buat +1 Energi</h2>
+                <h2 id="solWinTitle" class="sol-win-title">Menang! Tonton iklan buat +2% Energi</h2>
                 <div class="sol-win-summary">
                     <div class="sol-win-stat">
                         <span>Skor Akhir</span>
@@ -267,14 +205,30 @@
                         <strong id="solWinRank" class="tabular-nums">#-</strong>
                     </div>
                 </div>
+                <div class="sol-win-lb-box">
+                    <div class="sol-win-lb-title">🏆 Leaderboard Solitaire (Top 5 Harian)</div>
+                    <div id="solWinLeaderboardBody" class="mg-lb-body sol-win-lb-list">
+                        <div class="mg-lb-empty">Memuat leaderboard...</div>
+                    </div>
+                </div>
                 <div id="solWinMessage" class="sol-win-msg" style="display:none;"></div>
                 <div class="sol-win-actions">
-                    <button type="button" class="sol-win-btn sol-win-btn--claim" id="btnWinClaimEnergy">⚡ Klaim +1 Energi</button>
+                    <button type="button" class="sol-win-btn sol-win-btn--claim" id="btnWinClaimEnergy">⚡ Klaim +2% Energi</button>
                     <button type="button" class="sol-win-btn sol-win-btn--share" id="btnWinShare">🔗 Share</button>
                     <button type="button" class="sol-win-btn sol-win-btn--replay" id="btnWinPlayAgain">↻ Main Lagi</button>
                 </div>
                 <div class="sol-win-footnote tabular-nums" id="solWinFootnote">Klaim hari ini: -/20 • Skor otomatis tersimpan di Leaderboard</div>
             </div>
+        </div>
+    </div>
+
+    <div id="mgTeaserModal" class="mg-teaser-backdrop" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="mgTeaserTitle">
+        <div class="mg-teaser-card">
+            <div class="mg-teaser-icon" id="mgTeaserIcon">🎮</div>
+            <div class="mg-teaser-badge">Segera Hadir</div>
+            <h3 id="mgTeaserTitle" class="mg-teaser-title">Game Berikutnya</h3>
+            <p id="mgTeaserDesc" class="mg-teaser-desc">Game ini sedang disiapkan dan akan segera hadir di EsportBos.</p>
+            <button type="button" class="mg-teaser-close" id="btnMgTeaserClose">Tutup</button>
         </div>
     </div>
 

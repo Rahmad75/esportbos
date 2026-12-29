@@ -16,6 +16,7 @@ import {
   handleFirestoreError,
   OperationType
 } from './firebase-config.js';
+import { fetchMinigamesCatalog } from './economy-client.js';
 
 function handleLogout() {
   signOut(auth).then(() => {
@@ -29,6 +30,164 @@ function switchDashboardTab(tabName, btnElement) {
   const target = document.getElementById('tab-' + tabName);
   if (target) target.style.display = 'block';
   if (btnElement) btnElement.classList.add('active');
+}
+
+function escapeDashHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function getGameEmoji(theme) {
+  switch (theme) {
+    case 'solitaire': return '🃏';
+    case 'maze': return '🧭';
+    case 'worm': return '🐛';
+    case 'chess': return '♟️';
+    case 'quiz': return '🧠';
+    case 'soccer': return '⚽';
+    default: return '🎮';
+  }
+}
+
+function openDashTeaserPopup(game) {
+  const modal = document.getElementById('dashMgTeaserModal');
+  if (!modal) return;
+  const iconEl = document.getElementById('dashMgTeaserIcon');
+  const titleEl = document.getElementById('dashMgTeaserTitle');
+  const descEl = document.getElementById('dashMgTeaserDesc');
+  if (iconEl) iconEl.textContent = getGameEmoji(game?.artTheme);
+  if (titleEl) titleEl.textContent = game?.name || 'Game Berikutnya';
+  if (descEl) {
+    descEl.textContent =
+      game?.description || 'Game ini sedang disiapkan dan akan segera bisa dimainkan untuk dapat +2% Energi gratis!';
+  }
+  modal.style.display = 'flex';
+}
+
+function closeDashTeaserPopup() {
+  const modal = document.getElementById('dashMgTeaserModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function buildDashMiniGameCard(game, opts = {}) {
+  const isReleased = game && game.status === 'released';
+  const card = document.createElement('button');
+  card.type = 'button';
+  card.className = 'dash-mg-card' + (isReleased ? ' is-released' : ' is-soon') + (opts.wide ? ' is-wide' : '');
+
+  const badgeHtml = opts.badge
+    ? `<span class="dash-mg-badge ${escapeDashHtml(opts.badgeClass || '')}">${escapeDashHtml(opts.badge)}</span>`
+    : '';
+
+  const artContent =
+    game?.artTheme === 'solitaire' && isReleased
+      ? `<div class="dash-mg-sol-mini" aria-hidden="true"><span class="m-back"></span><span class="m-face red">A♥</span></div>`
+      : `<span class="dash-mg-emoji ${isReleased ? '' : 'is-blurred'}">${getGameEmoji(game?.artTheme)}</span>`;
+
+  const metaLine = isReleased
+    ? `${Number(game.monthlyPlays || 0).toLocaleString('id-ID')} dimainkan bulan ini`
+    : 'Segera Hadir';
+
+  card.innerHTML = `
+    <div class="dash-mg-art theme-${escapeDashHtml(game?.artTheme || 'generic')} ${isReleased ? '' : 'is-blurred-bg'}">
+      ${badgeHtml}
+      ${artContent}
+      ${isReleased ? '' : '<span class="dash-mg-lock-pill">Segera Hadir</span>'}
+    </div>
+    <div class="dash-mg-info">
+      <div class="dash-mg-name">${escapeDashHtml(game?.name || 'Segera Hadir')}</div>
+      <div class="dash-mg-meta tabular-nums">${escapeDashHtml(metaLine)}</div>
+    </div>
+  `;
+
+  if (isReleased) {
+    card.addEventListener('click', () => {
+      window.location.href = `minigames.html?play=${encodeURIComponent(game.id)}`;
+    });
+  } else {
+    card.addEventListener('click', () => openDashTeaserPopup(game));
+  }
+  return card;
+}
+
+async function loadDashboardMiniGames() {
+  const topGrid = document.getElementById('dashMgTop4Grid');
+  const bottomGrid = document.getElementById('dashMgBottomGrid');
+  const monthLabel = document.getElementById('dashMgMonthLabel');
+  if (!topGrid || !bottomGrid) return;
+
+  const closeBtn = document.getElementById('btnDashMgTeaserClose');
+  const modal = document.getElementById('dashMgTeaserModal');
+  closeBtn?.addEventListener('click', closeDashTeaserPopup);
+  modal?.addEventListener('click', (e) => {
+    if (e.target === modal) closeDashTeaserPopup();
+  });
+
+  try {
+    const data = await fetchMinigamesCatalog();
+    if (monthLabel && data.monthKey) {
+      monthLabel.textContent = `Terbanyak dimainkan bulan ${data.monthKey} (reset tiap bulan)`;
+    }
+
+    topGrid.innerHTML = '';
+    const top4 = Array.isArray(data.top4) ? data.top4.slice(0, 4) : [];
+    top4.forEach((game, idx) => {
+      topGrid.appendChild(
+        buildDashMiniGameCard(game, {
+          badge: `#${idx + 1}`,
+          badgeClass: idx === 0 ? 'rank-1' : 'rank-n'
+        })
+      );
+    });
+
+    bottomGrid.innerHTML = '';
+    const newRel = data.newRelease || null;
+    if (newRel) {
+      bottomGrid.appendChild(
+        buildDashMiniGameCard(newRel, {
+          badge: 'Baru Rilis',
+          badgeClass: 'new-rel',
+          wide: true
+        })
+      );
+    } else {
+      const placeholderNew = {
+        id: 'upcoming-new-release',
+        name: 'Baru Rilis Berikutnya',
+        status: 'coming_soon',
+        artTheme: 'generic',
+        description: 'Solitaire Nusantara saat ini sudah masuk 4 besar! Game baru berikutnya segera meluncur.'
+      };
+      bottomGrid.appendChild(
+        buildDashMiniGameCard(placeholderNew, {
+          badge: 'Baru Rilis',
+          badgeClass: 'new-rel',
+          wide: true
+        })
+      );
+    }
+
+    const soonGame = data.comingSoon || {
+      id: 'upcoming-soon',
+      name: 'Game Misterius',
+      status: 'coming_soon',
+      artTheme: 'maze',
+      description: 'Mini game seru baru sedang dikembangkan oleh Solok Studio.'
+    };
+    bottomGrid.appendChild(
+      buildDashMiniGameCard(soonGame, {
+        badge: 'Akan Rilis',
+        badgeClass: 'coming-soon',
+        wide: true
+      })
+    );
+  } catch (err) {
+    topGrid.innerHTML = '<div class="dash-mg-loading">Gagal memuat daftar mini games. <a href="minigames.html">Buka halaman Mini Games</a></div>';
+    console.warn('[Dashboard MiniGames]', err?.message || err);
+  }
 }
 
 async function loadTransferData() {
@@ -176,7 +335,7 @@ document.addEventListener('DOMContentLoaded', async function() {
       { topic: "Strategi taktik 4-3-3 untuk pemula", time: "3 Jam lalu" }
     ].map(post => '<div class="forum-item"><span class="forum-topic">' + post.topic + '</span><span class="forum-time">' + post.time + '</span></div>').join('');
 
-    await loadTransferData();
+    await Promise.all([loadTransferData(), loadDashboardMiniGames()]);
   } catch (error) {
     console.error('Dashboard error:', error);
   }

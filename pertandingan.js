@@ -629,6 +629,43 @@ function switchMatchTab(tabName, btnElement) {
   if (btnElement) btnElement.classList.add('active');
 }
 
+function showLowEnergyMatchPopup(currentEnergy) {
+  const safeEnergy = Math.max(0, Math.min(100, Math.round(Number(currentEnergy ?? 0))));
+  let modal = document.getElementById('lowEnergyMatchModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'lowEnergyMatchModal';
+    modal.className = 'energy-gate-backdrop';
+    modal.innerHTML = `
+      <div class="energy-gate-card" role="dialog" aria-modal="true" aria-labelledby="energyGateTitle">
+        <div class="energy-gate-icon">⚡</div>
+        <h3 id="energyGateTitle" class="energy-gate-title">Energi Belum Cukup</h3>
+        <p id="energyGateMessage" class="energy-gate-msg"></p>
+        <div class="energy-gate-actions">
+          <a href="shop-konsumsi.html" class="energy-gate-btn-shop">Beli Energi</a>
+          <a href="dashboard.html#miniGamesDashboardSection" class="energy-gate-btn-minigame">Main Mini Game Gratis +2%</a>
+        </div>
+        <button type="button" class="energy-gate-btn-close" id="btnCloseEnergyGate">Tutup</button>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) modal.style.display = 'none';
+    });
+    const closeBtn = modal.querySelector('#btnCloseEnergyGate');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        modal.style.display = 'none';
+      });
+    }
+  }
+  const msgEl = modal.querySelector('#energyGateMessage');
+  if (msgEl) {
+    msgEl.textContent = `Energi minimal 40% buat main. Energi kamu sekarang ${safeEnergy}%.`;
+  }
+  modal.style.display = 'flex';
+}
+
 async function simulateMatch() {
   if (!currentUserId || !currentTeamId) {
     setMatchAdNotice('⚠️ Data tim belum dimuat. Silakan refresh halaman.', 'warn');
@@ -636,6 +673,16 @@ async function simulateMatch() {
   }
 
   setMatchAdNotice('');
+
+  const latestDaily = getLatestDailyState()?.daily;
+  if (latestDaily && Number.isFinite(Number(latestDaily.energy))) {
+    const minRequired = Math.max(40, Number(latestDaily.match?.minEnergyRequired || 40));
+    const currentEnergy = Number(latestDaily.energy);
+    if (currentEnergy < minRequired) {
+      showLowEnergyMatchPopup(currentEnergy);
+      return;
+    }
+  }
 
   const btn = document.getElementById('simulateButton');
   btn.disabled = true;
@@ -677,6 +724,10 @@ async function simulateMatch() {
       teamId: currentTeamId
     });
   } catch (err) {
+    if (err?.code === 'INSUFFICIENT_ENERGY') {
+      const curE = err?.details?.currentEnergy ?? getLatestDailyState()?.daily?.energy ?? 0;
+      showLowEnergyMatchPopup(curE);
+    }
     setMatchAdNotice(`⚠️ ${err.message || 'Server menolak memulai pertandingan.'}`, 'error');
     btn.disabled = false;
     btn.textContent = '⚽ MULAI PERTANDINGAN!';
@@ -928,7 +979,7 @@ function updateMatchBannerFromState(payload) {
     const e = Number(daily.energy ?? 100);
     const maxE = Number(daily.maxEnergy ?? 100);
     eEl.textContent = `${e}/${maxE}%`;
-    eEl.style.color = e < Number(daily.match?.energyMax || 20) ? '#f87171' : '#4ade80';
+    eEl.style.color = e < Math.max(40, Number(daily.match?.minEnergyRequired || 40)) ? '#f87171' : '#4ade80';
   }
   if (cEl) {
     const played = Number(daily.match?.matchesPlayedToday || 0);

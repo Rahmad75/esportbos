@@ -21,6 +21,10 @@ import {
 import { verifyFirebaseToken } from '../lib/firebase-admin.js';
 import { createToroxWallSessionForRequest } from '../../api/torox-wall.js';
 import { processToroxPostback } from '../../api/torox-postback.js';
+import {
+  buildDashboardMiniGameSlots,
+  getMiniGameById
+} from './minigames-catalog.js';
 import defaultEconomyConfig from '../../economy.config.json' with { type: 'json' };
 
 export const ADMIN_EMAILS: string[] = Array.isArray((defaultEconomyConfig as { admin?: { allowedEmails?: string[] } })?.admin?.allowedEmails)
@@ -502,8 +506,9 @@ function normalizeSecurity(raw: unknown): SecurityState {
   };
 }
 
+const MIN_MATCH_ENERGY = 40;
 const SOLITAIRE_MAX_CLAIMS_PER_DAY = 20;
-const SOLITAIRE_ENERGY_REWARD = 1;
+const SOLITAIRE_ENERGY_REWARD = 2;
 const SOLITAIRE_PAR_SECONDS = 600;
 const SOLITAIRE_BASE_WIN_SCORE = 520;
 const SOLITAIRE_MIN_ELAPSED_SEC = 5;
@@ -1909,12 +1914,13 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
             ? crypto.randomInt(dl.matchEnergyMin, dl.matchEnergyMax + 1)
             : dl.matchEnergyMin;
         const currentEnergy = round2(row.energy ?? dl.energyMax);
-        if (currentEnergy < energyCost) {
+        const requiredEnergy = Math.max(MIN_MATCH_ENERGY, energyCost);
+        if (currentEnergy < requiredEnergy) {
           throw createHttpError(
             400,
-            `Energi klub tidak mencukupi (${currentEnergy}%), dibutuhkan ${energyCost}% energi untuk bertanding melawan Bot. Pulihkan energi di Shop Konsumsi!`,
+            `Energi minimal ${requiredEnergy}% buat main. Energi kamu sekarang ${currentEnergy}%.`,
             'INSUFFICIENT_ENERGY',
-            { currentEnergy, requiredEnergy: energyCost, serverNowMs: nowMs }
+            { currentEnergy, requiredEnergy, serverNowMs: nowMs }
           );
         }
 
@@ -5630,6 +5636,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
         rewardCurrency: Number(cfg.matchReward?.perMatchCurrency ?? 1000),
         energyMin: dl.matchEnergyMin,
         energyMax: dl.matchEnergyMax,
+        minEnergyRequired: MIN_MATCH_ENERGY,
         dailyScheduleHour: dl.dailyMatchScheduleHour
       },
       tacticsLock,
@@ -7250,17 +7257,159 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     }
   }
 
+  let minigamesSchemaPromise: Promise<void> | null = null;
+  async function ensureMinigamesSchemaOnce() {
+    if (!isDatabaseConfigured()) return;
+    if (!minigamesSchemaPromise) {
+      minigamesSchemaPromise = (async () => {
+        try {
+          await db.execute(sql`
+            CREATE TABLE IF NOT EXISTS minigame_monthly_plays (
+              month_key text NOT NULL,
+              game_id text NOT NULL,
+              play_count integer NOT NULL DEFAULT 0,
+              updated_at timestamptz NOT NULL DEFAULT now(),
+              PRIMARY KEY (month_key, game_id)
+            );
+          `);
+        } catch (err) {
+          minigamesSchemaPromise = null;
+          throw err;
+        }
+      })();
+    }
+    await minigamesSchemaPromise;
+  }
+
+  function getLondonMonthKey(nowMs = nowFn()): string {
+    return getLondonTimeInfo(nowMs).londonDate.slice(0, 7);
+  }
+
+  async function incrementMiniGamePlayTx(
+    tx: Pick<typeof db, 'execute'>,
+    gameId: string,
+    monthKey: string
+  ) {
+    await tx.execute(sql`
+      INSERT INTO minigame_monthly_plays (month_key, game_id, play_count, updated_at)
+      VALUES (${monthKey}, ${gameId}, 1, now())
+      ON CONFLICT (month_key, game_id)
+      DO UPDATE SET
+        play_count = minigame_monthly_plays.play_count + 1,
+        updated_at = now();
+    `);
+  }
+
+  async function getMinigamesCatalog() {
+    const nowMs = nowFn();
+    const monthKey = getLondonMonthKey(nowMs);
+    const playsMap: Record<string, number> = {};
+
+    if (isDatabaseConfigured()) {
+      try {
+        await ensureMinigamesSchemaOnce();
+        const res = await db.execute(sql`
+          SELECT game_id, play_count
+          FROM minigame_monthly_plays
+          WHERE month_key = ${monthKey}
+        `);
+        const rawRows = Array.isArray(res)
+          ? res
+          : Array.isArray((res as { rows?: unknown[] })?.rows)
+            ? (res as { rows: unknown[] }).rows
+            : [];
+        for (const r of rawRows) {
+          const rec = r as { game_id?: string; play_count?: number | string };
+          if (rec.game_id) {
+            playsMap[String(rec.game_id)] = Math.max(0, Math.floor(Number(rec.play_count || 0)));
+          }
+        }
+      } catch (err) {
+        console.warn('[MiniGames] Could not read monthly plays:', (err as Error)?.message || err);
+      }
+    }
+
+    return buildDashboardMiniGameSlots(playsMap, monthKey);
+  }
+
+  async function recordMiniGamePlay(authUser: AuthUser, body: { gameId?: string }) {
+    const gameId = String(body?.gameId || '').trim().toLowerCase();
+    const game = getMiniGameById(gameId);
+    if (!game || game.status !== 'released') {
+      throw createHttpError(404, 'Game belum dirilis atau tidak ditemukan.', 'GAME_NOT_AVAILABLE');
+    }
+    const nowMs = nowFn();
+    const monthKey = getLondonMonthKey(nowMs);
+    if (!isDatabaseConfigured()) {
+      return { gameId: game.id, monthKey, monthlyPlays: 0, uid: authUser.uid };
+    }
+    try {
+      await ensureMinigamesSchemaOnce();
+      const updated = await db.execute(sql`
+        INSERT INTO minigame_monthly_plays (month_key, game_id, play_count, updated_at)
+        VALUES (${monthKey}, ${game.id}, 1, now())
+        ON CONFLICT (month_key, game_id)
+        DO UPDATE SET
+          play_count = minigame_monthly_plays.play_count + 1,
+          updated_at = now()
+        RETURNING play_count;
+      `);
+      const rows = Array.isArray(updated)
+        ? updated
+        : Array.isArray((updated as { rows?: unknown[] })?.rows)
+          ? (updated as { rows: unknown[] }).rows
+          : [];
+      const first = (rows[0] || {}) as { play_count?: number | string };
+      return {
+        gameId: game.id,
+        monthKey,
+        monthlyPlays: Math.max(0, Math.floor(Number(first.play_count || 1)))
+      };
+    } catch (err) {
+      sanitizeDbError(err, 'recordMiniGamePlay');
+    }
+  }
+
+  async function getMiniGameLeaderboardById(authUser: AuthUser, gameIdInput: string, periodInput = 'daily') {
+    const gameId = String(gameIdInput || '').trim().toLowerCase();
+    if (gameId === 'solitaire') {
+      return getSolitaireLeaderboard(authUser, periodInput);
+    }
+    const game = getMiniGameById(gameId);
+    if (!game) {
+      throw createHttpError(404, 'Mini game tidak ditemukan.', 'GAME_NOT_FOUND');
+    }
+    const periodRaw = String(periodInput || 'daily').trim().toLowerCase();
+    const period: 'daily' | 'weekly' | 'all_time' =
+      periodRaw === 'weekly' ? 'weekly' : periodRaw === 'all_time' || periodRaw === 'alltime' ? 'all_time' : 'daily';
+    const nowMs = nowFn();
+    const londonInfo = getLondonTimeInfo(nowMs);
+    return {
+      gameId: game.id,
+      period,
+      todayStr: londonInfo.londonDate,
+      weekKey: londonInfo.londonWeekKey,
+      serverNowMs: nowMs,
+      myRank: 0,
+      myEntry: null,
+      totalRanked: 0,
+      top10: []
+    };
+  }
+
   async function startSolitaireSession(authUser: AuthUser, metaInput: RequestMetaInput) {
     if (!isDatabaseConfigured()) {
       throw createHttpError(503, 'Database belum terhubung.', 'DB_NOT_CONFIGURED');
     }
     await ensureDailyLoopSchemaOnce();
+    await ensureMinigamesSchemaOnce();
     const cfg = loadConfig();
     const dl = getDailyLoopSettings(cfg);
     const meta = normalizeRequestMeta(metaInput);
     const nowMs = nowFn();
     const nowDt = new Date(nowMs);
     const londonInfo = getLondonTimeInfo(nowMs);
+    const monthKey = londonInfo.londonDate.slice(0, 7);
     try {
       return await db.transaction(async (tx) => {
         const rawRow = await getOrCreateProfileTx(tx, authUser, cfg);
@@ -7291,6 +7440,8 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           .update(profiles)
           .set({ security: sec, updatedAt: nowDt })
           .where(eq(profiles.uid, authUser.uid));
+
+        await incrementMiniGamePlayTx(tx, 'solitaire', monthKey);
 
         const maxEnergy = Math.max(10, Number(row.maxEnergy || dl.energyMax));
         return {
@@ -7562,7 +7713,7 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
           saldo_sebelum: curCurrency,
           saldo_sesudah: curCurrency,
           ref_id: sessionId,
-          keterangan: `+${energyAdded} Energi Mini Game Solitaire Nusantara (${beforeEnergy} -> ${afterEnergy}/${maxEnergy})`
+          keterangan: `+${energyAdded}% Energi Mini Game Solitaire Nusantara (${beforeEnergy}% -> ${afterEnergy}/${maxEnergy}%)`
         });
 
         return {
@@ -7631,6 +7782,9 @@ export function createEconomyPgService(options: EconomyPgServiceOptions = {}) {
     claimMatchBonusX2,
     getLiveLeaderboard,
     getMinigamesState,
+    getMinigamesCatalog,
+    recordMiniGamePlay,
+    getMiniGameLeaderboardById,
     startSolitaireSession,
     finishSolitaireSession,
     getSolitaireLeaderboard,
@@ -8201,10 +8355,39 @@ export function mountEconomyRoutes(app: Express, service: EconomyPgService) {
     }
   });
 
+  app.get('/api/minigames/catalog', async (_req: Request, res: Response) => {
+    try {
+      const result = await service.getMinigamesCatalog();
+      return res.json({ success: true, ...result });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.post('/api/minigames/play', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const result = await service.recordMiniGamePlay(req.authUser!, req.body || {});
+      return res.json({ success: true, ...result });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
   app.get('/api/minigames/solitaire/leaderboard', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     try {
       const period = String(req.query?.period || 'daily');
       const result = await service.getSolitaireLeaderboard(req.authUser!, period);
+      return res.json({ success: true, ...result });
+    } catch (err) {
+      return handleRouteError(res, err);
+    }
+  });
+
+  app.get('/api/minigames/:gameId/leaderboard', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const period = String(req.query?.period || 'daily');
+      const gameId = String(req.params?.gameId || '');
+      const result = await service.getMiniGameLeaderboardById(req.authUser!, gameId, period);
       return res.json({ success: true, ...result });
     } catch (err) {
       return handleRouteError(res, err);

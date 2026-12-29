@@ -97,10 +97,19 @@ function ensureSidebarEnergyWidget() {
     widget.innerHTML = `
       <div class="sidebar-energy-head">
         <span>⚡ Energi Tim</span>
-        <strong id="sidebarEnergyText" class="tabular-nums">--/100%</strong>
+        <span class="sidebar-energy-right">
+          <strong id="sidebarEnergyText" class="tabular-nums">--/100%</strong>
+          <a href="dashboard.html#miniGamesDashboardSection" class="sidebar-energy-plus-btn" title="Main Mini Game Gratis +2% Energi" aria-label="Tambah energi lewat Mini Games">+</a>
+        </span>
       </div>
-      <div class="daily-energy-track">
+      <div class="daily-energy-track" title="Batas minimal energi untuk main Match: 40%">
         <div class="daily-energy-fill" id="sidebarEnergyBar" style="width:100%;"></div>
+        <span class="daily-energy-marker-40" aria-hidden="true"></span>
+      </div>
+      <div class="sidebar-energy-scale" aria-hidden="true">
+        <span>0%</span>
+        <span class="marker-40-label">Min 40%</span>
+        <span>100%</span>
       </div>
       <div class="sidebar-buff-note" id="sidebarBuffNote" style="display:none;"></div>
     `;

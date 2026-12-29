@@ -5685,18 +5685,33 @@ a.stat-badge:visited {
 }
 
 .daily-energy-track {
+  position: relative;
   width: 100%;
   height: 8px;
   border-radius: 4px;
   background: #1e293b;
   border: 1px solid #334155;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .daily-energy-fill {
   height: 100%;
+  border-radius: 3px;
   background: #16a34a;
   transition: width 0.25s ease, background-color 0.25s ease;
+}
+
+.daily-energy-marker-40 {
+  position: absolute;
+  left: 40%;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: #ef4444;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85);
+  z-index: 2;
+  pointer-events: none;
 }
 
 .daily-energy-fill.warn {
@@ -5819,9 +5834,58 @@ a.stat-badge:visited {
   font-weight: 800;
 }
 
+.sidebar-energy-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sidebar-energy-plus-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: #16a34a;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+  text-decoration: none;
+  border: 1px solid #15803d;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.sidebar-energy-plus-btn:hover {
+  background: #15803d;
+  transform: scale(1.08);
+}
+
 .sidebar-energy-widget .daily-energy-track {
   background: #e2e8f0;
   border-color: #94a3b8;
+}
+
+.sidebar-energy-scale {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #64748b;
+  position: relative;
+}
+
+.sidebar-energy-scale .marker-40-label {
+  position: absolute;
+  left: 40%;
+  transform: translateX(-50%);
+  color: #dc2626;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
 .sidebar-buff-note {
@@ -6208,28 +6272,6 @@ a.stat-badge:visited {
 
 .ad-gate-btn-proceed.ready:hover {
   background: #15803d;
-}
-
-/* ===== FIXED DESKTOP AD CONTAINER ===== */
-.ad-native-container {
-  width: 820px;
-  max-width: 820px;
-  margin: 20px auto !important;
-  padding: 15px !important;
-  background: #f8f9fa;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  text-align: center;
-  box-sizing: border-box;
-  overflow: hidden;
-  clear: both;
-}
-
-.ad-native-container img,
-.ad-native-container iframe,
-.ad-native-container > div {
-  max-width: 790px !important;
-  box-sizing: border-box;
 }
 
 /* ===== UNIFIED DASHBOARD FOOTER ===== */
@@ -8304,4 +8346,514 @@ body.minigame-playing .dashboard-wrapper {
   }
 }
 
+/* =========================================================================
+   Dashboard Mini Games 6-Card Section
+   ========================================================================= */
 
+.dash-mg-section {
+  margin: 18px 0;
+  padding: 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f0fdf4 0%, #fffbeb 100%);
+  border: 1.5px solid #86efac;
+  box-shadow: 0 4px 16px rgba(15, 76, 48, 0.08);
+}
+
+.dash-mg-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.dash-mg-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: #0f5132;
+  line-height: 1.25;
+}
+
+.dash-mg-sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #3f5d4b;
+}
+
+.dash-mg-see-all {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 14px;
+  border-radius: 9px;
+  background: #0f766e;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.dash-mg-see-all:hover {
+  background: #0d5e58;
+  transform: translateY(-1px);
+}
+
+.dash-mg-top-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.dash-mg-bottom-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dash-mg-loading {
+  grid-column: 1 / -1;
+  padding: 18px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: #4b6355;
+  background: rgba(255, 255, 255, 0.7);
+  border-radius: 10px;
+  border: 1px dashed #a7f3d0;
+}
+
+.dash-mg-card {
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.dash-mg-card.is-released {
+  border-color: #22c55e;
+}
+
+.dash-mg-card.is-released:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(15, 118, 110, 0.16);
+  border-color: #0f766e;
+}
+
+.dash-mg-card.is-soon {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+
+.dash-mg-card.is-soon:hover {
+  border-color: #94a3b8;
+  transform: translateY(-1px);
+}
+
+.dash-mg-art {
+  position: relative;
+  height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: linear-gradient(135deg, #d1fae5 0%, #fef3c7 100%);
+}
+
+.dash-mg-card.is-wide .dash-mg-art {
+  height: 102px;
+}
+
+.dash-mg-art.theme-solitaire {
+  background: linear-gradient(135deg, #065f46 0%, #0f766e 55%, #047857 100%);
+}
+
+.dash-mg-art.theme-maze {
+  background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+}
+
+.dash-mg-art.theme-worm {
+  background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
+}
+
+.dash-mg-art.theme-chess {
+  background: linear-gradient(135deg, #ede9fe 0%, #ddd6fe 100%);
+}
+
+.dash-mg-art.theme-quiz {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+}
+
+.dash-mg-art.theme-soccer {
+  background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+}
+
+.dash-mg-art.is-blurred-bg {
+  background: linear-gradient(135deg, #1e293b 0%, #334155 60%, #475569 100%);
+}
+
+.dash-mg-emoji {
+  font-size: 38px;
+  line-height: 1;
+  user-select: none;
+}
+
+.dash-mg-emoji.is-blurred {
+  filter: blur(5px) grayscale(0.85) brightness(0.75);
+  opacity: 0.72;
+  transform: scale(1.1);
+}
+
+.dash-mg-sol-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: 78px;
+  height: 60px;
+}
+
+.dash-mg-sol-mini .m-back,
+.dash-mg-sol-mini .m-face {
+  width: 40px;
+  height: 54px;
+  border-radius: 6px;
+  position: absolute;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.28);
+}
+
+.dash-mg-sol-mini .m-back {
+  left: 6px;
+  transform: rotate(-10deg);
+  border: 2px solid #fef3c7;
+  background:
+    repeating-linear-gradient(45deg, #991b1b 0 5px, #b45309 5px 10px);
+}
+
+.dash-mg-sol-mini .m-face {
+  right: 6px;
+  transform: rotate(8deg);
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 900;
+  color: #dc2626;
+}
+
+.dash-mg-badge {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  z-index: 2;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.2px;
+  color: #ffffff;
+  background: #0f766e;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+
+.dash-mg-badge.rank-1 {
+  background: #d97706;
+  color: #ffffff;
+}
+
+.dash-mg-badge.rank-n {
+  background: #1e293b;
+  color: #f8fafc;
+}
+
+.dash-mg-badge.new-rel {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.dash-mg-badge.soon {
+  background: #64748b;
+  color: #ffffff;
+}
+
+.dash-mg-lock-pill {
+  position: absolute;
+  bottom: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.dash-mg-info {
+  padding: 9px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+
+.dash-mg-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-mg-meta {
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.dash-mg-card.is-released .dash-mg-meta {
+  color: #0f766e;
+}
+
+.mg-play-count {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #0f766e;
+  margin-top: 2px;
+}
+
+/* =========================================================================
+   Mini Games Teaser Modal (Dashboard & Hub)
+   ========================================================================= */
+
+.mg-teaser-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(4px);
+}
+
+.mg-teaser-card {
+  width: 100%;
+  max-width: 360px;
+  padding: 22px 20px 18px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border: 2px solid #cbd5e1;
+  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.28);
+  text-align: center;
+  color: #0f172a;
+}
+
+.mg-teaser-icon {
+  font-size: 46px;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.mg-teaser-badge {
+  display: inline-block;
+  margin-bottom: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.mg-teaser-title {
+  margin: 0 0 8px;
+  font-size: 19px;
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.mg-teaser-desc {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #475569;
+}
+
+.mg-teaser-close {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: none;
+  background: #0f766e;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mg-teaser-close:hover {
+  background: #0d5e58;
+}
+
+/* =========================================================================
+   Solitaire Win Popup Leaderboard Box
+   ========================================================================= */
+
+.sol-win-lb-box {
+  margin: 10px 0 12px;
+  padding: 10px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #d5e6d9;
+  text-align: left;
+}
+
+.sol-win-lb-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #0f5132;
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.sol-win-lb-list .mg-lb-row {
+  grid-template-columns: 34px 1fr 48px 54px;
+  padding: 5px 6px;
+  font-size: 11.5px;
+}
+
+/* =========================================================================
+   Minimum 40% Energy Match Gate Popup
+   ========================================================================= */
+
+.energy-gate-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(4px);
+}
+
+.energy-gate-card {
+  width: 100%;
+  max-width: 390px;
+  padding: 22px 20px 18px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 2px solid #f59e0b;
+  box-shadow: 0 22px 48px rgba(15, 23, 42, 0.32);
+  text-align: center;
+  color: #0f172a;
+}
+
+.energy-gate-icon {
+  font-size: 42px;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.energy-gate-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 900;
+  color: #92400e;
+}
+
+.energy-gate-msg {
+  margin: 0 0 16px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #1e293b;
+}
+
+.energy-gate-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.energy-gate-btn-shop,
+.energy-gate-btn-minigame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.energy-gate-btn-shop {
+  background: #f59e0b;
+  color: #111827;
+  border: 1.5px solid #d97706;
+}
+
+.energy-gate-btn-shop:hover {
+  background: #d97706;
+  color: #ffffff;
+}
+
+.energy-gate-btn-minigame {
+  background: #0f766e;
+  color: #ffffff;
+  border: 1.5px solid #0d5e58;
+}
+
+.energy-gate-btn-minigame:hover {
+  background: #0d5e58;
+}
+
+.energy-gate-btn-close {
+  margin-top: 8px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 960px) {
+  .dash-mg-top-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .dash-mg-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+}

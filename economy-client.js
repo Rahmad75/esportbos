@@ -136,6 +136,24 @@ export async function fetchMinigamesState() {
   return economyRequest('/api/minigames/state', 'GET');
 }
 
+export async function fetchMinigamesCatalog() {
+  const res = await apiFetch('/api/minigames/catalog', { method: 'GET', cache: 'no-store' });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch (_) {
+    data = null;
+  }
+  if (!res.ok || !data?.success) {
+    throw new Error(data?.error || 'Gagal memuat katalog Mini Games.');
+  }
+  return data;
+}
+
+export async function recordMiniGamePlay(gameId) {
+  return economyRequest('/api/minigames/play', 'POST', { gameId });
+}
+
 export async function startSolitaireSession() {
   return economyRequest('/api/minigames/solitaire/start', 'POST', {});
 }
@@ -149,6 +167,13 @@ export async function finishSolitaireSession({ sessionId, score, timeSeconds, te
 
 export async function fetchSolitaireLeaderboard(period = 'daily') {
   return economyRequest(`/api/minigames/solitaire/leaderboard?period=${encodeURIComponent(period)}`, 'GET');
+}
+
+export async function fetchMiniGameLeaderboard(gameId, period = 'daily') {
+  return economyRequest(
+    `/api/minigames/${encodeURIComponent(gameId)}/leaderboard?period=${encodeURIComponent(period)}`,
+    'GET'
+  );
 }
 
 export async function claimSolitaireEnergy({ sessionId, adCompleted }) {
