@@ -15,6 +15,11 @@ const ALLOWED_SOLITAIRE_ORIGINS = [
   'https://solitaire-nusantara.vercel.app',
   'https://eighth-thought-94cnq.firebaseapp.com'
 ];
+const KNOWN_SOLITAIRE_TYPES = [
+  'SOLITAIRE_READY',
+  'SOLITAIRE_WIN',
+  'SOLITAIRE_RESCUE'
+];
 const SHARE_URL = 'https://esportbos.com/minigames.html';
 
 let currentTeamName = 'EsportBos Club';
@@ -71,6 +76,13 @@ function syncAdminTestButton() {
       btn.style.display = 'none';
     }
   });
+}
+
+function markConnected() {
+  const el = document.getElementById('mgpConnStatus');
+  const label = document.getElementById('mgpConnLabel');
+  if (el) el.classList.add('is-connected');
+  if (label) label.textContent = 'nyambung';
 }
 
 function showSignalBanner(text, kind = 'ok') {
@@ -491,46 +503,36 @@ function triggerSolitaireWinSignal(rawScore, rawTime) {
 
 function onIframeMessage(event) {
   const data = event.data;
-  const msgType = data && typeof data === 'object' && 'type' in data ? String(data.type) : '';
+  const msgType = data && typeof data === 'object' && typeof data.type === 'string'
+    ? data.type.trim()
+    : '';
+
+  // Hanya proses tiga type Solitaire; pesan lain (Firebase Auth, ekstensi, dll.) diabaikan diam-diam.
+  if (!KNOWN_SOLITAIRE_TYPES.includes(msgType)) return;
 
   if (!ALLOWED_SOLITAIRE_ORIGINS.includes(event.origin)) {
-    if (event.source === window) return;
-    const typeInfo = msgType ? ` [type: ${msgType}]` : '';
     showSignalBanner(
-      `Sinyal ditolak: origin tidak cocok (${event.origin || 'kosong'})${typeInfo}`,
+      `Sinyal ditolak: origin tidak cocok (${event.origin || 'kosong'}) [type: ${msgType}]`,
       'reject'
     );
     return;
   }
 
-  const iframe = document.getElementById('solitaireFrame');
-  if (!iframe || !iframe.contentWindow || event.source !== iframe.contentWindow) {
-    const typeInfo = msgType ? ` [type: ${msgType}]` : '';
-    showSignalBanner(
-      `Sinyal ditolak: sumber bukan iframe Solitaire (${event.origin})${typeInfo}`,
-      'reject'
-    );
-    return;
-  }
+  markConnected();
+  showSignalBanner(`Sinyal masuk: ${msgType}`, 'ok');
 
-  if (!data || typeof data !== 'object' || !msgType) {
-    showSignalBanner('Sinyal ditolak: format pesan tidak memiliki type', 'reject');
+  if (msgType === 'SOLITAIRE_READY') {
     return;
   }
 
   if (msgType === 'SOLITAIRE_RESCUE') {
-    showSignalBanner(`Sinyal masuk: ${msgType} (${event.origin})`, 'ok');
     handleRescueRequest(data.kind, event.origin);
     return;
   }
 
   if (msgType === 'SOLITAIRE_WIN') {
-    showSignalBanner(`Sinyal masuk: ${msgType} (${event.origin})`, 'ok');
     triggerSolitaireWinSignal(Number(data.score), Number(data.timeSeconds));
-    return;
   }
-
-  showSignalBanner(`Sinyal ditolak: type tidak cocok (${msgType})`, 'reject');
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
