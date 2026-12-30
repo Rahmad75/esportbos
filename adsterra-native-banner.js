@@ -6,6 +6,7 @@
   var STYLE_ID = 'adsterra-native-banner-style';
   var OUTER_ATTR = 'data-adsterra-native-outer';
   var OUTER_VAL = '87d310fb3aa345fe84ac3bc8f95173a7';
+  var BADGE_CLASS = 'adsterra-native-badge';
 
   function isExcludedPage() {
     var path = String(window.location.pathname || '/').toLowerCase();
@@ -21,27 +22,51 @@
   }
 
   function injectStylesOnce() {
-    if (document.getElementById(STYLE_ID)) return;
-    var style = document.createElement('style');
-    style.id = STYLE_ID;
+    var style = document.getElementById(STYLE_ID);
+    if (!style) {
+      style = document.createElement('style');
+      style.id = STYLE_ID;
+      (document.head || document.documentElement).appendChild(style);
+    }
     style.textContent = [
       '.adsterra-native-outer {',
+      '  position: relative;',
       '  display: block;',
       '  width: 100%;',
       '  max-width: 100%;',
+      '  min-width: 0;',
+      '  min-height: 120px;',
       '  margin: 20px 0 0;',
-      '  padding: 12px 0;',
+      '  padding: 22px 0 12px;',
       '  overflow-x: auto;',
       '  overflow-y: hidden;',
       '  -webkit-overflow-scrolling: touch;',
+      '  border: 2px dashed rgba(148, 163, 184, 0.85);',
+      '  border-radius: 8px;',
+      '  background: rgba(15, 23, 42, 0.04);',
       '  box-sizing: border-box;',
       '  clear: both;',
+      '  contain: layout style;',
+      '}',
+      '.adsterra-native-badge {',
+      '  position: absolute;',
+      '  top: 5px;',
+      '  left: 8px;',
+      '  font-size: 10px;',
+      '  line-height: 1;',
+      '  font-weight: 600;',
+      '  color: #64748b;',
+      '  letter-spacing: 0.03em;',
+      '  pointer-events: none;',
+      '  user-select: none;',
+      '  z-index: 2;',
       '}',
       '.adsterra-native-inner {',
       '  display: block;',
       '  width: 1100px;',
       '  min-width: 1100px;',
       '  max-width: none;',
+      '  min-height: 86px;',
       '  flex: 0 0 1100px;',
       '  flex-shrink: 0;',
       '  margin: 0 auto;',
@@ -49,22 +74,17 @@
       '  white-space: nowrap;',
       '}',
       '.adsterra-native-inner > #' + CONTAINER_ID + ' {',
-      '  display: block !important;',
-      '  width: 1100px !important;',
-      '  min-width: 1100px !important;',
-      '  max-width: none !important;',
-      '  flex-shrink: 0 !important;',
-      '  flex-wrap: nowrap !important;',
+      '  display: block;',
+      '  width: 1100px;',
+      '  min-width: 1100px;',
+      '  max-width: none;',
+      '  flex-shrink: 0;',
+      '  flex-wrap: nowrap;',
       '  white-space: nowrap;',
       '}',
       '.adsterra-native-inner > #' + CONTAINER_ID + ' > div {',
-      '  min-width: 1100px !important;',
-      '  flex-wrap: nowrap !important;',
-      '}',
-      '.adsterra-native-inner > #' + CONTAINER_ID + ' [class*="container"],',
-      '.adsterra-native-inner > #' + CONTAINER_ID + ' [class*="row"],',
-      '.adsterra-native-inner > #' + CONTAINER_ID + ' [class*="list"] {',
-      '  flex-wrap: nowrap !important;',
+      '  min-width: 1100px;',
+      '  flex-wrap: nowrap;',
       '}',
       '.adsterra-native-inner > #' + CONTAINER_ID + ' a,',
       '.adsterra-native-inner > #' + CONTAINER_ID + ' p,',
@@ -76,11 +96,18 @@
       '  white-space: normal;',
       '}'
     ].join('\n');
-    (document.head || document.documentElement).appendChild(style);
   }
 
   function findFooter() {
     return document.querySelector('footer.dashboard-footer, footer.footer, footer');
+  }
+
+  function ensureBadge(outer) {
+    if (outer.querySelector('.' + BADGE_CLASS)) return;
+    var badge = document.createElement('span');
+    badge.className = BADGE_CLASS;
+    badge.textContent = 'Native Banner';
+    outer.appendChild(badge);
   }
 
   function mountAdsterraNativeBanner() {
@@ -112,6 +139,7 @@
       }
 
       outer.appendChild(inner);
+      ensureBadge(outer);
       footer.parentNode.insertBefore(outer, footer);
     } else {
       inner = outer.querySelector('.adsterra-native-inner') || outer;
@@ -120,6 +148,7 @@
         container.id = CONTAINER_ID;
         inner.appendChild(container);
       }
+      ensureBadge(outer);
       if (outer.nextElementSibling !== footer) {
         footer.parentNode.insertBefore(outer, footer);
       }
